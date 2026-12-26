@@ -31,6 +31,23 @@ if config_env() == :prod do
          ],
          secret_key_base: secret_key_base,
          server: true
+
+  smtp_relay =
+    System.get_env("SMTP_RELAY") ||
+      raise """
+      environment variable SMTP_RELAY is missing.
+      This is required so account confirmation, password reset, and magic
+      link login emails can actually be delivered. For example: smtp.example.com
+      """
+
+  config :ex_jagaimo_blog, ExJagaimoBlog.Mailer,
+    adapter: Swoosh.Adapters.SMTP,
+    relay: smtp_relay,
+    username: System.get_env("SMTP_USERNAME"),
+    password: System.get_env("SMTP_PASSWORD"),
+    port: String.to_integer(System.get_env("SMTP_PORT") || "587"),
+    tls: :always,
+    auth: :always
 end
 
 elastic_username = System.get_env("ELASTIC_USERNAME", "elastic")

@@ -7,6 +7,15 @@
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>
 </head>
 <body>
+<nav>
+  <%= if @conn.assigns[:current_scope] do %>
+    <span><%= @conn.assigns.current_scope.user.email %></span>
+    <span><%= link "Settings", to: ~p"/users/settings" %></span>
+    <span><%= link "Log out", to: ~p"/users/log-out", method: :delete %></span>
+  <% else %>
+    <span><%= link "Log in", to: ~p"/users/log-in" %></span>
+  <% end %>
+</nav>
 <%= @inner_content %>
 </body>
 </html>

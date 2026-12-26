@@ -1,0 +1,41 @@
+<h1><%= gettext("Account settings") %></h1>
+
+<h2><%= gettext("Change email") %></h2>
+
+<p>Current email: <%= @current_scope.user.email %></p>
+
+<.form :let={f} for={@email_changeset} action={~p"/users/settings"}>
+  <input type="hidden" name="action" value="update_email" />
+
+  <div>
+    <%= label f, :email, "New email" %>
+    <%= email_input f, :email %>
+    <%= error_tag f, :email %>
+  </div>
+
+  <div>
+    <%= submit "Change email" %>
+  </div>
+</.form>
+
+<h2><%= gettext("Change password") %></h2>
+
+<.form :let={f} for={@password_changeset} action={~p"/users/settings"}>
+  <input type="hidden" name="action" value="update_password" />
+
+  <div>
+    <%= label f, :password, "New password" %>
+    <%= password_input f, :password %>
+    <%= error_tag f, :password %>
+  </div>
+
+  <div>
+    <%= label f, :password_confirmation, "Confirm new password" %>
+    <%= password_input f, :password_confirmation %>
+    <%= error_tag f, :password_confirmation %>
+  </div>
+
+  <div>
+    <%= submit "Change password" %>
+  </div>
+</.form>

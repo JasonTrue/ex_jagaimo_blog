@@ -6,7 +6,7 @@
 <% end %>
 
 <main class="p-3">
-  <%= if admin?(@conn) do %>
+  <%= if can_manage_posts?(@conn) do %>
     <p><%= link "New Post", to: ~p"/posts/new" %></p>
   <% end %>
 

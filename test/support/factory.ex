@@ -7,7 +7,6 @@ defmodule ExJagaimoBlog.Factory do
   def user_factory do
     %ExJagaimoBlog.Accounts.User{
       name: Faker.Person.name(),
-      profile: Faker.Lorem.sentence(),
       email: sequence(:email, &"user#{&1}@example.com")
     }
   end
@@ -29,6 +28,13 @@ defmodule ExJagaimoBlog.Factory do
       slug: Faker.Lorem.words(1..4) |> Enum.join("-"),
       alternate_id: nil,
       publish_at: DateTime.utc_now()
+    }
+  end
+
+  def authorship_factory do
+    %ExJagaimoBlog.Blogs.Authorship{
+      user: build(:user),
+      blog: build(:blog)
     }
   end
 

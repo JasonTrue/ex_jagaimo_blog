@@ -1,0 +1,13 @@
+<h1><%= gettext("Confirm log in") %></h1>
+
+<p>
+  Confirm that <%= @user.email %> is you, to finish logging in.
+</p>
+
+<.form :let={f} for={%{"token" => @token}} as={:user} action={~p"/users/log-in"}>
+  <%= hidden_input f, :token, value: @token %>
+
+  <div>
+    <%= submit "Confirm and log in" %>
+  </div>
+</.form>

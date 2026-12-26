@@ -1,0 +1,42 @@
+<h1><%= gettext("Log in") %></h1>
+
+<p>
+  Don't have an account? <%= link "Register", to: ~p"/users/register" %>
+</p>
+
+<h2><%= gettext("Log in with a magic link") %></h2>
+
+<.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"}>
+  <div>
+    <%= label f, :email %>
+    <%= email_input f, :email, value: @email, required: true %>
+  </div>
+
+  <div>
+    <%= submit "Log in with email" %>
+  </div>
+</.form>
+
+<h2><%= gettext("Log in with a password") %></h2>
+
+<.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"}>
+  <div>
+    <%= label f, :email %>
+    <%= email_input f, :email, value: @email, required: true %>
+  </div>
+
+  <div>
+    <%= label f, :password %>
+    <%= password_input f, :password %>
+  </div>
+
+  <div>
+    <label>
+      <input type="checkbox" name="user[remember_me]" value="true" /> Remember me
+    </label>
+  </div>
+
+  <div>
+    <%= submit "Log in" %>
+  </div>
+</.form>

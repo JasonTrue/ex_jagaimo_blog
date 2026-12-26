@@ -5,11 +5,17 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   alias ExJagaimoBlog.Blogs
 
   @doc """
-  Whether the current session is an admin session, matching the same
-  (not real auth, just a placeholder) check used to gate write access
-  to blogs and posts.
+  Whether the current session's logged-in user is allowed to create, edit,
+  and delete posts for `conn.assigns[:blog]`, i.e. has an authorship for it.
   """
-  def admin?(conn), do: Plug.Conn.get_session(conn, :current_user) == "admin"
+  def can_manage_posts?(conn) do
+    with %{user: %{} = user} <- conn.assigns[:current_scope],
+         %Blogs.Blog{} = blog <- conn.assigns[:blog] do
+      Blogs.author?(user, blog)
+    else
+      _ -> false
+    end
+  end
 
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"

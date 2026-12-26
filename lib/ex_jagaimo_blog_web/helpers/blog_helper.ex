@@ -6,19 +6,6 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
   use Gettext, backend: ExJagaimoBlogWeb.Gettext
 
   import Plug.Conn
-  import Phoenix.Controller, only: [put_view: 2, render: 2]
-
-  def require_admin(conn, _opts) do
-    if get_session(conn, :current_user) == "admin" do
-      conn
-    else
-      conn
-      |> put_status(:forbidden)
-      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
-      |> render("403.html")
-      |> halt()
-    end
-  end
 
   def maybe_set_blog(conn) do
     host = conn.host

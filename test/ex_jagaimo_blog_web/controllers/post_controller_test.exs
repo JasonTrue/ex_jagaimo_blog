@@ -88,4 +88,51 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
   #    post = fixture(:post)
   #    %{post: post}
   #  end
+
+  describe "write access" do
+    setup %{conn: conn} do
+      blog = insert(:blog)
+      %{conn: Map.put(conn, :host, blog.host), blog: blog}
+    end
+
+    test "anonymous visitors are redirected to log in", %{conn: conn} do
+      conn = get(conn, ~p"/posts/new")
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "a logged-in user without an authorship for the blog gets a 403", %{conn: conn} do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      conn = conn |> log_in_user(user) |> get(~p"/posts/new")
+      assert conn.status == 403
+    end
+
+    test "a logged-in user with an authorship for the blog can create a post", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+
+      conn = conn |> log_in_user(user)
+
+      assert html_response(get(conn, ~p"/posts/new"), 200) =~ "data-tiptap-editor"
+
+      create_conn =
+        post(conn, ~p"/posts", %{
+          "post" => %{
+            "title" => "A post",
+            "story" => "<p>hello</p>",
+            # An attempt to attribute the post to a different user is
+            # ignored; the server always derives user_id from the session.
+            "user_id" => to_string(insert(:user).id)
+          }
+        })
+
+      assert redirected_to(create_conn) =~ "/posts/"
+
+      post = ExJagaimoBlog.Blogs.Post |> ExJagaimoBlog.Repo.get_by!(title: "A post")
+      assert post.user_id == user.id
+      assert post.blog_id == blog.id
+    end
+  end
 end

@@ -34,6 +34,7 @@ defmodule ExJagaimoBlog.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:bcrypt_elixir, "~> 3.0"},
       {:credo, "~> 1.7", only: :dev},
       {:daisyui,
        github: "saadeghi/daisyui",
@@ -49,6 +50,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:faker, "~> 0.19.0", only: :test},
       {:finch, "~> 0.16"},
       {:floki, "~> 0.34"},
+      {:gen_smtp, "~> 1.2"},
       {:gettext, "~> 1.1"},
       {:heroicons,
        github: "tailwindlabs/heroicons",
@@ -67,6 +69,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:plug_cowboy, "~> 2.0"},
       {:postgrex, ">= 0.0.0"},
       {:snap, "~> 0.6"},
+      {:swoosh, "~> 1.17"},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
