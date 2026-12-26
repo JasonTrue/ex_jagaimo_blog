@@ -17,14 +17,18 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        otp: ['29.2.1']
+        elixir: ['1.20.5']
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          version-file: ".tool-versions"
-          version-type: strict
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
       - name: Mix dependencies cache
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         id: mix-cache
         with:
           path: |
