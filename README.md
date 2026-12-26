@@ -27,9 +27,9 @@ Ecto conventions, while still (hopefully) having decent-ish greenfield migration
 - A tag cloud view (needs to be a bit more flexible.)
 - Filtering the archive by tags (Easy-ish! yay! may have some performance issues with larger databases)
 - Dockerized if you're into that sort of thing
+- An Atom feed at `/feed.atom`, scoped to whichever blog matches the request's host
 
 Things that I'm hoping to work on soon:
-- Atom feed
 - Styling
 
 Things that I'm hoping to work on eventually:
