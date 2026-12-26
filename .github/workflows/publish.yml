@@ -1,11 +1,11 @@
 name: Publish Docker image
 on:
-  release:
-    types: [published]
-  branches:
-    - main
-    - 'docker/**'
-  tags:
+  push:
+    branches:
+      - main
+      - 'docker/**'
+    tags:
+      - 'v*'
 jobs:
   push_to_registry:
     runs-on: ubuntu-latest
