@@ -25,7 +25,7 @@ defmodule ExJagaimoBlogWeb.ConnCase do
       import ExJagaimoBlogWeb.ConnCase
       import ExJagaimoBlog.Factory
 
-      alias ExJagaimoBlogWeb.Router.Helpers, as: Routes
+      use ExJagaimoBlogWeb, :verified_routes
 
       # The default endpoint for testing
       @endpoint ExJagaimoBlogWeb.Endpoint

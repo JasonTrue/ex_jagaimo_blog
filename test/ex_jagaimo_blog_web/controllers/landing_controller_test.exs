@@ -17,6 +17,6 @@ defmodule ExJagaimoBlogWeb.LandingControllerTest do
       conn
       |> get("/")
 
-    assert redirected_to(conn) =~ Routes.blog_path(conn, :index)
+    assert redirected_to(conn) =~ ~p"/blogs"
   end
 end

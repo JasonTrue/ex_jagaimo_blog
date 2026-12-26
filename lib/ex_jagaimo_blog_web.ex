@@ -17,6 +17,8 @@ defmodule ExJagaimoBlogWeb do
   and import those modules here.
   """
 
+  def static_paths, do: ~w(css fonts images js favicon.ico robots.txt)
+
   def controller do
     quote do
       use Phoenix.Controller, formats: [html: "View", json: "View", atom: "View"]
@@ -24,7 +26,8 @@ defmodule ExJagaimoBlogWeb do
       import Plug.Conn
       import Phoenix.LiveView.Controller
       use Gettext, backend: ExJagaimoBlogWeb.Gettext
-      alias ExJagaimoBlogWeb.Router.Helpers, as: Routes
+
+      unquote(verified_routes())
     end
   end
 
@@ -68,6 +71,7 @@ defmodule ExJagaimoBlogWeb do
       import Phoenix.LiveView.Router
       import Plug.Conn
       import Phoenix.Controller
+      unquote(verified_routes())
     end
   end
 
@@ -75,6 +79,15 @@ defmodule ExJagaimoBlogWeb do
     quote do
       use Phoenix.Channel
       use Gettext, backend: ExJagaimoBlogWeb.Gettext
+    end
+  end
+
+  def verified_routes do
+    quote do
+      use Phoenix.VerifiedRoutes,
+        endpoint: ExJagaimoBlogWeb.Endpoint,
+        router: ExJagaimoBlogWeb.Router,
+        statics: ExJagaimoBlogWeb.static_paths()
     end
   end
 
@@ -92,7 +105,7 @@ defmodule ExJagaimoBlogWeb do
       import Phoenix.LiveView.Helpers
       import Phoenix.Component
 
-      alias ExJagaimoBlogWeb.Router.Helpers, as: Routes
+      unquote(verified_routes())
     end
   end
 

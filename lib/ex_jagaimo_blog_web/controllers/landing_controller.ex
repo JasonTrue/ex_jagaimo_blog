@@ -36,6 +36,6 @@ defmodule ExJagaimoBlogWeb.LandingController do
   def index(conn, _params) do
     conn
     |> put_flash(:info, gettext("This domain is not yet configured."))
-    |> redirect(to: Routes.blog_path(conn, :index))
+    |> redirect(to: ~p"/blogs")
   end
 end

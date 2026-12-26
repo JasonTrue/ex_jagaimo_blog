@@ -8,41 +8,41 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
 
   describe "without an admin session" do
     test "index is forbidden", %{conn: conn} do
-      conn = get(conn, Routes.blog_path(conn, :index))
+      conn = get(conn, ~p"/blogs")
       assert conn.status == 403
     end
 
     test "show is forbidden", %{conn: conn} do
       blog = insert(:blog)
-      conn = get(conn, Routes.blog_path(conn, :show, blog))
+      conn = get(conn, ~p"/blogs/#{blog}")
       assert conn.status == 403
     end
 
     test "new is forbidden", %{conn: conn} do
-      conn = get(conn, Routes.blog_path(conn, :new))
+      conn = get(conn, ~p"/blogs/new")
       assert conn.status == 403
     end
 
     test "create is forbidden", %{conn: conn} do
-      conn = post(conn, Routes.blog_path(conn, :create), blog: @valid_attrs)
+      conn = post(conn, ~p"/blogs", blog: @valid_attrs)
       assert conn.status == 403
     end
 
     test "edit is forbidden", %{conn: conn} do
       blog = insert(:blog)
-      conn = get(conn, Routes.blog_path(conn, :edit, blog))
+      conn = get(conn, ~p"/blogs/#{blog}/edit")
       assert conn.status == 403
     end
 
     test "update is forbidden", %{conn: conn} do
       blog = insert(:blog)
-      conn = put(conn, Routes.blog_path(conn, :update, blog), blog: @valid_attrs)
+      conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
       assert conn.status == 403
     end
 
     test "delete is forbidden", %{conn: conn} do
       blog = insert(:blog)
-      conn = delete(conn, Routes.blog_path(conn, :delete, blog))
+      conn = delete(conn, ~p"/blogs/#{blog}")
       assert conn.status == 403
     end
   end
@@ -52,7 +52,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn =
         conn
         |> init_test_session(%{current_user: "someone"})
-        |> get(Routes.blog_path(conn, :index))
+        |> get(~p"/blogs")
 
       assert conn.status == 403
     end
@@ -60,14 +60,14 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
 
   describe "index" do
     test "lists all blogs", %{conn: conn} do
-      conn = conn |> as_admin() |> get(Routes.blog_path(conn, :index))
+      conn = conn |> as_admin() |> get(~p"/blogs")
       assert html_response(conn, 200) =~ "Listing Blogs"
     end
   end
 
   describe "new blog" do
     test "renders form", %{conn: conn} do
-      conn = conn |> as_admin() |> get(Routes.blog_path(conn, :new))
+      conn = conn |> as_admin() |> get(~p"/blogs/new")
       assert html_response(conn, 200) =~ "New Blog"
     end
   end
@@ -75,17 +75,17 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
   describe "create blog" do
     test "redirects to show when data is valid", %{conn: conn} do
       conn = conn |> as_admin()
-      conn = post(conn, Routes.blog_path(conn, :create), blog: @valid_attrs)
+      conn = post(conn, ~p"/blogs", blog: @valid_attrs)
 
       assert %{id: id} = redirected_params(conn)
-      assert redirected_to(conn) == Routes.blog_path(conn, :show, id)
+      assert redirected_to(conn) == ~p"/blogs/#{id}"
 
-      conn = build_conn() |> as_admin() |> get(Routes.blog_path(conn, :show, id))
+      conn = build_conn() |> as_admin() |> get(~p"/blogs/#{id}")
       assert html_response(conn, 200) =~ "Show Blog"
     end
 
     test "renders errors when data is invalid", %{conn: conn} do
-      conn = conn |> as_admin() |> post(Routes.blog_path(conn, :create), blog: @invalid_attrs)
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: @invalid_attrs)
       assert html_response(conn, 200) =~ "New Blog"
     end
   end
@@ -94,7 +94,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
     setup [:create_blog]
 
     test "renders form for editing chosen blog", %{conn: conn, blog: blog} do
-      conn = conn |> as_admin() |> get(Routes.blog_path(conn, :edit, blog))
+      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
       assert html_response(conn, 200) =~ "Edit Blog"
     end
   end
@@ -104,16 +104,16 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
 
     test "redirects when data is valid", %{conn: conn, blog: blog} do
       conn = conn |> as_admin()
-      conn = put(conn, Routes.blog_path(conn, :update, blog), blog: @valid_attrs)
-      assert redirected_to(conn) == Routes.blog_path(conn, :show, blog)
+      conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
+      assert redirected_to(conn) == ~p"/blogs/#{blog}"
 
-      conn = build_conn() |> as_admin() |> get(Routes.blog_path(conn, :show, blog))
+      conn = build_conn() |> as_admin() |> get(~p"/blogs/#{blog}")
       assert html_response(conn, 200)
     end
 
     test "renders errors when data is invalid", %{conn: conn, blog: blog} do
       conn =
-        conn |> as_admin() |> put(Routes.blog_path(conn, :update, blog), blog: @invalid_attrs)
+        conn |> as_admin() |> put(~p"/blogs/#{blog}", blog: @invalid_attrs)
 
       assert html_response(conn, 200) =~ "Edit Blog"
     end
@@ -124,11 +124,11 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
 
     test "deletes chosen blog", %{conn: conn, blog: blog} do
       conn = conn |> as_admin()
-      conn = delete(conn, Routes.blog_path(conn, :delete, blog))
-      assert redirected_to(conn) == Routes.blog_path(conn, :index)
+      conn = delete(conn, ~p"/blogs/#{blog}")
+      assert redirected_to(conn) == ~p"/blogs"
 
       assert_error_sent 404, fn ->
-        build_conn() |> as_admin() |> get(Routes.blog_path(conn, :show, blog))
+        build_conn() |> as_admin() |> get(~p"/blogs/#{blog}")
       end
     end
   end
