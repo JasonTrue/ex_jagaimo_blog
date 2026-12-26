@@ -1,14 +1,14 @@
 defmodule ExJagaimoBlogWeb.PostController do
   use ExJagaimoBlogWeb, :controller
 
+  alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Blogs.Post
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
-  def action(conn, _) do
-    conn = maybe_set_blog(conn)
-    args = [conn, conn.params]
-    apply(__MODULE__, action_name(conn), args)
-  end
+  plug :put_blog_assign
+  plug :require_admin when action in [:new, :create, :edit, :update, :delete]
+  plug :require_blog when action in [:new, :create, :edit, :update, :delete]
 
   def index(conn, params) do
     ymd = params |> convert_date_params_to_fields()
@@ -46,5 +46,101 @@ defmodule ExJagaimoBlogWeb.PostController do
     posts = Blogs.feed_posts_for_blog(conn.assigns[:blog])
 
     render(conn, "feed.atom", posts: posts, blog: conn.assigns[:blog])
+  end
+
+  def new(conn, _params) do
+    changeset = Blogs.change_post(%Post{})
+
+    render(conn, "new.html",
+      changeset: changeset,
+      users: Accounts.list_users(),
+      title: gettext("New post")
+    )
+  end
+
+  def create(conn, %{"post" => post_params}) do
+    post_params = Map.put(post_params, "blog_id", conn.assigns.blog.id)
+
+    case Blogs.create_post(post_params) do
+      {:ok, post} ->
+        conn
+        |> put_flash(:info, "Post created successfully.")
+        |> redirect(to: ~p"/posts/#{post}")
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        render(conn, "new.html",
+          changeset: changeset,
+          users: Accounts.list_users(),
+          tags_input: Map.get(post_params, "tags", ""),
+          title: gettext("New post")
+        )
+    end
+  end
+
+  def edit(conn, %{"id" => id}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.preload_post_associations()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    changeset = Blogs.change_post(post)
+
+    render(conn, "edit.html",
+      post: post,
+      changeset: changeset,
+      users: Accounts.list_users(),
+      tags_input: Enum.map_join(post.tags, ", ", & &1.name)
+    )
+  end
+
+  def update(conn, %{"id" => id, "post" => post_params}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    post_params = Map.put(post_params, "blog_id", conn.assigns.blog.id)
+
+    case Blogs.update_post(post, post_params) do
+      {:ok, post} ->
+        conn
+        |> put_flash(:info, "Post updated successfully.")
+        |> redirect(to: ~p"/posts/#{post}")
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        render(conn, "edit.html",
+          post: post,
+          changeset: changeset,
+          users: Accounts.list_users(),
+          tags_input: Map.get(post_params, "tags", "")
+        )
+    end
+  end
+
+  def delete(conn, %{"id" => id}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    {:ok, _post} = Blogs.delete_post(post)
+
+    conn
+    |> put_flash(:info, "Post deleted successfully.")
+    |> redirect(to: ~p"/posts")
+  end
+
+  defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
+  defp require_blog(conn, _opts) do
+    if conn.assigns[:blog] do
+      conn
+    else
+      conn
+      |> put_flash(:error, gettext("This domain is not yet configured."))
+      |> redirect(to: ~p"/blogs")
+      |> halt()
+    end
   end
 end

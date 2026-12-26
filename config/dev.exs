@@ -35,6 +35,8 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   check_origin: false,
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:default, ~w(--sourcemap=inline --watch)]},
+    esbuild_post_editor:
+      {Esbuild, :install_and_run, [:post_editor, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:default, ~w(--watch)]}
   ],
   domain_opts: [
