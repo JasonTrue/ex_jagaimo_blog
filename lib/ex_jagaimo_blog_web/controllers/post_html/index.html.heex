@@ -6,6 +6,10 @@
 <% end %>
 
 <main class="p-3">
+  <%= if admin?(@conn) do %>
+    <p><%= link "New Post", to: ~p"/posts/new" %></p>
+  <% end %>
+
   <%= for post <- @entries do %>
     <.post conn={@conn} post={post} />
   <% end %>

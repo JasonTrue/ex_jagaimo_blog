@@ -7,3 +7,37 @@
     line-height: 1.2em;
     padding-bottom: 1em;
 }
+
+/* TipTap editor, mounted by assets/js/post_editor.js on [data-tiptap-editor] */
+.tiptap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em;
+    padding-bottom: 0.5em;
+}
+
+.tiptap-toolbar button {
+    border: 1px solid #ccc;
+    border-radius: 0.25em;
+    padding: 0.25em 0.6em;
+    background: #fff;
+    cursor: pointer;
+}
+
+.tiptap-toolbar button.is-active {
+    background: #333;
+    color: #fff;
+}
+
+.ProseMirror {
+    white-space: pre-wrap;
+    border: 1px solid #ccc;
+    border-radius: 0.25em;
+    padding: 0.75em;
+    min-height: 12em;
+}
+
+.ProseMirror:focus {
+    outline: none;
+    border-color: #666;
+}

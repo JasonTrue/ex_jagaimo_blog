@@ -6,6 +6,7 @@ defmodule ExJagaimoBlog.Tags do
   import Ecto.Query, warn: false
   alias ExJagaimoBlog.Repo
   alias ExJagaimoBlog.Blogs.{Blog, Post}
+  alias ExJagaimoBlog.Tags.Tag
 
   def list_ranked_tags_by_blog(%Blog{id: blog_id}) do
     from post in Post,
@@ -45,5 +46,30 @@ defmodule ExJagaimoBlog.Tags do
 
   def sort_tag_sizes_by_name([{_name, _count} | _] = items) do
     items |> Enum.sort_by(fn {name, _count} -> String.downcase(name) end)
+  end
+
+  @doc """
+  Parses a comma-separated string of tag names (as submitted by the post
+  form) into a list of trimmed, de-duplicated, non-blank names.
+  """
+  def parse_tag_names(nil), do: []
+
+  def parse_tag_names(tag_names) when is_binary(tag_names) do
+    tag_names
+    |> String.split(",")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq_by(&String.downcase/1)
+  end
+
+  @doc """
+  Finds existing tags by name, creating any that don't exist yet.
+  """
+  def find_or_create_tags(names) when is_list(names) do
+    Enum.map(names, &find_or_create_tag/1)
+  end
+
+  defp find_or_create_tag(name) do
+    Repo.get_by(Tag, name: name) || Repo.insert!(%Tag{name: name, taggings_count: 0})
   end
 end

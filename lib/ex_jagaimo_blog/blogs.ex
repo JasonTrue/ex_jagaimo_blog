@@ -8,6 +8,7 @@ defmodule ExJagaimoBlog.Blogs do
 
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Tags
 
   @domain_opts %{
     optional_suffixes: nil
@@ -214,8 +215,11 @@ defmodule ExJagaimoBlog.Blogs do
 
   """
   def create_post(attrs \\ %{}) do
+    {tag_names, attrs} = pop_tag_names(attrs)
+
     %Post{}
     |> Post.changeset(attrs)
+    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.insert()
   end
 
@@ -232,9 +236,18 @@ defmodule ExJagaimoBlog.Blogs do
 
   """
   def update_post(%Post{} = post, attrs) do
+    {tag_names, attrs} = pop_tag_names(attrs)
+
     post
+    |> Repo.preload(:tags)
     |> Post.changeset(attrs)
+    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.update()
+  end
+
+  defp pop_tag_names(attrs) do
+    {tags_param, attrs} = Map.pop(attrs, "tags", Map.get(attrs, :tags))
+    {Tags.parse_tag_names(tags_param), attrs}
   end
 
   @doc """
@@ -250,7 +263,15 @@ defmodule ExJagaimoBlog.Blogs do
 
   """
   def delete_post(%Post{} = post) do
-    Repo.delete(post)
+    Repo.transaction(fn ->
+      from(pt in ExJagaimoBlog.Tags.PostTagging, where: pt.post_id == ^post.id)
+      |> Repo.delete_all()
+
+      case Repo.delete(post) do
+        {:ok, post} -> post
+        {:error, changeset} -> Repo.rollback(changeset)
+      end
+    end)
   end
 
   @doc """

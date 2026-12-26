@@ -73,8 +73,13 @@ defmodule ExJagaimoBlog.MixProject do
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["esbuild.install --if-missing", "tailwind.install --if-missing"],
-      "assets.build": ["esbuild default", "tailwind default"],
-      "assets.deploy": ["esbuild default --minify", "tailwind default --minify", "phx.digest"]
+      "assets.build": ["esbuild default", "esbuild post_editor", "tailwind default"],
+      "assets.deploy": [
+        "esbuild default --minify",
+        "esbuild post_editor --minify",
+        "tailwind default --minify",
+        "phx.digest"
+      ]
     ]
   end
 end

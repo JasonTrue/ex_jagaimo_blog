@@ -37,6 +37,12 @@ config :esbuild,
     args: ~w(js/app.js --bundle --target=es2017 --outfile=../priv/static/js/app.js),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
+  ],
+  post_editor: [
+    args:
+      ~w(js/post_editor.js --bundle --target=es2017 --outfile=../priv/static/js/post_editor.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
 
 # Configure tailwind (the version is required)

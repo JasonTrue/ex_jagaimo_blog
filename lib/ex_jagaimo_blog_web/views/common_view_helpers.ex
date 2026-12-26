@@ -4,6 +4,13 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   """
   alias ExJagaimoBlog.Blogs
 
+  @doc """
+  Whether the current session is an admin session, matching the same
+  (not real auth, just a placeholder) check used to gate write access
+  to blogs and posts.
+  """
+  def admin?(conn), do: Plug.Conn.get_session(conn, :current_user) == "admin"
+
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"
   end

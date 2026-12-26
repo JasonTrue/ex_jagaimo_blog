@@ -4,6 +4,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
   alias Plug.Conn
+  import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [require_admin: 2]
 
   plug :require_admin
 
@@ -89,17 +90,5 @@ defmodule ExJagaimoBlogWeb.BlogController do
       |> Enum.into(%{})
 
     opts |> Map.get(:host_suffix, "")
-  end
-
-  defp require_admin(conn, _opts) do
-    if get_session(conn, :current_user) == "admin" do
-      conn
-    else
-      conn
-      |> put_status(:forbidden)
-      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
-      |> render("403.html")
-      |> halt()
-    end
   end
 end
