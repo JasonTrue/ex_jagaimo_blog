@@ -11,11 +11,11 @@ RUN mix local.hex --force && \
 # Create the application build directory
 RUN mkdir /app
 WORKDIR /app
-RUN apk add --update --virtual npx npm nodejs-current make g++ git
+RUN apk add --update --virtual build-deps make g++ git
 
 COPY . ./
 RUN mix deps.get
-RUN npm install --prefix ./assets && npm run deploy --prefix ./assets && mix phx.digest
+RUN mix assets.setup && mix assets.deploy
 RUN mix release
 
 # ---- Application Stage ----
