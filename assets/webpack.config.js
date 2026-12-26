@@ -8,6 +8,7 @@ const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = (env, options) => {
   const devMode = options.mode !== 'production';
+  const tailwindcss = require('@tailwindcss/postcss');
 
   return {
     optimization: {
@@ -39,8 +40,15 @@ module.exports = (env, options) => {
           use: [
             MiniCssExtractPlugin.loader,
             'css-loader',
-            'sass-loader',
-            'postcss-loader'
+            {
+              loader: 'postcss-loader',
+              options: {
+                postcssOptions: {
+                  plugins: [tailwindcss()]
+                }
+              }
+            },
+            'sass-loader'
           ],
         }
       ]
