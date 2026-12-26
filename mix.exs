@@ -40,7 +40,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:faker, "~> 0.19.0", only: :test},
       {:finch, "~> 0.16"},
       {:floki, "~> 0.34"},
-      {:gettext, "~> 0.22"},
+      {:gettext, "~> 1.1"},
       {:jason, "~> 1.4"},
       {:phoenix, "~> 1.7"},
       {:phoenix_ecto, "~> 4.1"},
@@ -53,7 +53,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:snap, "~> 0.6"},
       {:telemetry_metrics, "~> 0.6"},
       {:telemetry_poller, "~> 1.0"},
-      {:timex, "~> 3.7"}
+      {:timex, "~> 4.0"}
     ]
   end
 
