@@ -5,6 +5,8 @@ defmodule ExJagaimoBlogWeb.BlogController do
   alias ExJagaimoBlog.Blogs.Blog
   alias Plug.Conn
 
+  plug :require_admin
+
   def action(conn, _params) do
     conn =
       conn
@@ -87,5 +89,17 @@ defmodule ExJagaimoBlogWeb.BlogController do
       |> Enum.into(%{})
 
     opts |> Map.get(:host_suffix, "")
+  end
+
+  defp require_admin(conn, _opts) do
+    if get_session(conn, :current_user) == "admin" do
+      conn
+    else
+      conn
+      |> put_status(:forbidden)
+      |> put_view(ExJagaimoBlogWeb.ErrorView)
+      |> render("403.html")
+      |> halt()
+    end
   end
 end
