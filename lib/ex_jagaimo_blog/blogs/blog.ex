@@ -22,9 +22,17 @@ defmodule ExJagaimoBlog.Blogs.Blog do
     timestamps()
   end
 
-  def changeset(user, attrs) do
-    user
-    |> cast(attrs, [])
+  def changeset(blog, attrs) do
+    blog
+    |> cast(attrs, [
+      :name,
+      :subheading,
+      :description,
+      :host,
+      :image_cdn_url_pattern,
+      :google_analytics,
+      :supports_ssl
+    ])
     |> validate_required([:name])
   end
 end

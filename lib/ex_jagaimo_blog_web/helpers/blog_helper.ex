@@ -3,7 +3,7 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
-  import ExJagaimoBlogWeb.Gettext
+  use Gettext, backend: ExJagaimoBlogWeb.Gettext
 
   import Plug.Conn
 
@@ -125,7 +125,7 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
     not_specified = gettext("Not specified")
 
     gettext("Year: %{year}, Month: %{month}, Day: %{day}",
-      year: Map.get(ymd, :year) || not_specified,
+      year: not_specified,
       month: to_month_name(Map.get(ymd, :month)) || not_specified,
       day: Map.get(ymd, :day) || not_specified
     )
