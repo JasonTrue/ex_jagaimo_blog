@@ -97,7 +97,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
     else
       conn
       |> put_status(:forbidden)
-      |> put_view(ExJagaimoBlogWeb.ErrorView)
+      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
       |> render("403.html")
       |> halt()
     end

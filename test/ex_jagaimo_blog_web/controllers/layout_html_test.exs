@@ -1,4 +1,4 @@
-defmodule ExJagaimoBlogWeb.LayoutViewTest do
+defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
   use ExJagaimoBlogWeb.ConnCase, async: true
 
   # When testing helpers, you may want to import Phoenix.HTML and
