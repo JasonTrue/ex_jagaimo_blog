@@ -20,5 +20,5 @@ defmodule ExJagaimoBlogWeb.Gettext do
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
   """
-  use Gettext, otp_app: :ex_jagaimo_blog
+  use Gettext.Backend, otp_app: :ex_jagaimo_blog
 end

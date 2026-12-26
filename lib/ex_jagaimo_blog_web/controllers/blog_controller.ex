@@ -86,6 +86,6 @@ defmodule ExJagaimoBlogWeb.BlogController do
       ExJagaimoBlogWeb.Endpoint.config(:domain_opts, [])
       |> Enum.into(%{})
 
-    opts |> Map.get(:host_suffix, '')
+    opts |> Map.get(:host_suffix, "")
   end
 end

@@ -19,11 +19,11 @@ defmodule ExJagaimoBlogWeb do
 
   def controller do
     quote do
-      use Phoenix.Controller, namespace: ExJagaimoBlogWeb
+      use Phoenix.Controller, formats: [html: "View", json: "View"]
 
       import Plug.Conn
       import Phoenix.LiveView.Controller
-      import ExJagaimoBlogWeb.Gettext
+      use Gettext, backend: ExJagaimoBlogWeb.Gettext
       alias ExJagaimoBlogWeb.Router.Helpers, as: Routes
     end
   end
@@ -74,7 +74,7 @@ defmodule ExJagaimoBlogWeb do
   def channel do
     quote do
       use Phoenix.Channel
-      import ExJagaimoBlogWeb.Gettext
+      use Gettext, backend: ExJagaimoBlogWeb.Gettext
     end
   end
 
@@ -86,7 +86,7 @@ defmodule ExJagaimoBlogWeb do
       # Import basic rendering functionality (render, render_layout, etc)
       import ExJagaimoBlogWeb.CommonViewHelpers
       import ExJagaimoBlogWeb.ErrorHelpers
-      import ExJagaimoBlogWeb.Gettext
+      use Gettext, backend: ExJagaimoBlogWeb.Gettext
       import Phoenix.LiveView.Helpers
       import Phoenix.Component
 

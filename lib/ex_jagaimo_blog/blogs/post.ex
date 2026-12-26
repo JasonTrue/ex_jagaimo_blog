@@ -49,7 +49,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
       Expects tags, blog and user attributes to be preloaded.
   """
   def to_elastic_doc(%__MODULE__{} = post) do
-    case Floki.parse_fragment(post.story) do
+    case Floki.parse_fragment(post.story || "") do
       {:ok, story_parsed} ->
         {:ok,
          %{

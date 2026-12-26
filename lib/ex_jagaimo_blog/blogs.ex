@@ -278,9 +278,11 @@ defmodule ExJagaimoBlog.Blogs do
       {:error, ...}
 
   """
-  @spec create_blog(map()) :: no_return()
-  def create_blog(_attrs = %{}) do
-    raise "TODO"
+  @spec create_blog(map()) :: {:ok, %Blog{}} | {:error, Ecto.Changeset.t()}
+  def create_blog(attrs \\ %{}) do
+    %Blog{}
+    |> Blog.changeset(attrs)
+    |> Repo.insert()
   end
 
   @doc """
@@ -295,9 +297,11 @@ defmodule ExJagaimoBlog.Blogs do
       {:error, ...}
 
   """
-  @spec update_blog(%Blog{}, map()) :: no_return()
-  def update_blog(%Blog{} = _blog, _attrs) do
-    raise "TODO"
+  @spec update_blog(%Blog{}, map()) :: {:ok, %Blog{}} | {:error, Ecto.Changeset.t()}
+  def update_blog(%Blog{} = blog, attrs) do
+    blog
+    |> Blog.changeset(attrs)
+    |> Repo.update()
   end
 
   @doc """
@@ -312,8 +316,9 @@ defmodule ExJagaimoBlog.Blogs do
       {:error, ...}
 
   """
-  def delete_blog(%Blog{} = _blog) do
-    raise "TODO"
+  @spec delete_blog(%Blog{}) :: {:ok, %Blog{}} | {:error, Ecto.Changeset.t()}
+  def delete_blog(%Blog{} = blog) do
+    Repo.delete(blog)
   end
 
   @doc """
