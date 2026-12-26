@@ -12,13 +12,13 @@
     <tr>
 
       <td>
-        <span><%= link "Show", to: Routes.blog_path(@conn, :show, blog) %></span>
-        <span><%= link "Edit", to: Routes.blog_path(@conn, :edit, blog) %></span>
-        <span><%= link "Delete", to: Routes.blog_path(@conn, :delete, blog), method: :delete, data: [confirm: "Are you sure?"] %></span>
+        <span><%= link "Show", to: ~p"/blogs/#{blog}" %></span>
+        <span><%= link "Edit", to: ~p"/blogs/#{blog}/edit" %></span>
+        <span><%= link "Delete", to: ~p"/blogs/#{blog}", method: :delete, data: [confirm: "Are you sure?"] %></span>
       </td>
     </tr>
 <% end %>
   </tbody>
 </table>
 
-<span><%= link "New Blog", to: Routes.blog_path(@conn, :new) %></span>
+<span><%= link "New Blog", to: ~p"/blogs/new" %></span>

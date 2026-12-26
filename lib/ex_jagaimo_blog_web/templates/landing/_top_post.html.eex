@@ -1,6 +1,6 @@
 <section>
     <main>
-      <h1 class="text-6xl hover:underline"><%=link @post.title, to: Routes.post_path(@conn, :show, @post) %></h1>
+      <h1 class="text-6xl hover:underline"><%=link @post.title, to: ~p"/posts/#{@post}" %></h1>
         <address class="p-1"><%= @post.user.name %></address>
         <div>
           <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>

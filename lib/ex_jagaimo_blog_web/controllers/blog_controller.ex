@@ -34,7 +34,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
       {:ok, blog} ->
         conn
         |> put_flash(:info, "Blog created successfully.")
-        |> redirect(to: Routes.blog_path(conn, :show, blog))
+        |> redirect(to: ~p"/blogs/#{blog}")
 
       {:error, %Ecto.Changeset{} = changeset} ->
         render(conn, "new.html", changeset: changeset, title: gettext("New blog"))
@@ -66,7 +66,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
       {:ok, blog} ->
         conn
         |> put_flash(:info, "Blog updated successfully.")
-        |> redirect(to: Routes.blog_path(conn, :show, blog))
+        |> redirect(to: ~p"/blogs/#{blog}")
 
       {:error, %Ecto.Changeset{} = changeset} ->
         render(conn, "edit.html", blog: blog, changeset: changeset)
@@ -80,7 +80,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
 
     conn
     |> put_flash(:info, "Blog deleted successfully.")
-    |> redirect(to: Routes.blog_path(conn, :index))
+    |> redirect(to: ~p"/blogs")
   end
 
   def host_suffix do

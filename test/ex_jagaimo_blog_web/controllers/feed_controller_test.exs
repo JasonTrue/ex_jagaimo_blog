@@ -3,7 +3,7 @@ defmodule ExJagaimoBlogWeb.FeedControllerTest do
 
   describe "feed without a matching blog" do
     test "renders an empty feed when there are no posts", %{conn: conn} do
-      conn = get(conn, Routes.atom_feed_path(conn, :feed))
+      conn = get(conn, ~p"/feed.atom")
 
       assert response_content_type(conn, :atom) =~ "application/atom+xml"
       body = response(conn, 200)
@@ -14,7 +14,7 @@ defmodule ExJagaimoBlogWeb.FeedControllerTest do
     test "lists posts across every blog", %{conn: conn} do
       post = insert(:post, title: "Hello & <World>")
 
-      conn = get(conn, Routes.atom_feed_path(conn, :feed))
+      conn = get(conn, ~p"/feed.atom")
       body = response(conn, 200)
 
       assert body =~ "<title>Hello &amp; &lt;World&gt;</title>"
@@ -31,7 +31,7 @@ defmodule ExJagaimoBlogWeb.FeedControllerTest do
       insert(:post, blog: other_blog, title: "On the other blog")
 
       conn = %{conn | host: "blog.example.com"}
-      conn = get(conn, Routes.atom_feed_path(conn, :feed))
+      conn = get(conn, ~p"/feed.atom")
       body = response(conn, 200)
 
       assert body =~ "<title>#{blog.name}</title>"
@@ -46,7 +46,7 @@ defmodule ExJagaimoBlogWeb.FeedControllerTest do
   test "escapes HTML in the story as text content", %{conn: conn} do
     insert(:post, story: "<script>alert(1)</script>")
 
-    conn = get(conn, Routes.atom_feed_path(conn, :feed))
+    conn = get(conn, ~p"/feed.atom")
     body = response(conn, 200)
 
     assert body =~ "&lt;script&gt;alert(1)&lt;/script&gt;"

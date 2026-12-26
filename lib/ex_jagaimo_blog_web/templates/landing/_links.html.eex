@@ -4,4 +4,4 @@
     <% end %>
 </ul>
 
-<%= link gettext("More posts..."), to: Routes.archive_path(@conn, :index), class: "text-white pt-2 hover:text-yellow-300"%>
+<%= link gettext("More posts..."), to: ~p"/archive", class: "text-white pt-2 hover:text-yellow-300"%>
