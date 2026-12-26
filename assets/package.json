@@ -12,14 +12,19 @@
     "phoenix_live_view": "file:../deps/phoenix_live_view",
     "topbar": "^1.0.1"
   },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
+  },
   "devDependencies": {
     "@babel/core": "^7.14.5",
     "@babel/preset-env": "^7.14.5",
     "autoprefixer": "^10.2.6",
     "babel-loader": "^8.2.2",
-    "copy-webpack-plugin": "^9.0.0",
+    "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^5.2.6",
-    "css-minimizer-webpack-plugin": "^3.0.1",
+    "css-minimizer-webpack-plugin": "^8.0.0",
     "glob-parent": "^6.0.1",
     "hard-source-webpack-plugin": "^0.13.1",
     "meow": "^10.0.1",
