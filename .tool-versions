@@ -1,4 +1,4 @@
 elixir 1.20.5-otp-29
 erlang 29.2.1
-nodejs 16.14.0
+nodejs 26.15.1
 rebar 3.20.0
