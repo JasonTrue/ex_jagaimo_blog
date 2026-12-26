@@ -2,7 +2,7 @@ defmodule ExJagaimoBlogWeb.Router do
   use ExJagaimoBlogWeb, :router
 
   pipeline :browser do
-    plug :accepts, ["html"]
+    plug :accepts, ["html", "atom"]
     plug :put_root_layout, {ExJagaimoBlogWeb.LayoutView, :root}
     plug :fetch_session
     plug :fetch_live_flash
@@ -18,6 +18,7 @@ defmodule ExJagaimoBlogWeb.Router do
     pipe_through :browser
 
     get "/", LandingController, :index
+    get "/feed.atom", PostController, :feed, as: :atom_feed
     resources "/posts", PostController
     resources "/blogs", BlogController
 

@@ -65,6 +65,21 @@ defmodule ExJagaimoBlog.Blogs do
     from(post in Post)
   end
 
+  @doc """
+  Returns the latest posts for a feed, filtered by blog when one is given.
+
+  Unlike `list_latest_posts_for_blog/2`, `blog` may be `nil` (for a host with
+  no matching blog), in which case posts across every blog are returned.
+  """
+  def feed_posts_for_blog(blog, count \\ 20) do
+    query_posts()
+    |> preload_post_associations()
+    |> reverse_chronological()
+    |> maybe_filter_post_by_blog(blog)
+    |> limit(^count)
+    |> Repo.all()
+  end
+
   def preload_post_associations(post_query, preload_argument \\ [:blog, :tags, :user]) do
     from post in post_query, preload: ^preload_argument
   end

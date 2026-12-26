@@ -41,4 +41,10 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     render(conn, "show.html", post: post, title: post.title)
   end
+
+  def feed(conn, _params) do
+    posts = Blogs.feed_posts_for_blog(conn.assigns[:blog])
+
+    render(conn, "feed.atom", posts: posts, blog: conn.assigns[:blog])
+  end
 end

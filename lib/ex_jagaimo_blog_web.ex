@@ -19,7 +19,7 @@ defmodule ExJagaimoBlogWeb do
 
   def controller do
     quote do
-      use Phoenix.Controller, formats: [html: "View", json: "View"]
+      use Phoenix.Controller, formats: [html: "View", json: "View", atom: "View"]
 
       import Plug.Conn
       import Phoenix.LiveView.Controller
