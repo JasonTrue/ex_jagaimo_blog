@@ -7,8 +7,8 @@
 
 <main class="p-3">
   <%= for post <- @entries do %>
-    <%= render "_post.html", conn: @conn, post: post %>
+    <.post conn={@conn} post={post} />
   <% end %>
 
-  <%= render "_pagination.html", conn: @conn, page: @page, count: @count, page_count: @page_count %>
+  <.pagination conn={@conn} page={@page} count={@count} page_count={@page_count} />
 </main>

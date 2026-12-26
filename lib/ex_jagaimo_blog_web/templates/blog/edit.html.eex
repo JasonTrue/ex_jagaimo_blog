@@ -1,5 +1,0 @@
-<h1>Edit Blog</h1>
-
-<%= render "form.html", Map.put(assigns, :action, ~p"/blogs/#{@blog}") %>
-
-<span><%= link "Back", to: ~p"/blogs" %></span>

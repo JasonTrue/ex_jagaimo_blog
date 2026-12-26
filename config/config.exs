@@ -18,7 +18,7 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   url: [host: "localhost"],
   secret_key_base: "E3JB+ASCj288cNlnBdtSRYOE1CrQX9L8dY4db81AG/dtAXA/SrwH/wJkuEndUkcO",
-  render_errors: [view: ExJagaimoBlogWeb.ErrorView, accepts: ~w(html json), layout: false],
+  render_errors: [view: ExJagaimoBlogWeb.ErrorHTML, accepts: ~w(html json), layout: false],
   pubsub_server: ExJagaimoBlog.PubSub,
   live_view: [signing_salt: "2ZIQenh4"]
 

@@ -3,7 +3,7 @@ defmodule ExJagaimoBlogWeb.Router do
 
   pipeline :browser do
     plug :accepts, ["html", "atom"]
-    plug :put_root_layout, {ExJagaimoBlogWeb.LayoutView, :root}
+    plug :put_root_layout, html: {ExJagaimoBlogWeb.Layouts, :root}
     plug :fetch_session
     plug :fetch_live_flash
     plug :protect_from_forgery

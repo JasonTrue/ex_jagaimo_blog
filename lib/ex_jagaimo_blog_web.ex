@@ -6,7 +6,7 @@ defmodule ExJagaimoBlogWeb do
   This can be used in your application as:
 
       use ExJagaimoBlogWeb, :controller
-      use ExJagaimoBlogWeb, :view
+      use ExJagaimoBlogWeb, :html
 
   The definitions below will be executed for every view,
   controller, etc, so keep them short and clean, focused
@@ -21,7 +21,7 @@ defmodule ExJagaimoBlogWeb do
 
   def controller do
     quote do
-      use Phoenix.Controller, formats: [html: "View", json: "View", atom: "View"]
+      use Phoenix.Controller, formats: [html: "HTML", json: "JSON", atom: "HTML"]
 
       import Plug.Conn
       import Phoenix.LiveView.Controller
@@ -31,28 +31,21 @@ defmodule ExJagaimoBlogWeb do
     end
   end
 
-  def view do
+  def html do
     quote do
-      use Phoenix.View,
-        root: "lib/ex_jagaimo_blog_web/templates",
-        pattern: "**/*",
-        namespace: ExJagaimoBlogWeb
-
-      # Import convenience functions from controllers
-      import Phoenix.Controller,
-        only: [view_module: 1, view_template: 1]
+      use Phoenix.Component
 
       # Include shared imports and aliases for views
-      unquote(view_helpers())
+      unquote(html_helpers())
     end
   end
 
   def live_view do
     quote do
       use Phoenix.LiveView,
-        layout: {ExJagaimoBlogWeb.LayoutView, "live.html"}
+        layout: {ExJagaimoBlogWeb.Layouts, :live}
 
-      unquote(view_helpers())
+      unquote(html_helpers())
     end
   end
 
@@ -60,7 +53,7 @@ defmodule ExJagaimoBlogWeb do
     quote do
       use Phoenix.LiveComponent
 
-      unquote(view_helpers())
+      unquote(html_helpers())
     end
   end
 
@@ -91,7 +84,7 @@ defmodule ExJagaimoBlogWeb do
     end
   end
 
-  defp view_helpers do
+  defp html_helpers do
     quote do
       # Use all HTML functionality (forms, tags, etc)
       import Phoenix.HTML
@@ -110,7 +103,7 @@ defmodule ExJagaimoBlogWeb do
   end
 
   @doc """
-  When used, dispatch to the appropriate controller/view/etc.
+  When used, dispatch to the appropriate controller/html/etc.
   """
   defmacro __using__(which) when is_atom(which) do
     apply(__MODULE__, which, [])
