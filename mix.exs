@@ -37,7 +37,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:dialyxir, "~> 1.4", runtime: false},
       {:ecto_sql, "~> 3.10"},
       {:ex_machina, "~> 2.7.0", only: :test},
-      {:faker, "~> 0.17.0", only: :test},
+      {:faker, "~> 0.19.0", only: :test},
       {:finch, "~> 0.16"},
       {:floki, "~> 0.34"},
       {:gettext, "~> 0.22"},

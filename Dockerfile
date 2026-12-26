@@ -1,4 +1,4 @@
-FROM hexpm/elixir:1.14.4-erlang-25.3.1-alpine-3.17.3 as app_builder
+FROM hexpm/elixir:1.20.5-erlang-29.2.1-alpine-3.25.1 AS app_builder
 
 # Set environment variables for building the application
 ENV MIX_ENV=prod \
@@ -19,7 +19,7 @@ RUN npm install --prefix ./assets && npm run deploy --prefix ./assets && mix phx
 RUN mix release
 
 # ---- Application Stage ----
-FROM alpine:3.17.3 AS jagaimoblog
+FROM alpine:3.25.1 AS jagaimoblog
 
 ENV LANG=C.UTF-8
 

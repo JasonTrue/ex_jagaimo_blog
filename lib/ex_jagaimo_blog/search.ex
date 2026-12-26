@@ -116,7 +116,7 @@ defmodule ExJagaimoBlog.Search do
 
   defp snap_bulk_index(post) do
     %Snap.Bulk.Action.Index{
-      _id: post.id,
+      id: post.id,
       doc: ExJagaimoBlog.Blogs.Post.to_elastic_doc!(post)
     }
   end
