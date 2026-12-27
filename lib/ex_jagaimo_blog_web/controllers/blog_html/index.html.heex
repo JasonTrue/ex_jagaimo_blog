@@ -14,7 +14,7 @@
         <tr>
           <td><%= blog.name %></td>
           <td><%= blog.host %></td>
-          <td class="text-right space-x-2">
+          <td class="text-right space-x-2 whitespace-nowrap">
             <%= link "Show", to: ~p"/blogs/#{blog}", class: "btn btn-sm" %>
             <%= link "Edit", to: ~p"/blogs/#{blog}/edit", class: "btn btn-sm" %>
             <%= link "Delete",
