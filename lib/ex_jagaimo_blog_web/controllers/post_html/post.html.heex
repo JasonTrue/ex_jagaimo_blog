@@ -1,28 +1,27 @@
 <div>
-  <h1 class="text-4xl"><%=link @post.title, to: permalink_path(@conn, @post) %></h1>
-  <div>
+  <h1 class="text-4xl pb-2">
+    <%= link @post.title, to: permalink_path(@conn, @post), class: "hover:underline" %>
+  </h1>
+  <div class="text-sm text-base-content/70 pb-4">
     <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
   </div>
   <article class="post">
     <%= raw @post.story %>
   </article>
-  <footer class="bg-gray-200 p-2 pb-5">
-    <div class="pb-3 mb-2 font-bold">
+  <footer class="bg-base-200 rounded-box p-4 mt-6">
+    <div class="pb-3 font-bold">
       <%= gettext("Tagged") %>
     </div>
-    <div class="pr-2">
+    <div class="flex flex-wrap gap-2">
       <%= for tag <- @post.tags do %>
-
-        <span class="btn bg-gray-100 rounded-t p-2 b-1 mr-2">
-          <%= link tag.name, to: ~p"/archive/tags/#{tag.name}"%>
-        </span>
+        <%= link tag.name, to: ~p"/archive/tags/#{tag.name}", class: "badge badge-outline" %>
       <% end %>
     </div>
   </footer>
   <%= if can_manage_posts?(@conn) do %>
-    <p>
-      <span><%= link "Edit", to: ~p"/posts/#{@post}/edit" %></span>
-      <span><%= link "Delete", to: ~p"/posts/#{@post}", method: :delete, data: [confirm: "Are you sure?"] %></span>
+    <p class="pt-4 space-x-2">
+      <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>
+      <%= link "Delete", to: ~p"/posts/#{@post}", method: :delete, data: [confirm: "Are you sure?"], class: "btn btn-sm btn-error" %>
     </p>
   <% end %>
 </div>
