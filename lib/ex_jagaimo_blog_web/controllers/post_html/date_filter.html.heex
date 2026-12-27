@@ -1,5 +1,5 @@
 <form
-  action={~p"/archive"}
+  action={archive_tags_path(@tags)}
   method="get"
   class="flex flex-wrap items-end gap-2 bg-base-200 rounded-box p-3 mb-6"
 >
@@ -35,6 +35,6 @@
 
   <button type="submit" class="btn btn-sm btn-primary"><%= gettext("Filter") %></button>
   <%= if @ymd != %{} do %>
-    <%= link gettext("Clear"), to: ~p"/archive", class: "btn btn-sm btn-ghost" %>
+    <%= link gettext("Clear"), to: archive_tags_path(@tags), class: "btn btn-sm btn-ghost" %>
   <% end %>
 </form>

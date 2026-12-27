@@ -13,6 +13,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
   def index(conn, params) do
     ymd = params |> convert_date_params_to_fields()
+    selected_tags = params["tags"] || []
 
     conn =
       conn
@@ -30,6 +31,7 @@ defmodule ExJagaimoBlogWeb.PostController do
     assigns =
       Map.merge(paginated_posts, %{
         ymd: ymd,
+        selected_tags: selected_tags,
         years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
         tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
       })

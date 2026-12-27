@@ -460,12 +460,16 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     required: true,
     doc: "a list of {tag_name, weight} tuples; see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`"
 
+  attr :ymd, :map,
+    default: %{},
+    doc: "the currently active year/month/day filter, if any, so tag links can preserve it"
+
   def tag_cloud(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-2">
       <%= for {tag, weight} <- @tag_cloud do %>
         <.link
-          href={"/archive/tags/#{URI.encode(tag, &URI.char_unreserved?/1)}"}
+          href={"/archive/tags/#{URI.encode(tag, &URI.char_unreserved?/1)}#{date_query_string(@ymd)}"}
           class={
             "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors #{tag_badge_size_class(weight)}"
           }
@@ -476,6 +480,9 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     </div>
     """
   end
+
+  defp date_query_string(ymd) when ymd == %{}, do: ""
+  defp date_query_string(ymd), do: "?" <> URI.encode_query(ymd)
 
   @doc """
   Maps a tag cloud weight (see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`,
