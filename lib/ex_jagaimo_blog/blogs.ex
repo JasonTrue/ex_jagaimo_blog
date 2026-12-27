@@ -93,6 +93,17 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
+  @doc """
+  Finishes a composed post query for a feed: caps it to `count` entries
+  and fetches them. Used for the archive page's atom feed, which applies
+  the same date/tag filters as its html view but isn't paginated.
+  """
+  def take_posts(post_query, count \\ 20) do
+    post_query
+    |> limit(^count)
+    |> Repo.all()
+  end
+
   def preload_post_associations(post_query, preload_argument \\ [:blog, :tags, :user]) do
     from post in post_query, preload: ^preload_argument
   end

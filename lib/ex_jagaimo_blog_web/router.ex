@@ -26,6 +26,12 @@ defmodule ExJagaimoBlogWeb.Router do
     resources "/posts", PostController
     resources "/blogs", BlogController
 
+    # Plain "/archive.atom" has no dynamic segment to carry the suffix (a
+    # route like "/:year.atom" isn't valid - Plug's router only allows
+    # letters, numbers, and underscore after a ":" capture), so unlike
+    # every route below, it needs its own literal route.
+    get "/archive.atom", PostController, :index, as: :archive_atom
+
     scope "/archive" do
       get "/tags/*tags", PostController, :index, as: :tags_archive
       get "/", PostController, :index, as: :archive

@@ -12,6 +12,9 @@ defmodule ExJagaimoBlogWeb.PostController do
   plug :require_blog_author when action in [:new, :create, :edit, :update, :delete]
 
   def index(conn, params) do
+    atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
+    params = if atom_extension?, do: strip_atom_extension(params), else: params
+
     ymd = params |> convert_date_params_to_fields()
     selected_tags = params["tags"] || []
 
@@ -19,24 +22,37 @@ defmodule ExJagaimoBlogWeb.PostController do
       conn
       |> assign(:title, posts_list_title(conn.assigns[:blog], date: ymd, tags: params["tags"]))
 
-    paginated_posts =
+    filtered_posts =
       Blogs.query_posts()
       |> Blogs.preload_post_associations()
       |> Blogs.reverse_chronological()
       |> Blogs.maybe_filter_post_by_blog(conn.assigns[:blog])
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
       |> Blogs.maybe_filter_posts_by_tag_names(params["tags"])
-      |> Blogs.paginate(page: parse_page_number(params["page"]), page_size: 10)
 
-    assigns =
-      Map.merge(paginated_posts, %{
-        ymd: ymd,
-        selected_tags: selected_tags,
-        years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
-        tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
-      })
+    format = if atom_extension?, do: "atom", else: get_format(conn)
 
-    render(conn, "index.html", assigns)
+    case format do
+      "atom" ->
+        render(conn, "archive_feed.atom",
+          posts: Blogs.take_posts(filtered_posts),
+          blog: conn.assigns[:blog]
+        )
+
+      _ ->
+        paginated_posts =
+          Blogs.paginate(filtered_posts, page: parse_page_number(params["page"]), page_size: 10)
+
+        assigns =
+          Map.merge(paginated_posts, %{
+            ymd: ymd,
+            selected_tags: selected_tags,
+            years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
+            tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
+          })
+
+        render(conn, "index.html", assigns)
+    end
   end
 
   def show(conn, %{"id" => id} = params) do
@@ -143,6 +159,24 @@ defmodule ExJagaimoBlogWeb.PostController do
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
+  # A request for e.g. /archive/2010.atom or /archive/tags/Food.atom still
+  # matches the existing :year/:month/:day/*tags routes - the trailing
+  # ".atom" just rides along as part of whichever param captured the last
+  # path segment, same as /archive.atom (route added explicitly, below)
+  # rides along as an empty-params match with no year/month/day/tags at
+  # all. Either way, that suffix has to come off before the value is
+  # usable as a date or tag name.
+  defp strip_atom_extension(params) do
+    Map.new(params, fn
+      {"tags", tags} when is_list(tags) -> {"tags", List.update_at(tags, -1, &strip_suffix/1)}
+      {key, value} when key in ["year", "month", "day"] -> {key, strip_suffix(value)}
+      pair -> pair
+    end)
+  end
+
+  defp strip_suffix(value) when is_binary(value), do: String.replace_suffix(value, ".atom", "")
+  defp strip_suffix(value), do: value
 
   defp tag_cloud_for_blog(nil), do: []
 
