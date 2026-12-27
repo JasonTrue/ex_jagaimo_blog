@@ -453,8 +453,14 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   end
 
   @doc """
-  Renders a tag cloud as a set of linked badges, sized by weight. Used on
-  both the landing page and the post archive page.
+  Renders a tag cloud as a set of linked badges, sized by weight, wrapped
+  in its own card with a "Tags" header. Used on both the landing page and
+  the post archive page.
+
+  Below the `xl` breakpoint, when no tag is selected yet, the card is kept
+  out of the way behind a bare "Filter by tag" toggle button instead of
+  always taking up space - picking a tag (or widening past `xl`) reveals
+  the full card.
   """
   attr :tag_cloud, :list,
     required: true,
@@ -468,37 +474,25 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     default: [],
     doc: "tag names currently filtered on, so they can be shown as removable and excluded below"
 
+  attr :class, :any, default: nil, doc: "extra classes for the outermost wrapper, e.g. spacing"
+
   def tag_cloud(assigns) do
     ~H"""
-    <div :if={@selected_tags != []} class="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-warning/30">
-      <%= for tag <- @selected_tags do %>
-        <span class="badge badge-warning gap-1">
-          {tag}
-          <.link
-            href={tags_path(List.delete(@selected_tags, tag), @ymd)}
-            aria-label={gettext("Remove the \"%{tag}\" filter", tag: tag)}
-          >
-            <span class="hero-x-mark size-3" aria-hidden="true"></span>
-          </.link>
-        </span>
-      <% end %>
-    </div>
-
-    <div class="hidden xl:block">
-      <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
-    </div>
-
-    <div class="xl:hidden">
+    <div :if={@tag_cloud != []} class={@class}>
       <%= if @selected_tags == [] do %>
-        <details>
+        <div class="hidden xl:block">
+          <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+        </div>
+
+        <details class="xl:hidden">
           <summary class="btn btn-sm btn-outline btn-warning list-none gap-2">
             <span class="hero-tag size-4" aria-hidden="true"></span>
             {gettext("Filter by tag")}
           </summary>
-          <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
+          <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
         </details>
       <% else %>
-        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+        <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
       <% end %>
     </div>
     """
@@ -507,7 +501,41 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   attr :tag_cloud, :list, required: true
   attr :selected_tags, :list, required: true
   attr :ymd, :map, required: true
-  attr :class, :string, default: nil
+  attr :class, :any, default: nil
+
+  defp tag_cloud_card(assigns) do
+    ~H"""
+    <div class={["card bg-warning/10", @class]}>
+      <div class="card-body">
+        <h2 class="card-title text-lg text-warning">{gettext("Tags")}</h2>
+
+        <div
+          :if={@selected_tags != []}
+          class="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-warning/30"
+        >
+          <%= for tag <- @selected_tags do %>
+            <span class="badge badge-warning gap-1">
+              {tag}
+              <.link
+                href={tags_path(List.delete(@selected_tags, tag), @ymd)}
+                aria-label={gettext("Remove the \"%{tag}\" filter", tag: tag)}
+              >
+                <span class="hero-x-mark size-3" aria-hidden="true"></span>
+              </.link>
+            </span>
+          <% end %>
+        </div>
+
+        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+      </div>
+    </div>
+    """
+  end
+
+  attr :tag_cloud, :list, required: true
+  attr :selected_tags, :list, required: true
+  attr :ymd, :map, required: true
+  attr :class, :any, default: nil
 
   defp browseable_tags(assigns) do
     ~H"""
