@@ -19,4 +19,24 @@
   <.button>Save</.button>
 </.form>
 
+<dialog id="unsaved-changes-modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg"><%= gettext("Unsaved changes") %></h3>
+    <p class="py-4">
+      <%= gettext("You've made changes to this post. What would you like to do?") %>
+    </p>
+    <div class="modal-action">
+      <button type="button" id="unsaved-changes-continue" class="btn btn-ghost">
+        <%= gettext("Continue editing") %>
+      </button>
+      <button type="button" id="unsaved-changes-revert" class="btn btn-error">
+        <%= gettext("Revert changes") %>
+      </button>
+      <button type="button" id="unsaved-changes-save" class="btn btn-primary">
+        <%= gettext("Save") %>
+      </button>
+    </div>
+  </div>
+</dialog>
+
 <script type="module" defer src={~p"/js/post_editor.js"}></script>
