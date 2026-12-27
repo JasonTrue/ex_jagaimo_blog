@@ -7,7 +7,7 @@
     rel="alternate"
     type="application/atom+xml"
     title={assigns[:title] || "JagaimoBlog"}
-    href={~p"/feed.atom"}
+    href={assigns[:feed_url] || ~p"/feed.atom"}
   />
   <link phx-track-static rel="stylesheet" href={~p"/css/app.css"} />
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>
