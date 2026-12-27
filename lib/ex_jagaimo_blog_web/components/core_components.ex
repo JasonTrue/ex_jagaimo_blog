@@ -484,7 +484,28 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
       <% end %>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <%= if @selected_tags == [] do %>
+      <details>
+        <summary class="btn btn-sm btn-outline btn-warning list-none gap-2">
+          <span class="hero-tag size-4" aria-hidden="true"></span>
+          {gettext("Filter by tag")}
+        </summary>
+        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
+      </details>
+    <% else %>
+      <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+    <% end %>
+    """
+  end
+
+  attr :tag_cloud, :list, required: true
+  attr :selected_tags, :list, required: true
+  attr :ymd, :map, required: true
+  attr :class, :string, default: nil
+
+  defp browseable_tags(assigns) do
+    ~H"""
+    <div class={["flex flex-wrap items-center gap-2", @class]}>
       <%= for {tag, weight} <- @tag_cloud, tag not in @selected_tags do %>
         <.link
           href={tags_path(@selected_tags ++ [tag], @ymd)}
