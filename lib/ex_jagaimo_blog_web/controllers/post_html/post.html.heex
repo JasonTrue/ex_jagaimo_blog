@@ -5,7 +5,7 @@
   <div class="text-sm text-base-content/70 pb-4">
     <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
   </div>
-  <article class="post">
+  <article class="post prose max-w-none dark:prose-invert">
     <%= raw @post.story %>
   </article>
   <footer class="bg-base-200 rounded-box p-4 mt-6">

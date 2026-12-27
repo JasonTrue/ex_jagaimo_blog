@@ -41,6 +41,9 @@ function mountEditor(mountEl) {
     element: content,
     extensions: [StarterKit],
     content: hiddenInput.value,
+    editorProps: {
+      attributes: {class: "prose max-w-none dark:prose-invert focus:outline-none"}
+    },
     onUpdate: ({editor}) => { hiddenInput.value = editor.getHTML() }
   })
 
