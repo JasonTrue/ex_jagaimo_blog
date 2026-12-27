@@ -94,6 +94,7 @@ defmodule ExJagaimoBlogWeb do
       # Import basic rendering functionality (render, render_layout, etc)
       import ExJagaimoBlogWeb.CommonViewHelpers
       import ExJagaimoBlogWeb.ErrorHelpers
+      import ExJagaimoBlogWeb.CoreComponents
       use Gettext, backend: ExJagaimoBlogWeb.Gettext
       import Phoenix.LiveView.Helpers
       import Phoenix.Component
