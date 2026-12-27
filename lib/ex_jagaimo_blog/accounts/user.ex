@@ -95,8 +95,7 @@ defmodule ExJagaimoBlog.Accounts.User do
 
     if hash_password? && password && changeset.valid? do
       changeset
-      |> validate_length(:password, max: 72, count: :bytes)
-      |> put_change(:hashed_password, Bcrypt.hash_pwd_salt(password))
+      |> put_change(:hashed_password, Argon2.hash_pwd_salt(password))
       |> delete_change(:password)
     else
       changeset
@@ -111,19 +110,46 @@ defmodule ExJagaimoBlog.Accounts.User do
     change(user, confirmed_at: now)
   end
 
+  # The legacy Devise app only ever produced bcrypt hashes ($2a$/$2b$/$2y$);
+  # every hash this app creates on its own is argon2 ($argon2id$...).
+  @legacy_bcrypt_hash ~r/^\$2[aby]\$/
+
   @doc """
   Verifies the password.
 
+  New passwords are hashed with argon2, but users migrated from the legacy
+  app still have a bcrypt hash until they log in successfully (see
+  `Accounts.get_user_by_email_and_password/2`) or change their password, so
+  both formats are checked here.
+
   If there is no user or the user doesn't have a password, we call
-  `Bcrypt.no_user_verify/0` to avoid timing attacks.
+  `Argon2.no_user_verify/0` to avoid timing attacks.
   """
   def valid_password?(%ExJagaimoBlog.Accounts.User{hashed_password: hashed_password}, password)
       when is_binary(hashed_password) and byte_size(password) > 0 do
-    Bcrypt.verify_pass(password, hashed_password)
+    if legacy_password_hash?(hashed_password) do
+      Bcrypt.verify_pass(password, hashed_password)
+    else
+      Argon2.verify_pass(password, hashed_password)
+    end
   end
 
   def valid_password?(_, _) do
-    Bcrypt.no_user_verify()
+    Argon2.no_user_verify()
     false
   end
+
+  @doc """
+  Whether `user`'s stored hash is still in the legacy bcrypt format, rather
+  than argon2.
+  """
+  def legacy_password_hash?(%ExJagaimoBlog.Accounts.User{hashed_password: hashed_password}) do
+    legacy_password_hash?(hashed_password)
+  end
+
+  def legacy_password_hash?(hashed_password) when is_binary(hashed_password) do
+    String.match?(hashed_password, @legacy_bcrypt_hash)
+  end
+
+  def legacy_password_hash?(_), do: false
 end

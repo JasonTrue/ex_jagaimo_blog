@@ -21,7 +21,8 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
 # Print only warnings and errors during test
 config :logger, level: :warning
 
-# Only in tests, remove the complexity from the password hashing algorithm
+# Only in tests, remove the complexity from the password hashing algorithms
 config :bcrypt_elixir, :log_rounds, 1
+config :argon2_elixir, t_cost: 1, m_cost: 8
 
 config :ex_jagaimo_blog, ExJagaimoBlog.Mailer, adapter: Swoosh.Adapters.Test

@@ -48,7 +48,23 @@ defmodule ExJagaimoBlog.Accounts do
   def get_user_by_email_and_password(email, password)
       when is_binary(email) and is_binary(password) do
     user = Repo.get_by(User, email: email)
-    if User.valid_password?(user, password), do: user
+
+    if User.valid_password?(user, password) do
+      maybe_upgrade_legacy_password_hash(user, password)
+    end
+  end
+
+  # Migrated accounts keep their legacy bcrypt hash until it's proven to
+  # match the user's actual password (i.e. right here), at which point it's
+  # re-hashed with argon2 so the bcrypt hash isn't needed again.
+  defp maybe_upgrade_legacy_password_hash(%User{} = user, password) do
+    if User.legacy_password_hash?(user) do
+      user
+      |> Ecto.Changeset.change(hashed_password: Argon2.hash_pwd_salt(password))
+      |> Repo.update!()
+    else
+      user
+    end
   end
 
   @doc """
