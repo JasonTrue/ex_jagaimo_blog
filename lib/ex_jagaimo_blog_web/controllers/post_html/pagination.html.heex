@@ -1,7 +1,7 @@
 <%= if @page_count > 1 do %>
-  <div>
+  <div class="join pt-4">
     <%= for page <- 1..@page_count do %>
-      <%= link page, to: "?page=#{page}", class: "hover:underline, mr-2" %>
+      <%= link page, to: "?page=#{page}", class: "join-item btn btn-sm #{if page == @page, do: "btn-active"}" %>
     <% end %>
   </div>
 <% end %>
