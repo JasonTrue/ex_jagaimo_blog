@@ -70,19 +70,61 @@ defmodule ExJagaimoBlog.Search do
     })
   end
 
+  @doc """
+  Adds or updates a single post in the search index. `post` must have
+  `:blog`, `:tags`, and `:user` preloaded.
+  """
+  def index_post(%Post{} = post) do
+    request(:post, "/indexes/#{@index}/documents", [Post.to_search_doc!(post)])
+  end
+
+  @doc """
+  Removes a single post from the search index.
+  """
+  def delete_post(post_id) do
+    request(:delete, "/indexes/#{@index}/documents/#{post_id}", nil)
+  end
+
+  @doc """
+  Same as `index_post/1`, but fire-and-forget: runs in an unlinked task so a
+  slow or unreachable Meilisearch instance never blocks or fails a post
+  create/update. No-ops when search indexing is disabled (see `config/test.exs`).
+  """
+  def index_post_async(%Post{} = post) do
+    if enabled?(), do: Task.start(fn -> index_post(post) end)
+    :ok
+  end
+
+  @doc """
+  Same as `delete_post/1`, but fire-and-forget. See `index_post_async/1`.
+  """
+  def delete_post_async(post_id) do
+    if enabled?(), do: Task.start(fn -> delete_post(post_id) end)
+    :ok
+  end
+
+  defp enabled? do
+    Application.get_env(:ex_jagaimo_blog, __MODULE__, []) |> Keyword.get(:enabled, true)
+  end
+
   defp request(method, path, body) do
     config = Application.get_env(:ex_jagaimo_blog, __MODULE__, [])
     url = Keyword.fetch!(config, :url) <> path
 
-    headers =
-      [{"content-type", "application/json"}] ++
-        case Keyword.get(config, :api_key) do
-          nil -> []
-          api_key -> [{"authorization", "Bearer #{api_key}"}]
-        end
+    auth_headers =
+      case Keyword.get(config, :api_key) do
+        nil -> []
+        api_key -> [{"authorization", "Bearer #{api_key}"}]
+      end
+
+    {headers, encoded_body} =
+      case body do
+        nil -> {auth_headers, ""}
+        body -> {[{"content-type", "application/json"} | auth_headers], Jason.encode!(body)}
+      end
 
     method
-    |> Finch.build(url, headers, Jason.encode!(body))
+    |> Finch.build(url, headers, encoded_body)
     |> Finch.request(ExJagaimoBlog.Search.Finch)
     |> handle_response()
   end

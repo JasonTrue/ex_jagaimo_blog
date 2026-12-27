@@ -233,6 +233,7 @@ defmodule ExJagaimoBlog.Blogs do
     |> Post.changeset(attrs)
     |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.insert()
+    |> index_post_for_search()
   end
 
   @doc """
@@ -255,12 +256,21 @@ defmodule ExJagaimoBlog.Blogs do
     |> Post.changeset(attrs)
     |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.update()
+    |> index_post_for_search()
   end
 
   defp pop_tag_names(attrs) do
     {tags_param, attrs} = Map.pop(attrs, "tags", Map.get(attrs, :tags))
     {Tags.parse_tag_names(tags_param), attrs}
   end
+
+  defp index_post_for_search({:ok, %Post{} = post}) do
+    post = Repo.preload(post, [:blog, :user])
+    ExJagaimoBlog.Search.index_post_async(post)
+    {:ok, post}
+  end
+
+  defp index_post_for_search(other), do: other
 
   @doc """
   Deletes a post.
@@ -275,15 +285,22 @@ defmodule ExJagaimoBlog.Blogs do
 
   """
   def delete_post(%Post{} = post) do
-    Repo.transaction(fn ->
-      from(pt in ExJagaimoBlog.Tags.PostTagging, where: pt.post_id == ^post.id)
-      |> Repo.delete_all()
+    result =
+      Repo.transaction(fn ->
+        from(pt in ExJagaimoBlog.Tags.PostTagging, where: pt.post_id == ^post.id)
+        |> Repo.delete_all()
 
-      case Repo.delete(post) do
-        {:ok, post} -> post
-        {:error, changeset} -> Repo.rollback(changeset)
-      end
-    end)
+        case Repo.delete(post) do
+          {:ok, post} -> post
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end)
+
+    with {:ok, %Post{id: post_id}} <- result do
+      ExJagaimoBlog.Search.delete_post_async(post_id)
+    end
+
+    result
   end
 
   @doc """
