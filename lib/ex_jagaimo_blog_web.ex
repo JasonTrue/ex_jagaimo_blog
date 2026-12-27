@@ -94,6 +94,11 @@ defmodule ExJagaimoBlogWeb do
       # Import basic rendering functionality (render, render_layout, etc)
       import ExJagaimoBlogWeb.CommonViewHelpers
       import ExJagaimoBlogWeb.ErrorHelpers
+
+      # ExJagaimoBlogWeb.ErrorHelpers already defines translate_error/1 (used by
+      # the existing error_tag/2 helper), so exclude CoreComponents' own copy to
+      # avoid an ambiguous-call compile error if both are ever called unqualified.
+      import ExJagaimoBlogWeb.CoreComponents, except: [translate_error: 1]
       use Gettext, backend: ExJagaimoBlogWeb.Gettext
       import Phoenix.LiveView.Helpers
       import Phoenix.Component

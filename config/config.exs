@@ -53,7 +53,8 @@ config :tailwind,
       --input=css/app.css
       --output=../priv/static/css/app.css
     ),
-    cd: Path.expand("../assets", __DIR__)
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
 
 # Import environment specific config. This must remain at the bottom
