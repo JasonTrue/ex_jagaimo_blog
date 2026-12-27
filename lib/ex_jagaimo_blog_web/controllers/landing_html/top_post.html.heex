@@ -1,15 +1,13 @@
-<section>
-    <main>
-      <h1 class="text-6xl hover:underline"><%=link @post.title, to: ~p"/posts/#{@post}" %></h1>
-        <address class="p-1"><%= @post.user.name %></address>
-        <div>
-          <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
-        </div>
+<article>
+  <h1 class="text-4xl font-bold pb-1">
+    <%= link @post.title, to: ~p"/posts/#{@post}", class: "hover:underline" %>
+  </h1>
+  <div class="text-sm text-base-content/70 pb-4">
+    <address class="not-italic inline"><%= @post.user.name %></address>
+    &middot; <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
+  </div>
 
-      <article class="post prose max-w-none dark:prose-invert">
-        <%= raw @post.story %>
-      </article>
-
-    </main>
-
-</section>
+  <div class="post prose max-w-none dark:prose-invert">
+    <%= raw @post.story %>
+  </div>
+</article>

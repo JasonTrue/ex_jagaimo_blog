@@ -1,3 +1,5 @@
-<%= for {tag, weight} <- @tag_cloud do %>
-  <%= link tag, to: ~p"/archive/tags/#{tag}", class: "inline-block bg-yellow-100 p-2", style: "font-size: #{trunc(weight)+8}pt;" %>
-<% end %>
+<div class="flex flex-wrap items-center gap-2">
+  <%= for {tag, weight} <- @tag_cloud do %>
+    <%= link tag, to: ~p"/archive/tags/#{tag}", class: "badge badge-outline #{tag_badge_size_class(weight)}" %>
+  <% end %>
+</div>
