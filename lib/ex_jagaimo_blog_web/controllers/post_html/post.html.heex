@@ -8,7 +8,7 @@
   <article class="post prose max-w-none dark:prose-invert">
     <%= raw @post.story %>
   </article>
-  <footer class="bg-warning/10 rounded-box p-4 mt-6">
+  <footer :if={@post.tags != []} class="bg-warning/10 rounded-box p-4 mt-6">
     <div class="pb-3 font-bold text-warning">
       <%= gettext("Tagged") %>
     </div>

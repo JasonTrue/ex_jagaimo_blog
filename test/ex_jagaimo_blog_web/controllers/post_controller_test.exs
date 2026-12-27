@@ -19,6 +19,24 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html_response(conn, 200) =~ "<title>#{post.title}</title>"
       assert html_response(conn, 200) =~ post.story
     end
+
+    test "hides the Tagged footer when the post has no tags", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/posts/#{post.slug}")
+
+      refute html_response(conn, 200) =~ "Tagged"
+    end
+
+    test "shows the Tagged footer and its tags when the post has tags", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+      {:ok, post} = ExJagaimoBlog.Blogs.update_post(post, %{"tags" => "Food"})
+
+      conn = get(conn, ~p"/posts/#{post.slug}")
+
+      assert html_response(conn, 200) =~ "Tagged"
+      assert html_response(conn, 200) =~ "Food"
+    end
   end
 
   #
