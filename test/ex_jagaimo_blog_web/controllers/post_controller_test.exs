@@ -8,6 +8,42 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = get(conn, ~p"/posts")
       assert html_response(conn, 200) =~ "<title>Posts</title>"
     end
+
+    test "the plain archive page's feed discovery link points at its own atom feed", %{
+      conn: conn
+    } do
+      conn = get(conn, ~p"/archive")
+
+      assert html_response(conn, 200) =~
+               ~s(<link rel="alternate" type="application/atom+xml" title="Posts" href="http://www.example.com/archive?_format=atom">)
+    end
+
+    test "a year-filtered archive page's feed discovery link includes the year filter", %{
+      conn: conn
+    } do
+      conn = get(conn, ~p"/archive/2010")
+
+      assert html_response(conn, 200) =~
+               ~s(href="http://www.example.com/archive/2010?_format=atom")
+    end
+
+    test "a tag-filtered archive page's feed discovery link includes the tag filter", %{
+      conn: conn
+    } do
+      conn = get(conn, "/archive/tags/Food")
+
+      assert html_response(conn, 200) =~
+               ~s(href="http://www.example.com/archive/tags/Food?_format=atom")
+    end
+
+    test "a non-archive page keeps the generic site-wide feed discovery link", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/posts/#{post.slug}")
+
+      assert html_response(conn, 200) =~
+               ~s(<link rel="alternate" type="application/atom+xml" title="#{post.title}" href="/feed.atom">)
+    end
   end
 
   describe "archive atom feed" do

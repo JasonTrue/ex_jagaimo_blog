@@ -48,7 +48,8 @@ defmodule ExJagaimoBlogWeb.PostController do
             ymd: ymd,
             selected_tags: selected_tags,
             years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
-            tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
+            tag_cloud: tag_cloud_for_blog(conn.assigns[:blog]),
+            feed_url: ExJagaimoBlogWeb.PostHTML.archive_atom_self_url(conn)
           })
 
         render(conn, "index.html", assigns)
