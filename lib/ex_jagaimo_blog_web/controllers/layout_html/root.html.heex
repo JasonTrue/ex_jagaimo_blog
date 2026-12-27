@@ -12,6 +12,9 @@
   <%= link to: ~p"/", class: "hover:text-gray-300", aria_label: gettext("Home") do %>
     <span class="hero-home size-5" aria-hidden="true"></span>
   <% end %>
+  <%= link to: ~p"/archive", class: "hover:text-gray-300", aria_label: gettext("Archive") do %>
+    <span class="hero-calendar size-5" aria-hidden="true"></span>
+  <% end %>
   <form action={~p"/search"} method="get" class="join">
     <input
       type="search"
