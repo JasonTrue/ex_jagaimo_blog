@@ -58,6 +58,18 @@ defmodule ExJagaimoBlog.AccountsFixtures do
     user
   end
 
+  @doc """
+  Gives `user` a legacy bcrypt password hash directly, bypassing
+  `Accounts.update_user_password/2` (which always hashes with argon2), to
+  simulate an account migrated from the legacy app that hasn't logged in or
+  changed its password since.
+  """
+  def set_legacy_bcrypt_password(user, password \\ valid_user_password()) do
+    user
+    |> Ecto.Changeset.change(hashed_password: Bcrypt.hash_pwd_salt(password))
+    |> ExJagaimoBlog.Repo.update!()
+  end
+
   def extract_user_token(fun) do
     {:ok, captured_email} = fun.(&"[TOKEN]#{&1}[TOKEN]")
     [_, token | _] = String.split(captured_email.text_body, "[TOKEN]")

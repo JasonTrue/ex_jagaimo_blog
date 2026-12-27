@@ -34,6 +34,7 @@ defmodule ExJagaimoBlog.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:argon2_elixir, "~> 4.0"},
       {:bcrypt_elixir, "~> 3.0"},
       {:credo, "~> 1.7", only: :dev},
       {:daisyui,

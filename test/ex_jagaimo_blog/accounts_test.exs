@@ -1,6 +1,38 @@
 defmodule ExJagaimoBlog.AccountsTest do
   use ExJagaimoBlog.DataCase
 
+  alias ExJagaimoBlog.Accounts
+  alias ExJagaimoBlog.Accounts.User
+
+  import ExJagaimoBlog.AccountsFixtures
+
+  describe "get_user_by_email_and_password/2 with a legacy bcrypt password" do
+    test "succeeds and upgrades the stored hash to argon2" do
+      user = unconfirmed_user_fixture()
+      password = valid_user_password()
+      legacy_user = set_legacy_bcrypt_password(user, password)
+
+      assert User.legacy_password_hash?(legacy_user)
+
+      assert %User{} = found = Accounts.get_user_by_email_and_password(user.email, password)
+      refute User.legacy_password_hash?(found)
+
+      # the upgrade was persisted, not just reflected on the in-memory struct
+      reloaded = Accounts.get_user!(user.id)
+      refute User.legacy_password_hash?(reloaded)
+      assert Accounts.get_user_by_email_and_password(user.email, password)
+    end
+
+    test "fails with the wrong password and leaves the legacy hash in place" do
+      user = unconfirmed_user_fixture()
+      set_legacy_bcrypt_password(user, valid_user_password())
+
+      refute Accounts.get_user_by_email_and_password(user.email, "wrong password")
+
+      assert User.legacy_password_hash?(Accounts.get_user!(user.id))
+    end
+  end
+
   #  alias ExJagaimoBlog.Accounts
   #
   #  describe "users" do
