@@ -65,6 +65,20 @@ export MEILI_MASTER_KEY="<use a good strong key>" #optional for local developmen
 export MEILI_URL="http://localhost:7700"
 ```
 
+Starting Meilisearch only gets you a running, empty server — it doesn't create the `posts` index or
+index any posts. The first time you point ExJagaimoBlog at a fresh Meilisearch instance (or
+whenever you want to rebuild the index from scratch), run this once from an `iex -S mix` session:
+
+```elixir
+ExJagaimoBlog.Search.create_post_index()
+ExJagaimoBlog.Search.reindex_posts()
+```
+
+Until you do, search requests will fail (Meilisearch returns `index_not_found`), which
+ExJagaimoBlog shows as "Search is temporarily unavailable" rather than an error page. New posts,
+and edits/deletes of existing ones, are kept in sync with the index automatically after that
+(see `ExJagaimoBlog.Search`) — this manual step is only needed once per Meilisearch instance/volume.
+
 To start your Phoenix server:
 
   * Install dependencies with `mix deps.get`
