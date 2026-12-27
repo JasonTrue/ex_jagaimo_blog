@@ -1,6 +1,9 @@
-<ul class="list-disc list-inside space-y-1">
+<ul class="space-y-1">
   <%= for post <- @posts do %>
-    <li><%= link post.title, to: permalink_path(@conn, post), class: "link link-hover" %></li>
+    <li class="flex items-center gap-2">
+      <span class="hero-chevron-double-right size-4 text-success shrink-0" aria-hidden="true"></span>
+      <%= link post.title, to: permalink_path(@conn, post), class: "link link-hover" %>
+    </li>
   <% end %>
 </ul>
 
