@@ -1,13 +1,13 @@
-<h1><%= gettext("Confirm log in") %></h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-3"><%= gettext("Confirm log in") %></h1>
 
-<p>
-  Confirm that <%= @user.email %> is you, to finish logging in.
-</p>
+  <p class="pb-6 text-sm">
+    Confirm that <%= @user.email %> is you, to finish logging in.
+  </p>
 
-<.form :let={f} for={%{"token" => @token}} as={:user} action={~p"/users/log-in"}>
-  <%= hidden_input f, :token, value: @token %>
+  <.form :let={f} for={%{"token" => @token}} as={:user} action={~p"/users/log-in"}>
+    <%= hidden_input f, :token, value: @token %>
 
-  <div>
-    <%= submit "Confirm and log in" %>
-  </div>
-</.form>
+    <.button>Confirm and log in</.button>
+  </.form>
+</div>

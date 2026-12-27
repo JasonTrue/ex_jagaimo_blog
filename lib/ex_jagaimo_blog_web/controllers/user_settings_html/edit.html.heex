@@ -8,15 +8,9 @@
   <.form :let={f} for={@email_changeset} action={~p"/users/settings"} class="pb-6 space-y-3">
     <input type="hidden" name="action" value="update_email" />
 
-    <div>
-      <%= label f, :email, "New email", class: "block font-medium pb-1" %>
-      <%= email_input f, :email, class: "border rounded p-2 w-full" %>
-      <%= error_tag f, :email %>
-    </div>
+    <.input field={f[:email]} type="email" label="New email" />
 
-    <div>
-      <%= submit "Change email", class: "bg-gray-800 text-white rounded px-4 py-2" %>
-    </div>
+    <.button>Change email</.button>
   </.form>
 
   <h2 class="text-xl pb-2"><%= gettext("Change password") %></h2>
@@ -24,20 +18,9 @@
   <.form :let={f} for={@password_changeset} action={~p"/users/settings"} class="space-y-3">
     <input type="hidden" name="action" value="update_password" />
 
-    <div>
-      <%= label f, :password, "New password", class: "block font-medium pb-1" %>
-      <%= password_input f, :password, class: "border rounded p-2 w-full" %>
-      <%= error_tag f, :password %>
-    </div>
+    <.input field={f[:password]} type="password" label="New password" />
+    <.input field={f[:password_confirmation]} type="password" label="Confirm new password" />
 
-    <div>
-      <%= label f, :password_confirmation, "Confirm new password", class: "block font-medium pb-1" %>
-      <%= password_input f, :password_confirmation, class: "border rounded p-2 w-full" %>
-      <%= error_tag f, :password_confirmation %>
-    </div>
-
-    <div>
-      <%= submit "Change password", class: "bg-gray-800 text-white rounded px-4 py-2" %>
-    </div>
+    <.button>Change password</.button>
   </.form>
 </div>
