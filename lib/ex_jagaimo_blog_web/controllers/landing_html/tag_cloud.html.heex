@@ -1,8 +1,0 @@
-<div class="flex flex-wrap items-center gap-2">
-  <%= for {tag, weight} <- @tag_cloud do %>
-    <%= link tag,
-      to: ~p"/archive/tags/#{tag}",
-      class:
-        "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors #{tag_badge_size_class(weight)}" %>
-  <% end %>
-</div>

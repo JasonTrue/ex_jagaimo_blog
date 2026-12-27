@@ -12,6 +12,13 @@
 
   <.date_filter years={@years} ymd={@ymd} />
 
+  <div :if={@tag_cloud != []} class="card bg-warning/10 mb-6">
+    <div class="card-body">
+      <h2 class="card-title text-lg text-warning"><%= gettext("Tags") %></h2>
+      <.tag_cloud tag_cloud={@tag_cloud} />
+    </div>
+  </div>
+
   <%= for post <- @entries do %>
     <div class="border-b border-base-300 pb-6 mb-6 last:border-b-0">
       <.post conn={@conn} post={post} />

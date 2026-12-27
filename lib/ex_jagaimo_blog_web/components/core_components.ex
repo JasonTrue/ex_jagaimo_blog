@@ -452,6 +452,42 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     """
   end
 
+  @doc """
+  Renders a tag cloud as a set of linked badges, sized by weight. Used on
+  both the landing page and the post archive page.
+  """
+  attr :tag_cloud, :list,
+    required: true,
+    doc: "a list of {tag_name, weight} tuples; see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`"
+
+  def tag_cloud(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-2">
+      <%= for {tag, weight} <- @tag_cloud do %>
+        <.link
+          href={"/archive/tags/#{URI.encode(tag, &URI.char_unreserved?/1)}"}
+          class={
+            "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors #{tag_badge_size_class(weight)}"
+          }
+        >
+          {tag}
+        </.link>
+      <% end %>
+    </div>
+    """
+  end
+
+  @doc """
+  Maps a tag cloud weight (see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`,
+  scaled 0-10) to a daisyUI badge size class, so more-used tags render
+  visually larger without relying on raw font-size overrides that would
+  overflow a badge's fixed height.
+  """
+  def tag_badge_size_class(weight) when weight >= 7, do: "badge-lg"
+  def tag_badge_size_class(weight) when weight >= 4, do: "badge-md"
+  def tag_badge_size_class(weight) when weight >= 1, do: "badge-sm"
+  def tag_badge_size_class(_weight), do: "badge-xs"
+
   ## JS Commands
 
   def show(js \\ %JS{}, selector) do

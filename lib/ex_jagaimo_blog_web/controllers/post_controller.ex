@@ -30,7 +30,8 @@ defmodule ExJagaimoBlogWeb.PostController do
     assigns =
       Map.merge(paginated_posts, %{
         ymd: ymd,
-        years: Blogs.list_post_years_for_blog(conn.assigns[:blog])
+        years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
+        tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
       })
 
     render(conn, "index.html", assigns)
@@ -140,6 +141,15 @@ defmodule ExJagaimoBlogWeb.PostController do
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
+  defp tag_cloud_for_blog(nil), do: []
+
+  defp tag_cloud_for_blog(%Blogs.Blog{} = blog) do
+    blog
+    |> ExJagaimoBlog.Tags.list_ranked_tags_by_blog()
+    |> ExJagaimoBlog.Tags.normalize_tag_sizes()
+    |> ExJagaimoBlog.Tags.sort_tag_sizes_by_name()
+  end
 
   defp require_blog(conn, _opts) do
     if conn.assigns[:blog] do
