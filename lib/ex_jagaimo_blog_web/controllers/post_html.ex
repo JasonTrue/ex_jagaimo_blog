@@ -13,25 +13,35 @@ defmodule ExJagaimoBlogWeb.PostHTML do
 
   @doc """
   The "self" link for an archive atom feed: the current request path,
-  with `_format=atom` forced into the query string regardless of
+  unchanged if it already ends in ".atom" (already unambiguous), or
+  else with `_format=atom` forced into the query string regardless of
   whether the request actually arrived via that param or an Accept
   header, so the link still resolves to atom if fetched plainly later.
   """
   def archive_atom_self_url(conn) do
-    query = conn.query_params |> Map.put("_format", "atom") |> URI.encode_query()
-
-    absolute_url(conn, conn.request_path <> "?" <> query)
+    if String.ends_with?(conn.request_path, ".atom") do
+      absolute_url(conn, conn.request_path <> query_suffix(conn, drop: ["_format"]))
+    else
+      query = conn.query_params |> Map.put("_format", "atom") |> URI.encode_query()
+      absolute_url(conn, conn.request_path <> "?" <> query)
+    end
   end
 
   @doc """
   The "alternate" (html) link for an archive atom feed: the same request
-  path and filters, with the atom-only `_format` param dropped.
+  path and filters, with a ".atom" path suffix or an atom-only
+  `_format` query param (whichever got us here) dropped.
   """
   def archive_html_alternate_url(conn) do
-    query = conn.query_params |> Map.delete("_format") |> URI.encode_query()
+    path = String.replace_suffix(conn.request_path, ".atom", "")
 
-    path = if query == "", do: conn.request_path, else: conn.request_path <> "?" <> query
+    absolute_url(conn, path <> query_suffix(conn, drop: ["_format"]))
+  end
 
-    absolute_url(conn, path)
+  defp query_suffix(conn, drop: keys) do
+    case conn.query_params |> Map.drop(keys) |> URI.encode_query() do
+      "" -> ""
+      query -> "?" <> query
+    end
   end
 end

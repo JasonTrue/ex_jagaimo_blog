@@ -66,6 +66,62 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
 
       assert response_content_type(conn, :atom) =~ "application/atom+xml"
     end
+
+    test "GET /archive.atom also returns an atom feed, with no path params at all", %{
+      conn: conn
+    } do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, "/archive.atom")
+
+      assert response_content_type(conn, :atom) =~ "application/atom+xml"
+      body = response(conn, 200)
+      assert body =~ post.title
+      assert body =~ ~s(href="http://www.example.com/archive.atom" rel="self")
+      assert body =~ ~s(href="http://www.example.com/archive" rel="alternate")
+    end
+
+    test "a .atom path extension filters by year just like the html page does", %{conn: conn} do
+      matching = insert(:post, alternate_id: nil, publish_at: ~U[2010-06-01 12:00:00Z])
+      other = insert(:post, alternate_id: nil, publish_at: ~U[2015-06-01 12:00:00Z])
+
+      conn = get(conn, "/archive/2010.atom")
+      body = response(conn, 200)
+
+      assert response_content_type(conn, :atom) =~ "application/atom+xml"
+      assert body =~ matching.title
+      refute body =~ other.title
+      assert body =~ ~s(href="http://www.example.com/archive/2010.atom" rel="self")
+      assert body =~ ~s(href="http://www.example.com/archive/2010" rel="alternate")
+    end
+
+    test "a .atom path extension filters by tag just like the html page does", %{conn: conn} do
+      tagged = insert(:post, alternate_id: nil)
+      {:ok, tagged} = ExJagaimoBlog.Blogs.update_post(tagged, %{"tags" => "Food"})
+      untagged = insert(:post, alternate_id: nil)
+
+      conn = get(conn, "/archive/tags/Food.atom")
+      body = response(conn, 200)
+
+      assert body =~ tagged.title
+      refute body =~ untagged.title
+      assert body =~ ~s(href="http://www.example.com/archive/tags/Food.atom" rel="self")
+      assert body =~ ~s(href="http://www.example.com/archive/tags/Food" rel="alternate")
+    end
+
+    test "a .atom path extension on the last of several tag segments still filters correctly",
+         %{conn: conn} do
+      both = insert(:post, alternate_id: nil)
+      {:ok, both} = ExJagaimoBlog.Blogs.update_post(both, %{"tags" => "Food, Dessert"})
+      food_only = insert(:post, alternate_id: nil)
+      {:ok, food_only} = ExJagaimoBlog.Blogs.update_post(food_only, %{"tags" => "Food"})
+
+      conn = get(conn, "/archive/tags/Food/Dessert.atom")
+      body = response(conn, 200)
+
+      assert body =~ both.title
+      refute body =~ food_only.title
+    end
   end
 
   describe "show" do
