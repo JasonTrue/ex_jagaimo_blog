@@ -484,17 +484,23 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
       <% end %>
     </div>
 
-    <%= if @selected_tags == [] do %>
-      <details>
-        <summary class="btn btn-sm btn-outline btn-warning list-none gap-2">
-          <span class="hero-tag size-4" aria-hidden="true"></span>
-          {gettext("Filter by tag")}
-        </summary>
-        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
-      </details>
-    <% else %>
+    <div class="hidden xl:block">
       <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
-    <% end %>
+    </div>
+
+    <div class="xl:hidden">
+      <%= if @selected_tags == [] do %>
+        <details>
+          <summary class="btn btn-sm btn-outline btn-warning list-none gap-2">
+            <span class="hero-tag size-4" aria-hidden="true"></span>
+            {gettext("Filter by tag")}
+          </summary>
+          <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
+        </details>
+      <% else %>
+        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+      <% end %>
+    </div>
     """
   end
 
