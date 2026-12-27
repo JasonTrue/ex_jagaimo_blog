@@ -8,13 +8,16 @@
   <article class="post prose max-w-none dark:prose-invert">
     <%= raw @post.story %>
   </article>
-  <footer class="bg-base-200 rounded-box p-4 mt-6">
-    <div class="pb-3 font-bold">
+  <footer class="bg-warning/10 rounded-box p-4 mt-6">
+    <div class="pb-3 font-bold text-warning">
       <%= gettext("Tagged") %>
     </div>
     <div class="flex flex-wrap gap-2">
       <%= for tag <- @post.tags do %>
-        <%= link tag.name, to: ~p"/archive/tags/#{tag.name}", class: "badge badge-outline" %>
+        <%= link tag.name,
+          to: ~p"/archive/tags/#{tag.name}",
+          class:
+            "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors" %>
       <% end %>
     </div>
   </footer>

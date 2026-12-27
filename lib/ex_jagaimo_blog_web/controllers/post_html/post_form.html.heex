@@ -5,7 +5,9 @@
 
   <.input field={f[:title]} label="Title" />
 
-  <.input type="text" name="post[tags]" id="post_tags" value={@tags_input} label="Tags (comma-separated)" />
+  <div class="bg-warning/10 rounded-box p-3">
+    <.input type="text" name="post[tags]" id="post_tags" value={@tags_input} label="Tags (comma-separated)" />
+  </div>
 
   <div>
     <label for="post_story" class="label mb-1">Story</label>
