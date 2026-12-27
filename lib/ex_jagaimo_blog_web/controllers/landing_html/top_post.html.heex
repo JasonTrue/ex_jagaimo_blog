@@ -6,7 +6,7 @@
           <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
         </div>
 
-      <article class="post">
+      <article class="post prose max-w-none dark:prose-invert">
         <%= raw @post.story %>
       </article>
 
