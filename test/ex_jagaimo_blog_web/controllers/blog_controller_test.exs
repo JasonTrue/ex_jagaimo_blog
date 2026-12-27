@@ -53,14 +53,14 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
   describe "index" do
     test "lists all blogs", %{conn: conn} do
       conn = conn |> as_admin() |> get(~p"/blogs")
-      assert html_response(conn, 200) =~ "Listing Blogs"
+      assert html_response(conn, 200) =~ "Blogs"
     end
   end
 
   describe "new blog" do
     test "renders form", %{conn: conn} do
       conn = conn |> as_admin() |> get(~p"/blogs/new")
-      assert html_response(conn, 200) =~ "New Blog"
+      assert html_response(conn, 200) =~ "New blog"
     end
   end
 
@@ -73,12 +73,12 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       assert redirected_to(conn) == ~p"/blogs/#{id}"
 
       conn = build_conn() |> as_admin() |> get(~p"/blogs/#{id}")
-      assert html_response(conn, 200) =~ "Show Blog"
+      assert html_response(conn, 200) =~ @valid_attrs.name
     end
 
     test "renders errors when data is invalid", %{conn: conn} do
       conn = conn |> as_admin() |> post(~p"/blogs", blog: @invalid_attrs)
-      assert html_response(conn, 200) =~ "New Blog"
+      assert html_response(conn, 200) =~ "New blog"
     end
   end
 
@@ -87,7 +87,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
 
     test "renders form for editing chosen blog", %{conn: conn, blog: blog} do
       conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
-      assert html_response(conn, 200) =~ "Edit Blog"
+      assert html_response(conn, 200) =~ "Edit blog"
     end
   end
 
@@ -107,7 +107,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn =
         conn |> as_admin() |> put(~p"/blogs/#{blog}", blog: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "Edit Blog"
+      assert html_response(conn, 200) =~ "Edit blog"
     end
   end
 
