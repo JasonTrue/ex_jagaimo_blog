@@ -1,0 +1,7 @@
+<div class="max-w-sm mx-auto p-4 text-center">
+  <h1 class="text-3xl pb-3"><%= gettext("Page not found") %></h1>
+  <p class="pb-6 text-base-content/70">
+    <%= gettext("The page you're looking for doesn't exist, or may have moved.") %>
+  </p>
+  <%= link gettext("Back to the homepage"), to: ~p"/", class: "btn btn-primary" %>
+</div>
