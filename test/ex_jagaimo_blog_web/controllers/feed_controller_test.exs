@@ -19,7 +19,7 @@ defmodule ExJagaimoBlogWeb.FeedControllerTest do
 
       assert body =~ "<title>Hello &amp; &lt;World&gt;</title>"
       assert body =~ post.slug
-      assert body =~ post.user.name
+      assert body =~ ExJagaimoBlogWeb.CommonViewHelpers.xml_escape(post.user.name)
     end
   end
 
