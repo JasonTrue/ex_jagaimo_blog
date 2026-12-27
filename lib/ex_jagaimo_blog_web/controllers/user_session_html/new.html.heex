@@ -1,42 +1,44 @@
-<h1><%= gettext("Log in") %></h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-3"><%= gettext("Log in") %></h1>
 
-<p>
-  Don't have an account? <%= link "Register", to: ~p"/users/register" %>
-</p>
+  <p class="pb-6 text-sm">
+    Don't have an account? <%= link "Register", to: ~p"/users/register", class: "underline" %>
+  </p>
 
-<h2><%= gettext("Log in with a magic link") %></h2>
+  <h2 class="text-xl pb-2"><%= gettext("Log in with a magic link") %></h2>
 
-<.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"}>
-  <div>
-    <%= label f, :email %>
-    <%= email_input f, :email, value: @email, required: true %>
-  </div>
+  <.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"} class="pb-6 space-y-3">
+    <div>
+      <%= label f, :email, class: "block font-medium pb-1" %>
+      <%= email_input f, :email, value: @email, required: true, class: "border rounded p-2 w-full" %>
+    </div>
 
-  <div>
-    <%= submit "Log in with email" %>
-  </div>
-</.form>
+    <div>
+      <%= submit "Log in with email", class: "bg-gray-800 text-white rounded px-4 py-2" %>
+    </div>
+  </.form>
 
-<h2><%= gettext("Log in with a password") %></h2>
+  <h2 class="text-xl pb-2"><%= gettext("Log in with a password") %></h2>
 
-<.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"}>
-  <div>
-    <%= label f, :email %>
-    <%= email_input f, :email, value: @email, required: true %>
-  </div>
+  <.form :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log-in"} class="space-y-3">
+    <div>
+      <%= label f, :email, class: "block font-medium pb-1" %>
+      <%= email_input f, :email, value: @email, required: true, class: "border rounded p-2 w-full" %>
+    </div>
 
-  <div>
-    <%= label f, :password %>
-    <%= password_input f, :password %>
-  </div>
+    <div>
+      <%= label f, :password, class: "block font-medium pb-1" %>
+      <%= password_input f, :password, class: "border rounded p-2 w-full" %>
+    </div>
 
-  <div>
-    <label>
-      <input type="checkbox" name="user[remember_me]" value="true" /> Remember me
-    </label>
-  </div>
+    <div>
+      <label class="text-sm">
+        <input type="checkbox" name="user[remember_me]" value="true" /> Remember me
+      </label>
+    </div>
 
-  <div>
-    <%= submit "Log in" %>
-  </div>
-</.form>
+    <div>
+      <%= submit "Log in", class: "bg-gray-800 text-white rounded px-4 py-2" %>
+    </div>
+  </.form>
+</div>
