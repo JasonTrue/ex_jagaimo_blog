@@ -1,6 +1,6 @@
 <div class="max-w-3xl mx-auto p-4">
-  <header class="bg-base-200 rounded-box p-6 mb-8 text-center">
-    <h1 class="text-3xl font-bold"><%= @blog.name %></h1>
+  <header class="bg-info/10 rounded-box p-6 mb-8 text-center">
+    <h1 class="text-3xl font-bold text-info"><%= @blog.name %></h1>
     <p class="text-base-content/70"><%= @blog.subheading %></p>
   </header>
 
@@ -9,16 +9,16 @@
       <.top_post conn={@conn} post={@top_post} />
     <% end %>
 
-    <section :if={@highlights != []} class="card bg-base-200 mt-8">
+    <section :if={@highlights != []} class="card bg-success/10 mt-8">
       <div class="card-body">
-        <h2 class="card-title text-lg"><%= gettext("More posts") %></h2>
+        <h2 class="card-title text-lg text-success"><%= gettext("More posts") %></h2>
         <.links conn={@conn} posts={@highlights} />
       </div>
     </section>
 
-    <section :if={@tag_cloud != []} class="card bg-base-200 mt-6">
+    <section :if={@tag_cloud != []} class="card bg-warning/10 mt-6">
       <div class="card-body">
-        <h2 class="card-title text-lg"><%= gettext("Tags") %></h2>
+        <h2 class="card-title text-lg text-warning"><%= gettext("Tags") %></h2>
         <.tag_cloud conn={@conn} tag_cloud={@tag_cloud} />
       </div>
     </section>
