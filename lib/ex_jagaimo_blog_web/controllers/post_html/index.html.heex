@@ -10,6 +10,8 @@
     <p class="pb-4"><%= link "New Post", to: ~p"/posts/new", class: "btn btn-primary" %></p>
   <% end %>
 
+  <.date_filter years={@years} ymd={@ymd} />
+
   <%= for post <- @entries do %>
     <div class="border-b border-base-300 pb-6 mb-6 last:border-b-0">
       <.post conn={@conn} post={post} />

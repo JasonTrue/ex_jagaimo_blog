@@ -27,7 +27,13 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_posts_by_tag_names(params["tags"])
       |> Blogs.paginate(page: parse_page_number(params["page"]), page_size: 10)
 
-    render(conn, "index.html", paginated_posts)
+    assigns =
+      Map.merge(paginated_posts, %{
+        ymd: ymd,
+        years: Blogs.list_post_years_for_blog(conn.assigns[:blog])
+      })
+
+    render(conn, "index.html", assigns)
   end
 
   def show(conn, %{"id" => id} = params) do

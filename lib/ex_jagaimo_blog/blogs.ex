@@ -157,6 +157,19 @@ defmodule ExJagaimoBlog.Blogs do
     from post in post_query, where: fragment("date_part('day', ?)", post.publish_at) == ^day
   end
 
+  @doc """
+  Returns the distinct years (as integers, descending) that have at least
+  one post, for populating a year/month/day archive filter.
+  """
+  def list_post_years_for_blog(blog) do
+    query_posts()
+    |> maybe_filter_post_by_blog(blog)
+    |> select([post], fragment("date_part('year', ?)::int", post.publish_at))
+    |> distinct(true)
+    |> order_by([post], desc: fragment("date_part('year', ?)::int", post.publish_at))
+    |> Repo.all()
+  end
+
   @default_pagination %{
     page_count: 0,
     page_size: 10,
