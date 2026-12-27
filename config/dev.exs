@@ -11,18 +11,10 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 
 config :ex_jagaimo_blog, ExJagaimoBlog.Mailer, adapter: Swoosh.Adapters.Local
 
-config :ex_jagaimo_blog, ExJagaimoBlog.Search.Cluster,
-  #  url: "https://localhost:9200",
-  #  username: elastic_username,
-  #  password: elastic_password,
-  # obviously a bad solution in prod, but for now it works
-  http_client_adapter: {
-    Snap.HTTPClient.Adapters.Finch,
-    pool_size: 20
-  }
-
-# we may need this later; but running without a TLS locally.
-#     conn_opts: [transport_opts: [verify: :verify_peer, cacertfile: 'priv/dev/http_ca.crt']]}
+config :ex_jagaimo_blog, ExJagaimoBlog.Search,
+  url: "http://localhost:7700",
+  # Meilisearch doesn't require a master key for local, non-production use.
+  api_key: nil
 
 # For development, we disable any cache and enable
 # debugging and code reloading.

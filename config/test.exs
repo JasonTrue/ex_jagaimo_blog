@@ -26,3 +26,6 @@ config :bcrypt_elixir, :log_rounds, 1
 config :argon2_elixir, t_cost: 1, m_cost: 8
 
 config :ex_jagaimo_blog, ExJagaimoBlog.Mailer, adapter: Swoosh.Adapters.Test
+
+# Tests shouldn't make real network calls to a search index.
+config :ex_jagaimo_blog, ExJagaimoBlog.Search, enabled: false

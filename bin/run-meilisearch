@@ -1,0 +1,2 @@
+docker run --name jaga-meili -e "MEILI_MASTER_KEY=${MEILI_MASTER_KEY}" -d -p 7700:7700 -v jagablog_meili_data:/meili_data getmeili/meilisearch:v1.60.2
+
