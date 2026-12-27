@@ -14,6 +14,24 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
   migration_timestamps: [type: :utc_datetime],
   migration_source: "phx_schema_migrations"
 
+# We only use Swoosh's Local/Test/SMTP adapters, none of which call out to
+# an email-provider HTTP API, so the api_client (which would need Hackney
+# or Finch as an HTTP client) can be disabled entirely.
+config :swoosh, :api_client, false
+
+config :ex_jagaimo_blog, :scopes,
+  user: [
+    default: true,
+    module: ExJagaimoBlog.Accounts.Scope,
+    assign_key: :current_scope,
+    access_path: [:user, :id],
+    schema_key: :user_id,
+    schema_type: :id,
+    schema_table: :users,
+    test_data_fixture: ExJagaimoBlog.AccountsFixtures,
+    test_setup_helper: :register_and_log_in_user
+  ]
+
 # Configures the endpoint
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   url: [host: "localhost"],

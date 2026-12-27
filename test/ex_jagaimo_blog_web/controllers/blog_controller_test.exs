@@ -4,57 +4,49 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
   @valid_attrs %{name: "A blog", host: "example.com"}
   @invalid_attrs %{name: nil}
 
-  defp as_admin(conn), do: init_test_session(conn, %{current_user: "admin"})
-
-  describe "without an admin session" do
-    test "index is forbidden", %{conn: conn} do
-      conn = get(conn, ~p"/blogs")
-      assert conn.status == 403
-    end
-
-    test "show is forbidden", %{conn: conn} do
-      blog = insert(:blog)
-      conn = get(conn, ~p"/blogs/#{blog}")
-      assert conn.status == 403
-    end
-
-    test "new is forbidden", %{conn: conn} do
-      conn = get(conn, ~p"/blogs/new")
-      assert conn.status == 403
-    end
-
-    test "create is forbidden", %{conn: conn} do
-      conn = post(conn, ~p"/blogs", blog: @valid_attrs)
-      assert conn.status == 403
-    end
-
-    test "edit is forbidden", %{conn: conn} do
-      blog = insert(:blog)
-      conn = get(conn, ~p"/blogs/#{blog}/edit")
-      assert conn.status == 403
-    end
-
-    test "update is forbidden", %{conn: conn} do
-      blog = insert(:blog)
-      conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
-      assert conn.status == 403
-    end
-
-    test "delete is forbidden", %{conn: conn} do
-      blog = insert(:blog)
-      conn = delete(conn, ~p"/blogs/#{blog}")
-      assert conn.status == 403
-    end
+  defp as_admin(conn) do
+    user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+    log_in_user(conn, user)
   end
 
-  describe "with a non-admin current_user session" do
-    test "index is forbidden", %{conn: conn} do
-      conn =
-        conn
-        |> init_test_session(%{current_user: "someone"})
-        |> get(~p"/blogs")
+  describe "without a logged-in user" do
+    test "index redirects to log in", %{conn: conn} do
+      conn = get(conn, ~p"/blogs")
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
 
-      assert conn.status == 403
+    test "show redirects to log in", %{conn: conn} do
+      blog = insert(:blog)
+      conn = get(conn, ~p"/blogs/#{blog}")
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "new redirects to log in", %{conn: conn} do
+      conn = get(conn, ~p"/blogs/new")
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "create redirects to log in", %{conn: conn} do
+      conn = post(conn, ~p"/blogs", blog: @valid_attrs)
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "edit redirects to log in", %{conn: conn} do
+      blog = insert(:blog)
+      conn = get(conn, ~p"/blogs/#{blog}/edit")
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "update redirects to log in", %{conn: conn} do
+      blog = insert(:blog)
+      conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+
+    test "delete redirects to log in", %{conn: conn} do
+      blog = insert(:blog)
+      conn = delete(conn, ~p"/blogs/#{blog}")
+      assert redirected_to(conn) == ~p"/users/log-in"
     end
   end
 

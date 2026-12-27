@@ -4,9 +4,9 @@ defmodule ExJagaimoBlogWeb.BlogController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
   alias Plug.Conn
-  import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [require_admin: 2]
+  import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
-  plug :require_admin
+  plug :require_authenticated_user
 
   def action(conn, _params) do
     conn =

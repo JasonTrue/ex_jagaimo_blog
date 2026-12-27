@@ -9,6 +9,8 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
 
+config :ex_jagaimo_blog, ExJagaimoBlog.Mailer, adapter: Swoosh.Adapters.Local
+
 config :ex_jagaimo_blog, ExJagaimoBlog.Search.Cluster,
   #  url: "https://localhost:9200",
   #  username: elastic_username,

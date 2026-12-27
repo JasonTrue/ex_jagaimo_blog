@@ -1,14 +1,15 @@
 defmodule ExJagaimoBlogWeb.PostController do
   use ExJagaimoBlogWeb, :controller
 
-  alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Post
   import ExJagaimoBlogWeb.Helpers.BlogHelper
+  import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
   plug :put_blog_assign
-  plug :require_admin when action in [:new, :create, :edit, :update, :delete]
   plug :require_blog when action in [:new, :create, :edit, :update, :delete]
+  plug :require_authenticated_user when action in [:new, :create, :edit, :update, :delete]
+  plug :require_blog_author when action in [:new, :create, :edit, :update, :delete]
 
   def index(conn, params) do
     ymd = params |> convert_date_params_to_fields()
@@ -51,15 +52,14 @@ defmodule ExJagaimoBlogWeb.PostController do
   def new(conn, _params) do
     changeset = Blogs.change_post(%Post{})
 
-    render(conn, "new.html",
-      changeset: changeset,
-      users: Accounts.list_users(),
-      title: gettext("New post")
-    )
+    render(conn, "new.html", changeset: changeset, title: gettext("New post"))
   end
 
   def create(conn, %{"post" => post_params}) do
-    post_params = Map.put(post_params, "blog_id", conn.assigns.blog.id)
+    post_params =
+      post_params
+      |> Map.put("blog_id", conn.assigns.blog.id)
+      |> Map.put("user_id", conn.assigns.current_scope.user.id)
 
     case Blogs.create_post(post_params) do
       {:ok, post} ->
@@ -70,7 +70,6 @@ defmodule ExJagaimoBlogWeb.PostController do
       {:error, %Ecto.Changeset{} = changeset} ->
         render(conn, "new.html",
           changeset: changeset,
-          users: Accounts.list_users(),
           tags_input: Map.get(post_params, "tags", ""),
           title: gettext("New post")
         )
@@ -89,7 +88,6 @@ defmodule ExJagaimoBlogWeb.PostController do
     render(conn, "edit.html",
       post: post,
       changeset: changeset,
-      users: Accounts.list_users(),
       tags_input: Enum.map_join(post.tags, ", ", & &1.name)
     )
   end
@@ -100,7 +98,12 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
       |> Blogs.select_post!(id)
 
-    post_params = Map.put(post_params, "blog_id", conn.assigns.blog.id)
+    # The author of an existing post is never reassigned by an edit; only
+    # blog_id is server-derived here, matching the post's current blog.
+    post_params =
+      post_params
+      |> Map.put("blog_id", conn.assigns.blog.id)
+      |> Map.delete("user_id")
 
     case Blogs.update_post(post, post_params) do
       {:ok, post} ->
@@ -112,7 +115,6 @@ defmodule ExJagaimoBlogWeb.PostController do
         render(conn, "edit.html",
           post: post,
           changeset: changeset,
-          users: Accounts.list_users(),
           tags_input: Map.get(post_params, "tags", "")
         )
     end
@@ -140,6 +142,18 @@ defmodule ExJagaimoBlogWeb.PostController do
       conn
       |> put_flash(:error, gettext("This domain is not yet configured."))
       |> redirect(to: ~p"/blogs")
+      |> halt()
+    end
+  end
+
+  defp require_blog_author(conn, _opts) do
+    if Blogs.author?(conn.assigns.current_scope.user, conn.assigns.blog) do
+      conn
+    else
+      conn
+      |> put_status(:forbidden)
+      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
+      |> render("403.html")
       |> halt()
     end
   end

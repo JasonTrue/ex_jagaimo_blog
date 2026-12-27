@@ -19,7 +19,7 @@
       <% end %>
     </div>
   </footer>
-  <%= if admin?(@conn) do %>
+  <%= if can_manage_posts?(@conn) do %>
     <p>
       <span><%= link "Edit", to: ~p"/posts/#{@post}/edit" %></span>
       <span><%= link "Delete", to: ~p"/posts/#{@post}", method: :delete, data: [confirm: "Are you sure?"] %></span>

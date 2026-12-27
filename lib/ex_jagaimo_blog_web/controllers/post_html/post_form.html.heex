@@ -12,12 +12,6 @@
   </div>
 
   <div>
-    <%= label f, :user_id, "Author" %>
-    <%= select f, :user_id, Enum.map(@users, &{&1.name, &1.id}) %>
-    <%= error_tag f, :user_id %>
-  </div>
-
-  <div>
     <label for="post_tags">Tags (comma-separated)</label>
     <input type="text" name="post[tags]" id="post_tags" value={@tags_input} />
   </div>

@@ -6,6 +6,8 @@ defmodule ExJagaimoBlog.Blogs do
   import Ecto.Query, warn: false
   alias ExJagaimoBlog.Repo
 
+  alias ExJagaimoBlog.Accounts.User
+  alias ExJagaimoBlog.Blogs.Authorship
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Blogs.Blog
   alias ExJagaimoBlog.Tags
@@ -17,6 +19,16 @@ defmodule ExJagaimoBlog.Blogs do
   def list_blogs() do
     Repo.all(Blog)
   end
+
+  @doc """
+  Whether the given user has an authorship for the given blog, i.e. is
+  allowed to create, edit, and delete that blog's posts.
+  """
+  def author?(%User{id: user_id}, %Blog{id: blog_id}) do
+    Repo.exists?(from a in Authorship, where: a.user_id == ^user_id and a.blog_id == ^blog_id)
+  end
+
+  def author?(_user, _blog), do: false
 
   def get_blog_by_host(host, domain_opts \\ []) do
     query_blogs_by_host(host, domain_opts)
