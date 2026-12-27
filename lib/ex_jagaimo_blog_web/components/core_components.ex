@@ -464,12 +464,30 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     default: %{},
     doc: "the currently active year/month/day filter, if any, so tag links can preserve it"
 
+  attr :selected_tags, :list,
+    default: [],
+    doc: "tag names currently filtered on, so they can be shown as removable and excluded below"
+
   def tag_cloud(assigns) do
     ~H"""
+    <div :if={@selected_tags != []} class="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-warning/30">
+      <%= for tag <- @selected_tags do %>
+        <span class="badge badge-warning gap-1">
+          {tag}
+          <.link
+            href={tags_path(List.delete(@selected_tags, tag), @ymd)}
+            aria-label={gettext("Remove the \"%{tag}\" filter", tag: tag)}
+          >
+            <span class="hero-x-mark size-3" aria-hidden="true"></span>
+          </.link>
+        </span>
+      <% end %>
+    </div>
+
     <div class="flex flex-wrap items-center gap-2">
-      <%= for {tag, weight} <- @tag_cloud do %>
+      <%= for {tag, weight} <- @tag_cloud, tag not in @selected_tags do %>
         <.link
-          href={"/archive/tags/#{URI.encode(tag, &URI.char_unreserved?/1)}#{date_query_string(@ymd)}"}
+          href={tags_path(@selected_tags ++ [tag], @ymd)}
           class={
             "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors #{tag_badge_size_class(weight)}"
           }
@@ -479,6 +497,15 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
       <% end %>
     </div>
     """
+  end
+
+  defp tags_path([], ymd), do: "/archive#{date_query_string(ymd)}"
+
+  defp tags_path(tags, ymd) do
+    encoded_tags =
+      Enum.map_join(tags, "/", fn tag -> URI.encode(tag, &URI.char_unreserved?/1) end)
+
+    "/archive/tags/#{encoded_tags}#{date_query_string(ymd)}"
   end
 
   defp date_query_string(ymd) when ymd == %{}, do: ""

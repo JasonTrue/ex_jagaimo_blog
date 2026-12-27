@@ -26,7 +26,7 @@
     <div :if={@tag_cloud != []} class="card bg-warning/10">
       <div class="card-body">
         <h2 class="card-title text-lg text-warning"><%= gettext("Tags") %></h2>
-        <.tag_cloud tag_cloud={@tag_cloud} ymd={@ymd} />
+        <.tag_cloud tag_cloud={@tag_cloud} ymd={@ymd} selected_tags={@selected_tags} />
       </div>
     </div>
   </div>
