@@ -1,41 +1,43 @@
-<h1><%= gettext("Account settings") %></h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-3"><%= gettext("Account settings") %></h1>
 
-<h2><%= gettext("Change email") %></h2>
+  <h2 class="text-xl pb-2"><%= gettext("Change email") %></h2>
 
-<p>Current email: <%= @current_scope.user.email %></p>
+  <p class="pb-3 text-sm">Current email: <%= @current_scope.user.email %></p>
 
-<.form :let={f} for={@email_changeset} action={~p"/users/settings"}>
-  <input type="hidden" name="action" value="update_email" />
+  <.form :let={f} for={@email_changeset} action={~p"/users/settings"} class="pb-6 space-y-3">
+    <input type="hidden" name="action" value="update_email" />
 
-  <div>
-    <%= label f, :email, "New email" %>
-    <%= email_input f, :email %>
-    <%= error_tag f, :email %>
-  </div>
+    <div>
+      <%= label f, :email, "New email", class: "block font-medium pb-1" %>
+      <%= email_input f, :email, class: "border rounded p-2 w-full" %>
+      <%= error_tag f, :email %>
+    </div>
 
-  <div>
-    <%= submit "Change email" %>
-  </div>
-</.form>
+    <div>
+      <%= submit "Change email", class: "bg-gray-800 text-white rounded px-4 py-2" %>
+    </div>
+  </.form>
 
-<h2><%= gettext("Change password") %></h2>
+  <h2 class="text-xl pb-2"><%= gettext("Change password") %></h2>
 
-<.form :let={f} for={@password_changeset} action={~p"/users/settings"}>
-  <input type="hidden" name="action" value="update_password" />
+  <.form :let={f} for={@password_changeset} action={~p"/users/settings"} class="space-y-3">
+    <input type="hidden" name="action" value="update_password" />
 
-  <div>
-    <%= label f, :password, "New password" %>
-    <%= password_input f, :password %>
-    <%= error_tag f, :password %>
-  </div>
+    <div>
+      <%= label f, :password, "New password", class: "block font-medium pb-1" %>
+      <%= password_input f, :password, class: "border rounded p-2 w-full" %>
+      <%= error_tag f, :password %>
+    </div>
 
-  <div>
-    <%= label f, :password_confirmation, "Confirm new password" %>
-    <%= password_input f, :password_confirmation %>
-    <%= error_tag f, :password_confirmation %>
-  </div>
+    <div>
+      <%= label f, :password_confirmation, "Confirm new password", class: "block font-medium pb-1" %>
+      <%= password_input f, :password_confirmation, class: "border rounded p-2 w-full" %>
+      <%= error_tag f, :password_confirmation %>
+    </div>
 
-  <div>
-    <%= submit "Change password" %>
-  </div>
-</.form>
+    <div>
+      <%= submit "Change password", class: "bg-gray-800 text-white rounded px-4 py-2" %>
+    </div>
+  </.form>
+</div>

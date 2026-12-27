@@ -1,29 +1,31 @@
-<h1><%= gettext("Register") %></h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-3"><%= gettext("Register") %></h1>
 
-<p>
-  Already registered? <%= link "Log in", to: ~p"/users/log-in" %>
-</p>
+  <p class="pb-6 text-sm">
+    Already registered? <%= link "Log in", to: ~p"/users/log-in", class: "underline" %>
+  </p>
 
-<.form :let={f} for={@changeset} action={~p"/users/register"}>
-  <%= if @changeset.action do %>
-    <div class="alert alert-danger">
-      <p>Oops, something went wrong! Please check the errors below.</p>
+  <.form :let={f} for={@changeset} action={~p"/users/register"} class="space-y-3">
+    <%= if @changeset.action do %>
+      <div class="bg-red-100 text-red-800 rounded p-2">
+        <p>Oops, something went wrong! Please check the errors below.</p>
+      </div>
+    <% end %>
+
+    <div>
+      <%= label f, :name, class: "block font-medium pb-1" %>
+      <%= text_input f, :name, class: "border rounded p-2 w-full" %>
+      <%= error_tag f, :name %>
     </div>
-  <% end %>
 
-  <div>
-    <%= label f, :name %>
-    <%= text_input f, :name %>
-    <%= error_tag f, :name %>
-  </div>
+    <div>
+      <%= label f, :email, class: "block font-medium pb-1" %>
+      <%= email_input f, :email, class: "border rounded p-2 w-full" %>
+      <%= error_tag f, :email %>
+    </div>
 
-  <div>
-    <%= label f, :email %>
-    <%= email_input f, :email %>
-    <%= error_tag f, :email %>
-  </div>
-
-  <div>
-    <%= submit "Create an account" %>
-  </div>
-</.form>
+    <div>
+      <%= submit "Create an account", class: "bg-gray-800 text-white rounded px-4 py-2" %>
+    </div>
+  </.form>
+</div>
