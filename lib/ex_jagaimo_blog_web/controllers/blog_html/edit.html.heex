@@ -1,5 +1,9 @@
-<h1>Edit Blog</h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-4"><%= gettext("Edit blog") %></h1>
 
-<.blog_form changeset={@changeset} action={~p"/blogs/#{@blog}"} />
+  <.blog_form changeset={@changeset} action={~p"/blogs/#{@blog}"} />
 
-<span><%= link "Back", to: ~p"/blogs" %></span>
+  <div class="pt-4">
+    <%= link "Back", to: ~p"/blogs", class: "underline text-sm" %>
+  </div>
+</div>

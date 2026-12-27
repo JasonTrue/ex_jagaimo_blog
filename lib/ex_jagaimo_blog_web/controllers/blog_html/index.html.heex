@@ -1,24 +1,34 @@
-<h1>Listing Blogs</h1>
+<div class="max-w-3xl mx-auto p-4">
+  <h1 class="text-3xl pb-4"><%= gettext("Blogs") %></h1>
 
-<table>
-  <thead>
-    <tr>
+  <table class="table">
+    <thead>
+      <tr>
+        <th><%= gettext("Name") %></th>
+        <th><%= gettext("Host") %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <%= for blog <- @blogs do %>
+        <tr>
+          <td><%= blog.name %></td>
+          <td><%= blog.host %></td>
+          <td class="text-right space-x-2 whitespace-nowrap">
+            <%= link "Show", to: ~p"/blogs/#{blog}", class: "btn btn-sm" %>
+            <%= link "Edit", to: ~p"/blogs/#{blog}/edit", class: "btn btn-sm" %>
+            <%= link "Delete",
+              to: ~p"/blogs/#{blog}",
+              method: :delete,
+              data: [confirm: "Are you sure?"],
+              class: "btn btn-sm btn-error" %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
 
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-<%= for blog <- @blogs do %>
-    <tr>
-
-      <td>
-        <span><%= link "Show", to: ~p"/blogs/#{blog}" %></span>
-        <span><%= link "Edit", to: ~p"/blogs/#{blog}/edit" %></span>
-        <span><%= link "Delete", to: ~p"/blogs/#{blog}", method: :delete, data: [confirm: "Are you sure?"] %></span>
-      </td>
-    </tr>
-<% end %>
-  </tbody>
-</table>
-
-<span><%= link "New Blog", to: ~p"/blogs/new" %></span>
+  <div class="pt-4">
+    <%= link "New Blog", to: ~p"/blogs/new", class: "btn btn-primary" %>
+  </div>
+</div>

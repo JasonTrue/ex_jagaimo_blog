@@ -1,8 +1,18 @@
-<h1>Show Blog</h1>
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-4"><%= @blog.name %></h1>
 
-<ul>
+  <.list>
+    <:item title="Name">{@blog.name}</:item>
+    <:item title="Host">{@blog.host}</:item>
+    <:item title="Subheading">{@blog.subheading}</:item>
+    <:item title="Description">{@blog.description}</:item>
+    <:item title="Image CDN URL pattern">{@blog.image_cdn_url_pattern}</:item>
+    <:item title="Google Analytics">{@blog.google_analytics}</:item>
+    <:item title="Supports SSL">{if @blog.supports_ssl, do: "Yes", else: "No"}</:item>
+  </.list>
 
-</ul>
-
-<span><%= link "Edit", to: ~p"/blogs/#{@blog}/edit" %></span>
-<span><%= link "Back", to: ~p"/blogs" %></span>
+  <div class="pt-4 space-x-2">
+    <%= link "Edit", to: ~p"/blogs/#{@blog}/edit", class: "btn btn-sm" %>
+    <%= link "Back", to: ~p"/blogs", class: "btn btn-sm" %>
+  </div>
+</div>

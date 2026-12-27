@@ -1,11 +1,15 @@
-<.form for={@changeset} action={@action}>
-  <%= if @changeset.action do %>
-    <div class="alert alert-danger">
-      <p>Oops, something went wrong! Please check the errors below.</p>
-    </div>
-  <% end %>
-
-  <div>
-    <%= submit "Save" %>
+<.form :let={f} for={@changeset} action={@action} class="space-y-3">
+  <div :if={@changeset.action} class="alert alert-error">
+    <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
+
+  <.input field={f[:name]} label="Name" />
+  <.input field={f[:subheading]} label="Subheading" />
+  <.input field={f[:description]} type="textarea" label="Description" />
+  <.input field={f[:host]} label="Host" />
+  <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />
+  <.input field={f[:google_analytics]} label="Google Analytics" />
+  <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
+
+  <.button>Save</.button>
 </.form>
