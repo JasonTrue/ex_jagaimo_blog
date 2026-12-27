@@ -1,11 +1,16 @@
 <form
-  action={~p"/archive"}
+  action={archive_tags_path(@tags)}
   method="get"
   class="flex flex-wrap items-end gap-2 bg-base-200 rounded-box p-3 mb-6"
 >
   <div class="form-control">
     <label class="label label-text text-xs" for="date_filter_year"><%= gettext("Year") %></label>
-    <select name="year" id="date_filter_year" class="select select-bordered select-sm">
+    <select
+      name="year"
+      id="date_filter_year"
+      class="select select-bordered select-sm"
+      onchange="this.form.requestSubmit()"
+    >
       <option value=""><%= gettext("Any") %></option>
       <%= for year <- @years do %>
         <option value={year} selected={@ymd[:year] == year}><%= year %></option>
@@ -15,7 +20,12 @@
 
   <div class="form-control">
     <label class="label label-text text-xs" for="date_filter_month"><%= gettext("Month") %></label>
-    <select name="month" id="date_filter_month" class="select select-bordered select-sm">
+    <select
+      name="month"
+      id="date_filter_month"
+      class="select select-bordered select-sm"
+      onchange="this.form.requestSubmit()"
+    >
       <option value=""><%= gettext("Any") %></option>
       <%= for month <- 1..12 do %>
         <option value={month} selected={@ymd[:month] == month}><%= Timex.month_name(month) %></option>
@@ -25,7 +35,12 @@
 
   <div class="form-control">
     <label class="label label-text text-xs" for="date_filter_day"><%= gettext("Day") %></label>
-    <select name="day" id="date_filter_day" class="select select-bordered select-sm">
+    <select
+      name="day"
+      id="date_filter_day"
+      class="select select-bordered select-sm"
+      onchange="this.form.requestSubmit()"
+    >
       <option value=""><%= gettext("Any") %></option>
       <%= for day <- 1..31 do %>
         <option value={day} selected={@ymd[:day] == day}><%= day %></option>
@@ -33,8 +48,7 @@
     </select>
   </div>
 
-  <button type="submit" class="btn btn-sm btn-primary"><%= gettext("Filter") %></button>
   <%= if @ymd != %{} do %>
-    <%= link gettext("Clear"), to: ~p"/archive", class: "btn btn-sm btn-ghost" %>
+    <%= link gettext("Clear"), to: archive_tags_path(@tags), class: "btn btn-sm btn-ghost" %>
   <% end %>
 </form>

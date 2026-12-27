@@ -16,11 +16,6 @@
       </div>
     </section>
 
-    <section :if={@tag_cloud != []} class="card bg-warning/10 mt-6">
-      <div class="card-body">
-        <h2 class="card-title text-lg text-warning"><%= gettext("Tags") %></h2>
-        <.tag_cloud tag_cloud={@tag_cloud} />
-      </div>
-    </section>
+    <.tag_cloud tag_cloud={@tag_cloud} class="mt-6" />
   </main>
 </div>

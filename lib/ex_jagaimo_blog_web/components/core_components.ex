@@ -453,19 +453,96 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   end
 
   @doc """
-  Renders a tag cloud as a set of linked badges, sized by weight. Used on
-  both the landing page and the post archive page.
+  Renders a tag cloud as a set of linked badges, sized by weight, wrapped
+  in its own card with a "Tags" header. Used on both the landing page and
+  the post archive page.
+
+  Below the `xl` breakpoint, when no tag is selected yet, the card is kept
+  out of the way behind a bare "Filter by tag" toggle button instead of
+  always taking up space - picking a tag (or widening past `xl`) reveals
+  the full card.
   """
   attr :tag_cloud, :list,
     required: true,
     doc: "a list of {tag_name, weight} tuples; see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`"
 
+  attr :ymd, :map,
+    default: %{},
+    doc: "the currently active year/month/day filter, if any, so tag links can preserve it"
+
+  attr :selected_tags, :list,
+    default: [],
+    doc: "tag names currently filtered on, so they can be shown as removable and excluded below"
+
+  attr :class, :any, default: nil, doc: "extra classes for the outermost wrapper, e.g. spacing"
+
   def tag_cloud(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center gap-2">
-      <%= for {tag, weight} <- @tag_cloud do %>
+    <div :if={@tag_cloud != []} class={@class}>
+      <%= if @selected_tags == [] do %>
+        <div class="hidden xl:block">
+          <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+        </div>
+
+        <details class="xl:hidden">
+          <summary class="btn btn-sm btn-outline btn-warning list-none gap-2">
+            <span class="hero-tag size-4" aria-hidden="true"></span>
+            {gettext("Filter by tag")}
+          </summary>
+          <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} class="mt-3" />
+        </details>
+      <% else %>
+        <.tag_cloud_card tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+      <% end %>
+    </div>
+    """
+  end
+
+  attr :tag_cloud, :list, required: true
+  attr :selected_tags, :list, required: true
+  attr :ymd, :map, required: true
+  attr :class, :any, default: nil
+
+  defp tag_cloud_card(assigns) do
+    ~H"""
+    <div class={["card bg-warning/10", @class]}>
+      <div class="card-body">
+        <h2 class="card-title text-lg text-warning">{gettext("Tags")}</h2>
+
+        <div
+          :if={@selected_tags != []}
+          class="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-warning/30"
+        >
+          <%= for tag <- @selected_tags do %>
+            <span class="badge badge-warning gap-1">
+              {tag}
+              <.link
+                href={tags_path(List.delete(@selected_tags, tag), @ymd)}
+                aria-label={gettext("Remove the \"%{tag}\" filter", tag: tag)}
+              >
+                <span class="hero-x-mark size-3" aria-hidden="true"></span>
+              </.link>
+            </span>
+          <% end %>
+        </div>
+
+        <.browseable_tags tag_cloud={@tag_cloud} selected_tags={@selected_tags} ymd={@ymd} />
+      </div>
+    </div>
+    """
+  end
+
+  attr :tag_cloud, :list, required: true
+  attr :selected_tags, :list, required: true
+  attr :ymd, :map, required: true
+  attr :class, :any, default: nil
+
+  defp browseable_tags(assigns) do
+    ~H"""
+    <div class={["flex flex-wrap items-center gap-2", @class]}>
+      <%= for {tag, weight} <- @tag_cloud, tag not in @selected_tags do %>
         <.link
-          href={"/archive/tags/#{URI.encode(tag, &URI.char_unreserved?/1)}"}
+          href={tags_path(@selected_tags ++ [tag], @ymd)}
           class={
             "badge border-warning text-warning-content bg-warning/60 hover:bg-warning/80 active:bg-warning transition-colors #{tag_badge_size_class(weight)}"
           }
@@ -476,6 +553,18 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     </div>
     """
   end
+
+  defp tags_path([], ymd), do: "/archive#{date_query_string(ymd)}"
+
+  defp tags_path(tags, ymd) do
+    encoded_tags =
+      Enum.map_join(tags, "/", fn tag -> URI.encode(tag, &URI.char_unreserved?/1) end)
+
+    "/archive/tags/#{encoded_tags}#{date_query_string(ymd)}"
+  end
+
+  defp date_query_string(ymd) when ymd == %{}, do: ""
+  defp date_query_string(ymd), do: "?" <> URI.encode_query(ymd)
 
   @doc """
   Maps a tag cloud weight (see `ExJagaimoBlog.Tags.normalize_tag_sizes/1`,
