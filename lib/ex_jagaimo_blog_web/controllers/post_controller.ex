@@ -19,24 +19,35 @@ defmodule ExJagaimoBlogWeb.PostController do
       conn
       |> assign(:title, posts_list_title(conn.assigns[:blog], date: ymd, tags: params["tags"]))
 
-    paginated_posts =
+    filtered_posts =
       Blogs.query_posts()
       |> Blogs.preload_post_associations()
       |> Blogs.reverse_chronological()
       |> Blogs.maybe_filter_post_by_blog(conn.assigns[:blog])
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
       |> Blogs.maybe_filter_posts_by_tag_names(params["tags"])
-      |> Blogs.paginate(page: parse_page_number(params["page"]), page_size: 10)
 
-    assigns =
-      Map.merge(paginated_posts, %{
-        ymd: ymd,
-        selected_tags: selected_tags,
-        years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
-        tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
-      })
+    case get_format(conn) do
+      "atom" ->
+        render(conn, "archive_feed.atom",
+          posts: Blogs.take_posts(filtered_posts),
+          blog: conn.assigns[:blog]
+        )
 
-    render(conn, "index.html", assigns)
+      _ ->
+        paginated_posts =
+          Blogs.paginate(filtered_posts, page: parse_page_number(params["page"]), page_size: 10)
+
+        assigns =
+          Map.merge(paginated_posts, %{
+            ymd: ymd,
+            selected_tags: selected_tags,
+            years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
+            tag_cloud: tag_cloud_for_blog(conn.assigns[:blog])
+          })
+
+        render(conn, "index.html", assigns)
+    end
   end
 
   def show(conn, %{"id" => id} = params) do

@@ -10,6 +10,64 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "archive atom feed" do
+    test "GET /archive?_format=atom returns an atom feed of all posts", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/archive?_format=atom")
+
+      assert response_content_type(conn, :atom) =~ "application/atom+xml"
+      body = response(conn, 200)
+      assert body =~ "<title>#{post.title}</title>"
+    end
+
+    test "GET /archive/:year?_format=atom only includes posts from that year", %{conn: conn} do
+      matching = insert(:post, alternate_id: nil, publish_at: ~U[2010-06-01 12:00:00Z])
+      other = insert(:post, alternate_id: nil, publish_at: ~U[2015-06-01 12:00:00Z])
+
+      conn = get(conn, ~p"/archive/2010?_format=atom")
+      body = response(conn, 200)
+
+      assert body =~ matching.title
+      refute body =~ other.title
+    end
+
+    test "GET /archive/tags/:tag?_format=atom only includes posts with that tag", %{conn: conn} do
+      tagged = insert(:post, alternate_id: nil)
+      {:ok, tagged} = ExJagaimoBlog.Blogs.update_post(tagged, %{"tags" => "Food"})
+      untagged = insert(:post, alternate_id: nil)
+
+      conn = get(conn, "/archive/tags/Food?_format=atom")
+      body = response(conn, 200)
+
+      assert body =~ tagged.title
+      refute body =~ untagged.title
+    end
+
+    test "the self link forces _format=atom and the alternate link drops it", %{conn: conn} do
+      insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/archive?_format=atom")
+      body = response(conn, 200)
+
+      assert body =~ ~s(href="http://www.example.com/archive?_format=atom" rel="self")
+      assert body =~ ~s(href="http://www.example.com/archive" rel="alternate")
+    end
+
+    test "content negotiation via an Accept header works without the _format param", %{
+      conn: conn
+    } do
+      insert(:post, alternate_id: nil)
+
+      conn =
+        conn
+        |> put_req_header("accept", "application/atom+xml")
+        |> get(~p"/archive")
+
+      assert response_content_type(conn, :atom) =~ "application/atom+xml"
+    end
+  end
+
   describe "show" do
     test "with a blog which has a slug, find and show the page by slug", %{conn: conn} do
       post = insert(:post, alternate_id: nil)
