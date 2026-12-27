@@ -30,6 +30,6 @@ defmodule ExJagaimoBlogWeb.LegacyRedirectControllerTest do
   test "GET on an unmatched path that isn't .aspx still 404s", %{conn: conn} do
     conn = get(conn, "/totally/bogus/path")
 
-    assert html_response(conn, 404) =~ "Not Found"
+    assert html_response(conn, 404) =~ "Page not found"
   end
 end

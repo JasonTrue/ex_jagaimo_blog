@@ -1,0 +1,7 @@
+<div class="max-w-sm mx-auto p-4 text-center">
+  <h1 class="text-3xl pb-3"><%= gettext("Something went wrong") %></h1>
+  <p class="pb-6 text-base-content/70">
+    <%= gettext("Sorry, an unexpected error occurred. Please try again shortly.") %>
+  </p>
+  <%= link gettext("Back to the homepage"), to: ~p"/", class: "btn btn-primary" %>
+</div>
