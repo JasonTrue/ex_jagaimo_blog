@@ -75,7 +75,6 @@ defmodule ExJagaimoBlog.MixProject do
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:plug_cowboy, "~> 2.0"},
       {:postgrex, ">= 0.0.0"},
-      {:snap, "~> 0.6"},
       {:swoosh, "~> 1.17"},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
       {:telemetry_metrics, "~> 1.0"},

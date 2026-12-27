@@ -14,13 +14,13 @@ defmodule ExJagaimo.Blogs.PostTest do
     user: %User{name: "foo", email: "jason@example.com"},
     tags: [%Tag{name: "Tag1"}, %Tag{name: "Tag2"}]
   }
-  test "Can convert post to elastic document " do
+  test "Can convert post to search document " do
     assert {:ok,
             %{
               id: 1,
               blog: %{id: 1, name: "Example blog"},
               title: "Title",
               tags: ["Tag1", "Tag2"]
-            }} = Post.to_elastic_doc(@good_post)
+            }} = Post.to_search_doc(@good_post)
   end
 end

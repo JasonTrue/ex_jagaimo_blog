@@ -9,7 +9,7 @@ defmodule ExJagaimoBlog.Application do
     children = [
       # Start the Ecto repository
       ExJagaimoBlog.Repo,
-      ExJagaimoBlog.Search.Cluster,
+      {Finch, name: ExJagaimoBlog.Search.Finch},
       # Start the Telemetry supervisor
       ExJagaimoBlogWeb.Telemetry,
       # Start the PubSub system

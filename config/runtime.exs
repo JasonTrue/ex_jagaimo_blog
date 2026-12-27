@@ -50,12 +50,10 @@ if config_env() == :prod do
     auth: :always
 end
 
-elastic_username = System.get_env("ELASTIC_USERNAME", "elastic")
-elastic_password = System.get_env("ELASTIC_PASSWORD")
-elastic_uri = System.get_env("ELASTIC_URI", "http://localhost:9200")
+meili_url = System.get_env("MEILI_URL", "http://localhost:7700")
+meili_master_key = System.get_env("MEILI_MASTER_KEY")
 
 config :ex_jagaimo_blog,
-       ExJagaimoBlog.Search.Cluster,
-       url: elastic_uri,
-       username: elastic_username,
-       password: elastic_password
+       ExJagaimoBlog.Search,
+       url: meili_url,
+       api_key: meili_master_key

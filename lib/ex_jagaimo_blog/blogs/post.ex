@@ -65,24 +65,27 @@ defmodule ExJagaimoBlog.Blogs.Post do
   end
 
   @doc """
-      Converts a %Post{} to an ElasticSearch document. May raise
+      Converts a %Post{} to a search index document. May raise
       Floki.ParseError if the `post.story` html is broken.
 
       Expects tags, blog and user attributes to be preloaded.
   """
-  def to_elastic_doc!(%__MODULE__{} = post) do
-    case to_elastic_doc(post) do
-      {:ok, elastic_doc} -> elastic_doc
+  def to_search_doc!(%__MODULE__{} = post) do
+    case to_search_doc(post) do
+      {:ok, search_doc} -> search_doc
       {:error, context} -> raise ExJagaimoBlog.PostError, message: context
     end
   end
 
   @doc """
-      Converts a %Post{} to an ElasticSearch document.
+      Converts a %Post{} to a search index document.
+
+      `publish_at` is stored as a unix timestamp since Meilisearch needs a
+      number, not a date, to support range filters.
 
       Expects tags, blog and user attributes to be preloaded.
   """
-  def to_elastic_doc(%__MODULE__{} = post) do
+  def to_search_doc(%__MODULE__{} = post) do
     case Floki.parse_fragment(post.story || "") do
       {:ok, story_parsed} ->
         {:ok,
@@ -95,7 +98,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
              name: post.blog.name
            },
            author: post.user.name,
-           publish_at: post.publish_at,
+           publish_at: post.publish_at && DateTime.to_unix(post.publish_at),
            story_text: Floki.text(story_parsed),
            tags: post.tags |> Enum.map(& &1.name)
          }}
