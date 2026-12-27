@@ -34,6 +34,12 @@ defmodule ExJagaimoBlog.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:"@tailwindcss/typography",
+       github: "tailwindlabs/tailwindcss-typography",
+       tag: "v0.5.19",
+       app: false,
+       compile: false,
+       depth: 1},
       {:argon2_elixir, "~> 4.0"},
       {:bcrypt_elixir, "~> 3.0"},
       {:credo, "~> 1.7", only: :dev},

@@ -5,6 +5,10 @@
    The heroicons installation itself is managed by your mix.exs */
 @plugin "../vendor/heroicons";
 
+/* Official Tailwind Typography plugin, for sensible default styling of
+   rich-text content (post bodies) via the "prose" utility classes. */
+@plugin "@tailwindcss/typography";
+
 /* daisyUI Tailwind Plugin. */
 @plugin "daisyui/packages/bundle/daisyui" {
   themes: false;
