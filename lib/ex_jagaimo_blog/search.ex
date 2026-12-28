@@ -27,6 +27,16 @@ defmodule ExJagaimoBlog.Search do
   end
 
   @doc """
+  Returns `true` if the backing post index already exists.
+  """
+  def post_index_exists? do
+    case request(:get, "/indexes/#{@index}", nil) do
+      {:ok, _} -> true
+      {:error, {404, _}} -> false
+    end
+  end
+
+  @doc """
   Reindexes all blog posts, 1000 items at a time.
 
   Returns `{:ok, [...]}` with one entry per chunk if successfully submitted
