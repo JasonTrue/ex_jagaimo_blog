@@ -1,5 +1,7 @@
 FROM hexpm/elixir:1.20.5-erlang-29.2.1-alpine-3.25.1 AS app_builder
 
+ARG TARGETARCH
+
 # Set environment variables for building the application
 ENV MIX_ENV=prod \
     LANG=C.UTF-8
@@ -11,7 +13,23 @@ RUN mix local.hex --force && \
 # Create the application build directory
 RUN mkdir /app
 WORKDIR /app
-RUN apk add --update --virtual build-deps make g++ git
+RUN apk add --update --virtual build-deps make g++ git curl
+
+# Erlang/OTP's :ssl client currently fails to validate github.com's current
+# certificate chain (a newer Let's Encrypt ECDSA hierarchy trips a
+# path-length check -- unrelated to this repo), so `mix assets.setup` can't
+# download the Tailwind binary itself. Pre-fetch it with curl (a different
+# TLS stack, unaffected) to the exact path Tailwind expects, so its
+# installer finds it already present and skips the download.
+RUN case "$TARGETARCH" in \
+      amd64) TW_TARGET=linux-x64-musl ;; \
+      arm64) TW_TARGET=linux-arm64-musl ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" && exit 1 ;; \
+    esac && \
+    mkdir -p _build && \
+    curl -fL -o "_build/tailwind-${TW_TARGET}-4.3.5" \
+      "https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-${TW_TARGET}" && \
+    chmod +x "_build/tailwind-${TW_TARGET}-4.3.5"
 
 COPY . ./
 RUN mix deps.get
