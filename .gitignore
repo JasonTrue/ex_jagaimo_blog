@@ -30,3 +30,6 @@ ex_jagaimo_blog-*.tar
 !/priv/static/robots.txt
 
 /priv/dev/http_ca.crt
+
+# Local secrets (MEILI_MASTER_KEY, etc), mirrors the old .envrc's role.
+mise.local.toml

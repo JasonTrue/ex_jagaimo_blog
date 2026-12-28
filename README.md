@@ -57,12 +57,14 @@ For local development, you can start a server with this step in bash if you have
 ```
 
 If you set a `MEILI_MASTER_KEY`, make sure you have these environment variables set appropriately
-before running ExJagaimoBlog. In my own environment I use [direnv](https://direnv.net/) to manage
-this.
+before running ExJagaimoBlog. In my own environment I use [mise](https://mise.jdx.dev/) to manage
+this: `mise.toml` sets the non-secret `MEILI_URL` default, and a gitignored `mise.local.toml`
+holds the actual `MEILI_MASTER_KEY`:
 
-```
-export MEILI_MASTER_KEY="<use a good strong key>" #optional for local development
-export MEILI_URL="http://localhost:7700"
+```toml
+# mise.local.toml (not committed)
+[env]
+MEILI_MASTER_KEY = "<use a good strong key>" # optional for local development
 ```
 
 Starting Meilisearch only gets you a running, empty server — it doesn't create the `posts` index or
