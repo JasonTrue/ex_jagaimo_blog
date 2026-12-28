@@ -19,6 +19,21 @@ defmodule ExJagaimoBlog.Release do
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :down, to: version))
   end
 
+  @doc """
+  Creates the post search index if it doesn't already exist, then reindexes
+  all posts. Safe to run on every deploy.
+  """
+  def reindex_all_posts do
+    print_context()
+    {:ok, _} = Application.ensure_all_started(@app)
+
+    unless ExJagaimoBlog.Search.post_index_exists?() do
+      {:ok, _} = ExJagaimoBlog.Search.create_post_index()
+    end
+
+    {:ok, _} = ExJagaimoBlog.Search.reindex_posts()
+  end
+
   defp repos do
     Application.load(@app)
     Application.fetch_env!(@app, :ecto_repos)
