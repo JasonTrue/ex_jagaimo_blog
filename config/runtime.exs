@@ -40,13 +40,15 @@ if config_env() == :prod do
       link login emails can actually be delivered. For example: smtp.example.com
       """
 
+  starttls = System.get_env("STARTTLS", "false") == "true"
+
   config :ex_jagaimo_blog, ExJagaimoBlog.Mailer,
     adapter: Swoosh.Adapters.SMTP,
     relay: smtp_relay,
     username: System.get_env("SMTP_USERNAME"),
     password: System.get_env("SMTP_PASSWORD"),
     port: String.to_integer(System.get_env("SMTP_PORT") || "587"),
-    tls: :always,
+    tls: if(starttls, do: :always, else: :never),
     auth: :always
 end
 

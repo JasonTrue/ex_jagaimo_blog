@@ -96,3 +96,17 @@ for the app to be of any use. (The ExJagaimoBlog context doesn't yet help for th
 # Deploying
 
 Yikes I'm gonna have to write this soon.
+
+## Email
+
+In production (`MIX_ENV=prod`), account confirmation, password reset, and magic link login
+emails are sent via `Swoosh.Adapters.SMTP`, configured entirely from environment variables:
+
+- `SMTP_RELAY` (required) — the SMTP host, e.g. `email-smtp.us-west-2.amazonaws.com`
+- `SMTP_USERNAME` / `SMTP_PASSWORD` — SMTP auth credentials
+- `SMTP_PORT` — defaults to `587`
+- `STARTTLS` — `"true"` or `"false"`, defaults to `"false"`. Controls whether the connection
+  upgrades to TLS via STARTTLS (`tls: :always`) or not (`tls: :never`). This is distinct from
+  implicit/upfront TLS, which this adapter doesn't use — port 587 (the common submission port,
+  including AWS SES's) expects a plaintext connection followed by a STARTTLS upgrade, not TLS
+  from the first byte. Set this to `"true"` for any relay that requires STARTTLS on this port.
