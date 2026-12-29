@@ -3,46 +3,102 @@
     <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
 
-  <.input field={f[:name]} label="Name" />
-  <.input field={f[:subheading]} label="Subheading" />
-  <.input field={f[:description]} type="textarea" label="Description" />
-  <.input field={f[:host]} label="Host" />
-  <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />
-  <.input field={f[:google_analytics]} label="Google Analytics" />
-  <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
+  <% default_tab = default_settings_tab(@changeset) %>
 
-  <h2 class="text-xl pt-3">Privacy & legal</h2>
-  <p class="text-sm opacity-70">
-    Used to generate this blog's Privacy Policy and Cookie Policy, shown to
-    visitors on this blog's own host. Leave any of these blank to omit that
-    part of the generated text.
-  </p>
-  <.input field={f[:company_name]} label="Company or entity name" />
-  <.input field={f[:company_address]} type="textarea" label="Company address" />
-  <.input field={f[:privacy_contact_email]} label="Privacy contact email" />
-  <.input field={f[:jurisdiction]} label="Jurisdiction (governing law)" />
-  <.input
-    field={f[:cookie_consent_enabled]}
-    type="checkbox"
-    label="Show the cookie consent banner even without Google Analytics"
-  />
+  <div role="tablist" class="tabs tabs-lift">
+    <input
+      type="radio"
+      name="blog-form-tabs"
+      class="tab"
+      aria-label="Basic Settings"
+      checked={default_tab == "Basic Settings"}
+    />
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:name]} label="Name" />
+      <.input field={f[:subheading]} label="Subheading" />
+      <.input field={f[:description]} type="textarea" label="Description" />
+    </div>
 
-  <h2 class="text-xl pt-3">Image upload (S3)</h2>
-  <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
-  <.input field={f[:s3_region]} label="S3 region" />
-  <.input
-    field={f[:s3_auth_mode]}
-    type="select"
-    label="S3 authentication mode"
-    options={Enum.map(ExJagaimoBlog.Blogs.Blog.s3_auth_modes(), &{&1, &1})}
-  />
-  <.input field={f[:s3_access_key_id]} label="S3 access key ID" />
-  <.input
-    field={f[:s3_secret_access_key]}
-    type="password"
-    label="S3 secret access key"
-    placeholder="Leave blank to keep the current value"
-  />
+    <input
+      type="radio"
+      name="blog-form-tabs"
+      class="tab"
+      aria-label="Analytics"
+      checked={default_tab == "Analytics"}
+    />
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:google_analytics]} label="Google Analytics" />
+    </div>
+
+    <input
+      type="radio"
+      name="blog-form-tabs"
+      class="tab"
+      aria-label="Privacy & Legal"
+      checked={default_tab == "Privacy & Legal"}
+    />
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <p class="text-sm opacity-70">
+        Used to generate this blog's Privacy Policy and Cookie Policy, shown to
+        visitors on this blog's own host. Leave any of these blank to omit that
+        part of the generated text.
+      </p>
+      <.input field={f[:company_name]} label="Company or entity name" />
+      <.input field={f[:company_address]} type="textarea" label="Company address" />
+      <.input field={f[:privacy_contact_email]} label="Privacy contact email" />
+      <.input field={f[:jurisdiction]} label="Jurisdiction (governing law)" />
+      <.input
+        field={f[:cookie_consent_enabled]}
+        type="checkbox"
+        label="Show the cookie consent banner even without Google Analytics"
+      />
+    </div>
+
+    <input
+      type="radio"
+      name="blog-form-tabs"
+      class="tab"
+      aria-label="Image Upload"
+      checked={default_tab == "Image Upload"}
+    />
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
+      <.input field={f[:s3_region]} label="S3 region" />
+      <.input
+        field={f[:s3_auth_mode]}
+        type="select"
+        label="S3 authentication mode"
+        options={Enum.map(ExJagaimoBlog.Blogs.Blog.s3_auth_modes(), &{&1, &1})}
+      />
+      <.input field={f[:s3_access_key_id]} label="S3 access key ID" />
+      <.input
+        field={f[:s3_secret_access_key]}
+        type="password"
+        label="S3 secret access key"
+        placeholder="Leave blank to keep the current value"
+      />
+    </div>
+
+    <%= if @appearance_tab != [] do %>
+      <input type="radio" name="blog-form-tabs" class="tab" aria-label="Appearance" />
+      <div class="tab-content border-base-300 bg-base-100 p-4 space-y-4">
+        {render_slot(@appearance_tab)}
+      </div>
+    <% end %>
+
+    <input
+      type="radio"
+      name="blog-form-tabs"
+      class="tab"
+      aria-label="Advanced Settings"
+      checked={default_tab == "Advanced Settings"}
+    />
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:host]} label="Host" />
+      <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />
+      <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
+    </div>
+  </div>
 
   <.button>Save</.button>
 </.form>

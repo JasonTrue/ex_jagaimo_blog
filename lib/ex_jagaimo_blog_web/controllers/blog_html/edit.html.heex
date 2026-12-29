@@ -1,27 +1,26 @@
 <div class="max-w-sm mx-auto p-4">
   <h1 class="text-3xl pb-4"><%= gettext("Edit blog") %></h1>
 
-  <.blog_form changeset={@changeset} action={~p"/blogs/#{@blog}"} />
-
-  <h2 class="text-xl pt-6">Images</h2>
-  <div class="space-y-4">
-    {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
-      id: "image-upload-favicon-#{@blog.id}",
-      session: %{
-        "user_id" => @conn.assigns.current_scope.user.id,
-        "blog_id" => @blog.id,
-        "type" => "favicon"
-      }
-    )}
-    {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
-      id: "image-upload-hero-#{@blog.id}",
-      session: %{
-        "user_id" => @conn.assigns.current_scope.user.id,
-        "blog_id" => @blog.id,
-        "type" => "hero"
-      }
-    )}
-  </div>
+  <.blog_form changeset={@changeset} action={~p"/blogs/#{@blog}"}>
+    <:appearance_tab>
+      {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+        id: "image-upload-favicon-#{@blog.id}",
+        session: %{
+          "user_id" => @conn.assigns.current_scope.user.id,
+          "blog_id" => @blog.id,
+          "type" => "favicon"
+        }
+      )}
+      {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+        id: "image-upload-hero-#{@blog.id}",
+        session: %{
+          "user_id" => @conn.assigns.current_scope.user.id,
+          "blog_id" => @blog.id,
+          "type" => "hero"
+        }
+      )}
+    </:appearance_tab>
+  </.blog_form>
 
   <div class="pt-4">
     <%= link "Back", to: ~p"/blogs", class: "underline text-sm" %>
