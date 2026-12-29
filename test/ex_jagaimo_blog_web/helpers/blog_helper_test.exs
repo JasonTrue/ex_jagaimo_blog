@@ -60,4 +60,42 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
                )
     end
   end
+
+  describe "email_uri/1" do
+    test "uses the active blog's canonical host over https, regardless of supports_ssl" do
+      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false})
+
+      assert BlogHelper.email_uri(conn) == %URI{
+               scheme: "https",
+               host: "www.canonical-example.com",
+               port: 443
+             }
+    end
+
+    test "uses https even when supports_ssl is nil" do
+      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: nil})
+
+      assert BlogHelper.email_uri(conn) == %URI{
+               scheme: "https",
+               host: "www.canonical-example.com",
+               port: 443
+             }
+    end
+
+    test "falls back to the current request's own scheme/host/port when no blog is assigned" do
+      conn = Plug.Test.conn(:get, "https://origin.www.jagaimo.com:8443/users/log-in")
+
+      assert BlogHelper.email_uri(conn) == %URI{
+               scheme: "https",
+               host: "origin.www.jagaimo.com",
+               port: 8443
+             }
+    end
+
+    defp conn_with_blog(%Blog{} = blog) do
+      :get
+      |> Plug.Test.conn("https://test.www.jagaimo.com.lvh.me/users/log-in")
+      |> Plug.Conn.assign(:blog, blog)
+    end
+  end
 end

@@ -5,9 +5,13 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
   alias ExJagaimoBlogWeb.UserAuth
 
   import ExJagaimoBlogWeb.UserAuth, only: [require_sudo_mode: 2]
+  import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [email_uri: 1, maybe_set_blog: 1]
 
   plug :require_sudo_mode
   plug :assign_email_and_password_changesets
+  plug :put_blog_assign
+
+  defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
 
   def edit(conn, _params) do
     render(conn, "edit.html", title: gettext("Account settings"))
@@ -22,7 +26,7 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
         Accounts.deliver_user_update_email_instructions(
           Ecto.Changeset.apply_action!(changeset, :insert),
           user.email,
-          &url(~p"/users/settings/confirm-email/#{&1}")
+          &url(email_uri(conn), ~p"/users/settings/confirm-email/#{&1}")
         )
 
         conn

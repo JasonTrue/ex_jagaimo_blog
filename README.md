@@ -118,3 +118,9 @@ emails are sent via `Swoosh.Adapters.SMTP`, configured entirely from environment
   supplied that's an incompatible option combination, failing before any handshake is even
   attempted) — this surfaces as a generic `{:tls_failed, ...}` error regardless of whether the
   relay's TLS setup is actually fine. See `Swoosh.Adapters.SMTP`'s moduledoc for the same fix.
+
+Links in these emails (confirmation, magic link login, email update) point at the active
+blog's canonical host (`Blog.host`) when one was resolved for the request, even if the request
+itself arrived on an alias/test host that maps to that blog via `domain_opts`' `optional_suffixes`.
+If no blog was resolved, they fall back to the current request's own host. See
+`ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.

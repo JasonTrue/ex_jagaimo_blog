@@ -20,6 +20,30 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
     ExJagaimoBlogWeb.Endpoint.config(:domain_opts, [])
   end
 
+  @doc """
+  The %URI{} that transactional emails (login/confirmation/password reset/
+  update-email/etc.) should build their links against: the active blog's
+  canonical host (`conn.assigns[:blog].host`) when one was resolved for this
+  request, falling back to the current request's own scheme/host/port
+  otherwise (e.g. a path with no blog match).
+
+  This matters because the request's own host can be an alias or test domain
+  that still resolves to a blog via `domain_opts`' `optional_suffixes` (see
+  `ExJagaimoBlog.Blogs.query_blogs_by_host/2`) -- the canonical host is the
+  one actually meant to be public-facing.
+
+  Always uses https: every production-deployed blog is served over https.
+  `blog.supports_ssl` is unrelated to this -- it only marks whether a
+  certificate has been provisioned for the blog's canonical domain.
+  """
+  def email_uri(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host) do
+    %URI{scheme: "https", host: host, port: 443}
+  end
+
+  def email_uri(%Plug.Conn{} = conn) do
+    %URI{scheme: Atom.to_string(conn.scheme), host: conn.host, port: conn.port}
+  end
+
   def convert_date_params_to_fields(params) do
     params
     |> Map.take(["year", "month", "day"])
