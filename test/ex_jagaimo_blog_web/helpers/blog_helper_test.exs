@@ -63,7 +63,10 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
 
   describe "email_uri/1" do
     test "uses the active blog's canonical host over https, regardless of supports_ssl" do
-      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false})
+      conn =
+        conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false},
+          request_host: "test.www.jagaimo.com"
+        )
 
       assert BlogHelper.email_uri(conn) == %URI{
                scheme: "https",
@@ -73,7 +76,10 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
     end
 
     test "uses https even when supports_ssl is nil" do
-      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: nil})
+      conn =
+        conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: nil},
+          request_host: "test.www.jagaimo.com"
+        )
 
       assert BlogHelper.email_uri(conn) == %URI{
                scheme: "https",
@@ -82,19 +88,47 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
              }
     end
 
-    test "falls back to the current request's own scheme/host/port when no blog is assigned" do
-      conn = Plug.Test.conn(:get, "https://origin.www.jagaimo.com:8443/users/log-in")
+    test "forces https when no blog is assigned and the request's host is not a localtest deployment, even if the request itself was plain http" do
+      conn = Plug.Test.conn(:get, "http://no-blog-matches-this.example.com:8080/users/log-in")
 
       assert BlogHelper.email_uri(conn) == %URI{
                scheme: "https",
-               host: "origin.www.jagaimo.com",
-               port: 8443
+               host: "no-blog-matches-this.example.com",
+               port: 443
              }
     end
 
-    defp conn_with_blog(%Blog{} = blog) do
+    test "preserves the current request's own scheme/host/port when no blog is assigned on a localtest deployment" do
+      conn = Plug.Test.conn(:get, "http://origin.www.jagaimo.com.localtest.me:4000/users/log-in")
+
+      assert BlogHelper.email_uri(conn) == %URI{
+               scheme: "http",
+               host: "origin.www.jagaimo.com.localtest.me",
+               port: 4000
+             }
+    end
+
+    test "uses the blog's canonical host but keeps the request's own scheme/port on a localtest deployment" do
+      conn =
+        conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false},
+          request_host: "test.www.jagaimo.com.localtest.me",
+          request_port: 4000
+        )
+
+      assert BlogHelper.email_uri(conn) == %URI{
+               scheme: "http",
+               host: "www.canonical-example.com",
+               port: 4000
+             }
+    end
+
+    defp conn_with_blog(%Blog{} = blog, opts) do
+      host = Keyword.fetch!(opts, :request_host)
+      port = Keyword.get(opts, :request_port, 443)
+      scheme = if port == 443, do: "https", else: "http"
+
       :get
-      |> Plug.Test.conn("https://test.www.jagaimo.com.lvh.me/users/log-in")
+      |> Plug.Test.conn("#{scheme}://#{host}:#{port}/users/log-in")
       |> Plug.Conn.assign(:blog, blog)
     end
   end

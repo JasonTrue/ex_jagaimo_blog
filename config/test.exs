@@ -18,6 +18,7 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   http: [port: 4002],
   server: false,
   domain_opts: [
+    host_suffix: ".localtest.me",
     optional_suffixes: [".localtest.me"]
   ]
 
