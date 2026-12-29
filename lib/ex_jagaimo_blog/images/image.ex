@@ -60,6 +60,10 @@ defmodule ExJagaimoBlog.Images.Image do
     |> validate_inclusion(:type, @types)
     |> put_uuid()
     |> put_s3_key()
+    |> foreign_key_constraint(:user_id)
+    |> foreign_key_constraint(:blog_id)
+    |> foreign_key_constraint(:post_id)
+    |> unique_constraint(:uuid)
   end
 
   defp put_uuid(changeset) do

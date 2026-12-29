@@ -156,5 +156,38 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       assert meta.key == "uploads/#{user.id}/#{blog.id}/favicon/entry-uuid-123"
     end
+
+    test "returns a map error (not a string) when STS fails, as :external requires" do
+      user = insert(:user)
+      blog = insert(:blog, s3_bucket_name: "my-bucket", s3_auth_mode: "instance_profile")
+
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{user: user, blog: blog, type: "favicon", slug: nil}
+      }
+
+      entry = %Phoenix.LiveView.UploadEntry{uuid: "entry-uuid-123"}
+
+      failing_request = fn _operation, _config_overrides ->
+        {:error, {:http_error, 403, "denied"}}
+      end
+
+      assert {:error, %{} = error_meta, ^socket} =
+               ImageUploadLive.presign_entry(entry, socket, failing_request)
+
+      assert ImageUploadLive.error_to_string({:external_metadata_failure, error_meta}) =~
+               "Could not get upload credentials"
+    end
+  end
+
+  describe "error_to_string/1" do
+    test "has a human-readable message for every built-in upload error" do
+      for error <- [:too_large, :too_many_files, :not_accepted, :external_client_failure] do
+        assert ImageUploadLive.error_to_string(error) =~ ~r/\S/
+      end
+    end
+
+    test "has a fallback message for an unrecognized error" do
+      assert ImageUploadLive.error_to_string(:something_unexpected) =~ ~r/\S/
+    end
   end
 end

@@ -44,7 +44,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           slug: session["slug"],
           post_id: session["post_id"],
           alt_text: "",
-          uploaded_image: Images.latest_image_for(blog.id, type)
+          uploaded_image: Images.latest_image_for(blog.id, type),
+          save_error: nil
         )
         |> allow_upload(:image,
           accept: @accepted_extensions,
@@ -81,7 +82,10 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         {:ok, %{uploader: "S3", key: result.key, url: result.upload_url}, socket}
 
       {:error, _reason} ->
-        {:error, "could not get upload credentials", socket}
+        # The :external error tuple's 2nd element must be a map -- it's
+        # threaded through as upload_errors/2's {:external_metadata_failure,
+        # error_meta} and rendered by error_to_string/1 below.
+        {:error, %{reason: :presign_failed}, socket}
     end
   end
 
@@ -112,15 +116,27 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
       case Images.create_image(attrs) do
         {:ok, image} ->
-          {:noreply, assign(socket, uploaded_image: image)}
+          {:noreply, assign(socket, uploaded_image: image, save_error: nil)}
 
         {:error, _changeset} ->
-          {:noreply, put_flash(socket, :error, "Could not save the uploaded image.")}
+          {:noreply,
+           assign(socket, save_error: "Could not save the uploaded image. Please try again.")}
       end
     else
       {:noreply, socket}
     end
   end
+
+  @doc false
+  def error_to_string(:too_large), do: "That file is too large."
+  def error_to_string(:too_many_files), do: "Only one file can be uploaded here."
+  def error_to_string(:not_accepted), do: "That file type isn't supported."
+  def error_to_string(:external_client_failure), do: "The upload to S3 failed. Please try again."
+
+  def error_to_string({:external_metadata_failure, %{reason: :presign_failed}}),
+    do: "Could not get upload credentials. Please try again."
+
+  def error_to_string(_other), do: "Something went wrong with this upload. Please try again."
 
   def render(%{authorized?: false} = assigns) do
     ~H"""
@@ -149,13 +165,22 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         <input type="text" name="alt_text" value={@alt_text} placeholder="Alt text" class="input input-bordered input-sm w-full" />
       </form>
 
+      <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
+        {error_to_string(err)}
+      </p>
+
       <div :for={entry <- @uploads.image.entries} class="flex items-center gap-2">
         <.live_img_preview entry={entry} class="size-16 object-cover rounded" />
         <progress value={entry.progress} max="100" class="progress w-32">{entry.progress}%</progress>
         <button type="button" phx-click="cancel-upload" phx-value-ref={entry.ref} class="btn btn-xs btn-ghost">
           Cancel
         </button>
+        <p :for={err <- upload_errors(@uploads.image, entry)} class="text-error text-sm">
+          {error_to_string(err)}
+        </p>
       </div>
+
+      <p :if={@save_error} class="text-error text-sm">{@save_error}</p>
 
       <div :if={@uploaded_image} class="flex items-center gap-2">
         <img

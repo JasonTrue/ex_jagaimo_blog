@@ -101,6 +101,30 @@ defmodule ExJagaimoBlog.ImagesTest do
 
       assert image.post_id == post.id
     end
+
+    test "returns an error changeset instead of raising for a nonexistent post_id" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      assert {:error, changeset} =
+               Images.create_image(%{
+                 user_id: user.id,
+                 blog_id: blog.id,
+                 post_id: -1,
+                 type: "post_embed"
+               })
+
+      assert "does not exist" in errors_on(changeset).post_id
+    end
+
+    test "returns an error changeset instead of raising for a nonexistent blog_id" do
+      user = insert(:user)
+
+      assert {:error, changeset} =
+               Images.create_image(%{user_id: user.id, blog_id: -1, type: "favicon"})
+
+      assert "does not exist" in errors_on(changeset).blog_id
+    end
   end
 
   describe "list_images_for/2" do
