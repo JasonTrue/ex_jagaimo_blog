@@ -110,3 +110,11 @@ emails are sent via `Swoosh.Adapters.SMTP`, configured entirely from environment
   implicit/upfront TLS, which this adapter doesn't use — port 587 (the common submission port,
   including AWS SES's) expects a plaintext connection followed by a STARTTLS upgrade, not TLS
   from the first byte. Set this to `"true"` for any relay that requires STARTTLS on this port.
+
+  When enabled, this also sets `tls_options` with an explicit `cacerts`/`verify: :verify_peer`/
+  `server_name_indication`. `gen_smtp`'s own default `tls_options` is just a TLS version list
+  with no certificate verification configured at all, which recent OTP releases reject outright
+  (`:ssl` now defaults client connections to `verify: :verify_peer`, and with no CA store
+  supplied that's an incompatible option combination, failing before any handshake is even
+  attempted) — this surfaces as a generic `{:tls_failed, ...}` error regardless of whether the
+  relay's TLS setup is actually fine. See `Swoosh.Adapters.SMTP`'s moduledoc for the same fix.

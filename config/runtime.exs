@@ -42,6 +42,29 @@ if config_env() == :prod do
 
   starttls = System.get_env("STARTTLS", "false") == "true"
 
+  # gen_smtp's own tls_options default (just a TLS 1.0-1.2 version list, no
+  # verify/cacerts/SNI) is incompatible with recent OTP releases, which
+  # default :ssl client connections to verify: :verify_peer -- with no
+  # cacerts supplied, that's rejected outright as an incompatible option
+  # combination before any handshake is attempted, surfacing here as a
+  # generic :tls_failed error regardless of the relay's actual TLS setup.
+  # This is Swoosh.Adapters.SMTP's own documented fix for STARTTLS relays.
+  tls_options =
+    if starttls do
+      [
+        versions: [:"tlsv1.2", :"tlsv1.3"],
+        verify: :verify_peer,
+        cacerts: :public_key.cacerts_get(),
+        server_name_indication: String.to_charlist(smtp_relay),
+        depth: 99,
+        customize_hostname_check: [
+          match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+        ]
+      ]
+    else
+      []
+    end
+
   config :ex_jagaimo_blog, ExJagaimoBlog.Mailer,
     adapter: Swoosh.Adapters.SMTP,
     relay: smtp_relay,
@@ -49,6 +72,7 @@ if config_env() == :prod do
     password: System.get_env("SMTP_PASSWORD"),
     port: String.to_integer(System.get_env("SMTP_PORT") || "587"),
     tls: if(starttls, do: :always, else: :never),
+    tls_options: tls_options,
     auth: :always
 end
 
