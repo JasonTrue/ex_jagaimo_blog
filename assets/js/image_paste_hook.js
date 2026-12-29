@@ -4,6 +4,14 @@
 // input LiveView renders for its upload config and feeds it a synthetic
 // FileList via DataTransfer, which triggers the same "change" handling a
 // real file-picker selection would.
+//
+// The listener is attached to this.el (made focusable via tabindex), not
+// document: a page can have several of these mounted at once (e.g. the
+// blog edit page's favicon/hero/theme widgets), and a paste event fires in
+// every mounted hook's handler. Listening on this.el means the browser
+// only dispatches it to the one that currently has focus -- the same way
+// phx-drop-target already scopes drag-and-drop to a single widget -- so a
+// paste no longer lands in every widget on the page at once.
 const ImagePaste = {
   mounted() {
     this.handlePaste = event => {
@@ -25,11 +33,11 @@ const ImagePaste = {
       input.dispatchEvent(new Event("input", { bubbles: true }))
     }
 
-    document.addEventListener("paste", this.handlePaste)
+    this.el.addEventListener("paste", this.handlePaste)
   },
 
   destroyed() {
-    document.removeEventListener("paste", this.handlePaste)
+    this.el.removeEventListener("paste", this.handlePaste)
   }
 }
 

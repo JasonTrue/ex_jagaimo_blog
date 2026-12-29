@@ -134,13 +134,16 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       id={"image-upload-#{@blog.id}-#{@type}"}
       phx-hook="ImagePaste"
       phx-drop-target={@uploads.image.ref}
-      class="space-y-2"
+      tabindex="0"
+      class="space-y-2 focus:outline focus:outline-2 focus:outline-primary rounded"
     >
       <p class="text-sm font-medium">Upload {@type}</p>
 
       <.live_file_input upload={@uploads.image} />
 
-      <p class="text-xs opacity-70">Drag and drop, or paste an image, onto this box.</p>
+      <p class="text-xs opacity-70">
+        Drag and drop an image onto this box, or click here and paste one.
+      </p>
 
       <form phx-change="validate">
         <input type="text" name="alt_text" value={@alt_text} placeholder="Alt text" class="input input-bordered input-sm w-full" />
