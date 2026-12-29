@@ -9,6 +9,9 @@
     <:item title="Image CDN URL pattern">{@blog.image_cdn_url_pattern}</:item>
     <:item title="Google Analytics">{@blog.google_analytics}</:item>
     <:item title="Supports SSL">{if @blog.supports_ssl, do: "Yes", else: "No"}</:item>
+    <:item title="S3 bucket name">{@blog.s3_bucket_name}</:item>
+    <:item title="S3 region">{@blog.s3_region}</:item>
+    <:item title="S3 authentication mode">{@blog.s3_auth_mode}</:item>
   </.list>
 
   <div class="pt-4 space-x-2">

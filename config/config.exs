@@ -40,6 +40,13 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   pubsub_server: ExJagaimoBlog.PubSub,
   live_view: [signing_salt: "2ZIQenh4"]
 
+# Dev/test-only key (overridden in prod via config/runtime.exs's required
+# SECRETS_ENCRYPTION_KEY env var). Generated with
+# :crypto.strong_rand_bytes(32) |> Base.encode64() -- not meant to protect
+# anything in dev/test, just to keep ExJagaimoBlog.Crypto usable without
+# extra setup in those envs.
+config :ex_jagaimo_blog, ExJagaimoBlog.Crypto, key: "zLEMrMXWtMR9s7RNWhWm3praghxgOtwB+aFBIiKq6hU="
+
 # Configures Elixir's Logger
 config :logger, :console,
   format: "$time $metadata[$level] $message\n",

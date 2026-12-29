@@ -76,4 +76,90 @@ defmodule ExJagaimoBlog.BlogsTest do
              ).id == blog.id
     end
   end
+
+  describe "S3 upload configuration fields" do
+    test "defaults s3_auth_mode to instance_profile" do
+      blog = insert(:blog)
+      assert blog.s3_auth_mode == "instance_profile"
+    end
+
+    test "instance_profile mode does not require an access key or secret" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", s3_auth_mode: "instance_profile"})
+      assert changeset.valid?
+    end
+
+    test "explicit_keys mode requires an access key id and secret access key" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", s3_auth_mode: "explicit_keys"})
+
+      refute changeset.valid?
+      assert "can't be blank" in errors_on(changeset).s3_access_key_id
+      assert "can't be blank" in errors_on(changeset).s3_secret_access_key
+    end
+
+    test "explicit_keys mode is valid once the key and secret are present" do
+      changeset =
+        Blog.changeset(%Blog{}, %{
+          name: "A blog",
+          s3_auth_mode: "explicit_keys",
+          s3_access_key_id: "AKIAEXAMPLE",
+          s3_secret_access_key: "shh-its-a-secret"
+        })
+
+      assert changeset.valid?
+    end
+
+    test "rejects an unrecognized s3_auth_mode" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", s3_auth_mode: "magic"})
+
+      refute changeset.valid?
+      assert "is invalid" in errors_on(changeset).s3_auth_mode
+    end
+
+    test "s3_bucket_name is castable and persists" do
+      blog = insert(:blog)
+      assert {:ok, blog} = Blogs.update_blog(blog, %{s3_bucket_name: "my-bucket"})
+      assert blog.s3_bucket_name == "my-bucket"
+    end
+
+    test "s3_region is castable and persists" do
+      blog = insert(:blog)
+      assert {:ok, blog} = Blogs.update_blog(blog, %{s3_region: "us-west-2"})
+      assert blog.s3_region == "us-west-2"
+    end
+
+    test "submitting a blank secret on an update leaves the existing secret unchanged" do
+      blog =
+        insert(:blog,
+          s3_auth_mode: "explicit_keys",
+          s3_access_key_id: "AKIAEXAMPLE",
+          s3_secret_access_key: "shh-its-a-secret"
+        )
+
+      assert {:ok, updated} =
+               Blogs.update_blog(blog, %{"s3_secret_access_key" => "", "name" => "Renamed"})
+
+      assert updated.name == "Renamed"
+      assert updated.s3_secret_access_key == "shh-its-a-secret"
+    end
+
+    test "s3_secret_access_key round-trips through the database encrypted" do
+      blog =
+        insert(:blog,
+          s3_auth_mode: "explicit_keys",
+          s3_access_key_id: "AKIAEXAMPLE",
+          s3_secret_access_key: "shh-its-a-secret"
+        )
+
+      reloaded = Blogs.get_blog!(blog.id)
+      assert reloaded.s3_secret_access_key == "shh-its-a-secret"
+
+      %{rows: [[raw]]} =
+        ExJagaimoBlog.Repo.query!("SELECT s3_secret_access_key FROM blogs WHERE id = $1", [
+          blog.id
+        ])
+
+      refute raw == "shh-its-a-secret"
+      refute is_nil(raw)
+    end
+  end
 end

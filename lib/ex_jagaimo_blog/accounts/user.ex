@@ -11,6 +11,7 @@ defmodule ExJagaimoBlog.Accounts.User do
     field :hashed_password, :string, redact: true
     field :confirmed_at, :naive_datetime
     field :authenticated_at, :naive_datetime, virtual: true
+    field :is_admin, :boolean, default: false
 
     timestamps()
   end

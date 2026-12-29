@@ -126,3 +126,21 @@ If no blog was resolved, they fall back to the current request's own host. The s
 https, unless the request's own host is a localtest deployment (`domain_opts`' `host_suffix`,
 e.g. local dev/test running over plain http), in which case the request's own scheme/port are
 kept since there's no TLS available there. See `ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.
+
+## Image uploads
+
+`SECRETS_ENCRYPTION_KEY` (required in production) — a base64-encoded 32-byte key used to
+encrypt at rest any sensitive field stored via `ExJagaimoBlog.Crypto`, currently just the
+per-blog S3 secret access key. Generate one with:
+
+```
+mix run -e 'IO.puts(:crypto.strong_rand_bytes(32) |> Base.encode64())'
+```
+
+The system-wide `image_upload_provider` setting (`"none"` or `"s3"`) is admin-editable at
+`/admin/settings` (see `ExJagaimoBlog.Settings`); only users with `is_admin: true` can reach
+this page. Each `Blog` can separately configure its S3 connection (bucket name, region, auth
+mode — `instance_profile` or `explicit_keys` — and, for `explicit_keys`, an access key id and
+secret) from its own edit form, reusing the existing `image_cdn_url_pattern` field as the
+canonical URL for serving uploaded images. This only configures the provider; the upload
+feature itself is not yet implemented.
