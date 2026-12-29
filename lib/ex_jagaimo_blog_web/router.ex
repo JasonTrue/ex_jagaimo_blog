@@ -25,6 +25,8 @@ defmodule ExJagaimoBlogWeb.Router do
     get "/search", SearchController, :index
     resources "/posts", PostController
     resources "/blogs", BlogController
+    get "/admin/settings", SiteSettingsController, :edit
+    put "/admin/settings", SiteSettingsController, :update
 
     # Plain "/archive.atom" has no dynamic segment to carry the suffix (a
     # route like "/:year.atom" isn't valid - Plug's router only allows

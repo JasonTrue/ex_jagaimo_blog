@@ -32,6 +32,18 @@ if config_env() == :prod do
          secret_key_base: secret_key_base,
          server: true
 
+  secrets_encryption_key =
+    System.get_env("SECRETS_ENCRYPTION_KEY") ||
+      raise """
+      environment variable SECRETS_ENCRYPTION_KEY is missing.
+      This encrypts at rest any sensitive field stored via ExJagaimoBlog.Crypto,
+      currently just the per-blog S3 secret access key used by the image
+      upload provider settings. Generate one with:
+        mix run -e 'IO.puts(:crypto.strong_rand_bytes(32) |> Base.encode64())'
+      """
+
+  config :ex_jagaimo_blog, ExJagaimoBlog.Crypto, key: secrets_encryption_key
+
   smtp_relay =
     System.get_env("SMTP_RELAY") ||
       raise """

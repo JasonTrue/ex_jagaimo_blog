@@ -212,6 +212,25 @@ defmodule ExJagaimoBlogWeb.UserAuth do
     end
   end
 
+  @doc """
+  Plug for routes that require the current user to be a system-wide admin.
+  Does not redirect to log in -- intended to run after
+  `require_authenticated_user`, so reaching here with no user at all is
+  treated the same as reaching here as a non-admin.
+  """
+  def require_admin_user(conn, _opts) do
+    if conn.assigns.current_scope && conn.assigns.current_scope.user &&
+         conn.assigns.current_scope.user.is_admin do
+      conn
+    else
+      conn
+      |> put_status(:forbidden)
+      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
+      |> render("403.html")
+      |> halt()
+    end
+  end
+
   defp maybe_store_return_to(%{method: "GET"} = conn) do
     put_session(conn, :user_return_to, current_path(conn))
   end
