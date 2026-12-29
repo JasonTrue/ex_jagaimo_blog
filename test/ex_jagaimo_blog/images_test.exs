@@ -1,8 +1,11 @@
 defmodule ExJagaimoBlog.ImagesTest do
   use ExJagaimoBlog.DataCase, async: true
 
+  import Ecto.Query
+
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
+  alias ExJagaimoBlog.Repo
 
   describe "path_for/4" do
     test "uses the given slug when present" do
@@ -141,6 +144,58 @@ defmodule ExJagaimoBlog.ImagesTest do
 
       assert [%Image{id: id}] = Images.list_images_for(post.blog_id, post_id: post.id)
       assert id == embedded.id
+    end
+  end
+
+  describe "latest_image_for/2" do
+    test "returns the most recently created image for a blog/type" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, older} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, newer} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      Repo.update_all(from(i in Image, where: i.id == ^older.id),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -60, :second)]
+      )
+
+      assert %Image{id: id} = Images.latest_image_for(blog.id, "favicon")
+      assert id == newer.id
+    end
+
+    test "returns nil when there's no image yet" do
+      blog = insert(:blog)
+      assert Images.latest_image_for(blog.id, "favicon") == nil
+    end
+  end
+
+  describe "public_url/2" do
+    test "substitutes {key} into the blog's image_cdn_url_pattern when one is set" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.public_url(image, blog) == "https://cdn.example.com/uploads/1/2/favicon/abc"
+    end
+
+    test "falls back to a plain S3 url when no pattern is configured" do
+      blog =
+        insert(:blog,
+          image_cdn_url_pattern: nil,
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.public_url(image, blog) ==
+               "https://my-bucket.s3.ap-northeast-1.amazonaws.com/uploads/1/2/favicon/abc"
     end
   end
 end

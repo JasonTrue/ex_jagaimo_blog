@@ -44,7 +44,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           slug: session["slug"],
           post_id: session["post_id"],
           alt_text: "",
-          uploaded_image: nil
+          uploaded_image: Images.latest_image_for(blog.id, type)
         )
         |> allow_upload(:image,
           accept: @accepted_extensions,
@@ -157,7 +157,14 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         </button>
       </div>
 
-      <p :if={@uploaded_image} class="text-success text-sm">Uploaded.</p>
+      <div :if={@uploaded_image} class="flex items-center gap-2">
+        <img
+          src={Images.public_url(@uploaded_image, @blog)}
+          alt={@uploaded_image.alt_text || ""}
+          class="size-16 object-cover rounded"
+        />
+        <p class="text-success text-sm">Uploaded.</p>
+      </div>
     </div>
     """
   end

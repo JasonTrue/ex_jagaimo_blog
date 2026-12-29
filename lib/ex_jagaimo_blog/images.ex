@@ -27,14 +27,39 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Lists images for a blog, optionally filtered by `:type` and/or `:post_id`.
+  Lists images for a blog, optionally filtered by `:type` and/or `:post_id`,
+  most recently uploaded first.
   """
   def list_images_for(blog_id, opts \\ []) do
     Image
     |> where([i], i.blog_id == ^blog_id)
     |> maybe_filter(:type, opts[:type])
     |> maybe_filter(:post_id, opts[:post_id])
+    |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
+  end
+
+  @doc """
+  The most recently uploaded image for a blog/type, or `nil` if there
+  isn't one yet.
+  """
+  def latest_image_for(blog_id, type) do
+    blog_id |> list_images_for(type: type) |> List.first()
+  end
+
+  @doc """
+  The public url an uploaded image is reachable at: `blog`'s
+  `image_cdn_url_pattern` with `{key}` substituted for the image's
+  `s3_key`, or a plain virtual-hosted-style S3 url when no pattern is
+  configured.
+  """
+  def public_url(%Image{s3_key: key}, %{image_cdn_url_pattern: pattern})
+      when is_binary(pattern) and pattern != "" do
+    String.replace(pattern, "{key}", key)
+  end
+
+  def public_url(%Image{s3_key: key}, %{s3_bucket_name: bucket, s3_region: region}) do
+    "https://#{bucket}.s3.#{region}.amazonaws.com/#{key}"
   end
 
   defp maybe_filter(query, _field, nil), do: query

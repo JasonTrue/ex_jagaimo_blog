@@ -52,6 +52,41 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
+  describe "mount/3 preview of an already-uploaded image" do
+    test "shows the existing image for this blog/type, if one was already uploaded", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          alt_text: "a lovely favicon"
+        })
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ "https://cdn.example.com/#{image.s3_key}"
+      assert html =~ "a lovely favicon"
+    end
+
+    test "shows no preview when nothing has been uploaded yet", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      refute html =~ "<img"
+    end
+  end
+
   describe "presign_entry/2" do
     test "computes the key from a slug when one is given" do
       user = insert(:user)
