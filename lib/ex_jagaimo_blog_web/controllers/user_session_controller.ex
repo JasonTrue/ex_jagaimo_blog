@@ -4,6 +4,12 @@ defmodule ExJagaimoBlogWeb.UserSessionController do
   alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlogWeb.UserAuth
 
+  import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [email_uri: 1, maybe_set_blog: 1]
+
+  plug :put_blog_assign
+
+  defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
   def new(conn, _params) do
     email = get_in(conn.assigns, [:current_scope, Access.key(:user), Access.key(:email)])
 
@@ -50,7 +56,7 @@ defmodule ExJagaimoBlogWeb.UserSessionController do
     if user = Accounts.get_user_by_email(email) do
       Accounts.deliver_login_instructions(
         user,
-        &url(~p"/users/log-in/#{&1}")
+        &url(email_uri(conn), ~p"/users/log-in/#{&1}")
       )
     end
 

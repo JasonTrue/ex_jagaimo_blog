@@ -16,7 +16,10 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 # you can enable the server option below.
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   http: [port: 4002],
-  server: false
+  server: false,
+  domain_opts: [
+    optional_suffixes: [".localtest.me"]
+  ]
 
 # Print only warnings and errors during test
 config :logger, level: :warning
