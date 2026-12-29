@@ -127,6 +127,32 @@ defmodule ExJagaimoBlog.ImagesTest do
     end
   end
 
+  describe "update_image/2" do
+    test "updates alt_text on an existing image" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      assert {:ok, updated} = Images.update_image(image, %{alt_text: "a new description"})
+      assert updated.alt_text == "a new description"
+      assert updated.s3_key == image.s3_key
+      assert updated.uuid == image.uuid
+    end
+
+    test "returns an error changeset for an invalid update" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      assert {:error, changeset} = Images.update_image(image, %{type: "wat"})
+      assert "is invalid" in errors_on(changeset).type
+    end
+  end
+
   describe "list_images_for/2" do
     test "lists images for a blog filtered by type" do
       blog = insert(:blog)

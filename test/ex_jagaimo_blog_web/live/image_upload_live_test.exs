@@ -87,6 +87,173 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
+  describe "mount/3 alt text pre-population" do
+    test "pre-fills the alt text input from the already-uploaded image", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _image} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          alt_text: "already saved alt text"
+        })
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ "already saved alt text"
+    end
+  end
+
+  describe "alt text autosave" do
+    test "saves the alt text once the debounced change settles", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} =
+        ExJagaimoBlog.Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> form("form", %{alt_text: "a settled description"})
+      |> render_change(%{"_target" => ["alt_text"]})
+
+      send(view.pid, {:save_alt_text, "a settled description"})
+      render(view)
+
+      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon")
+             |> List.first()
+             |> Map.fetch!(:alt_text) == "a settled description"
+
+      refute image.alt_text == "a settled description"
+    end
+
+    test "saves the alt text immediately when the field loses focus", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _image} =
+        ExJagaimoBlog.Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> form("form", %{alt_text: "typed then blurred"})
+      |> render_change(%{"_target" => ["alt_text"]})
+
+      view |> element("input[name='alt_text']") |> render_blur()
+
+      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon")
+             |> List.first()
+             |> Map.fetch!(:alt_text) == "typed then blurred"
+    end
+
+    test "does not attempt a save when there is no uploaded image yet", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> form("form", %{alt_text: "no image exists yet"})
+      |> render_change(%{"_target" => ["alt_text"]})
+
+      view |> element("input[name='alt_text']") |> render_blur()
+
+      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon") == []
+    end
+  end
+
+  describe "saved indicator" do
+    test "shows Saved once the image is uploaded and alt text matches what's persisted", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _image} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          alt_text: "original"
+        })
+
+      {:ok, view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ "Saved"
+
+      html =
+        view
+        |> form("form", %{alt_text: "changed, not yet saved"})
+        |> render_change()
+
+      refute html =~ "Saved"
+    end
+
+    test "shows no Saved indicator before anything has been uploaded", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      refute html =~ "Saved"
+    end
+  end
+
+  describe "unsaved-changes guard" do
+    test "marks the widget dirty while an alt text edit hasn't been saved yet", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _image} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          alt_text: "original"
+        })
+
+      {:ok, view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ ~s(data-dirty="false")
+
+      html =
+        view
+        |> form("form", %{alt_text: "changed, not yet saved"})
+        |> render_change()
+
+      assert html =~ ~s(data-dirty="true")
+    end
+
+    test "is not dirty before anything has been typed or uploaded", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ ~s(data-dirty="false")
+    end
+  end
+
   describe "presign_entry/2" do
     test "computes the key from a slug when one is given" do
       user = insert(:user)

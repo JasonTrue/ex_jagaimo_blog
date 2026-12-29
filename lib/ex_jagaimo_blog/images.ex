@@ -26,6 +26,12 @@ defmodule ExJagaimoBlog.Images do
     |> Repo.insert()
   end
 
+  def update_image(%Image{} = image, attrs) do
+    image
+    |> Image.changeset(attrs)
+    |> Repo.update()
+  end
+
   @doc """
   Lists images for a blog, optionally filtered by `:type` and/or `:post_id`,
   most recently uploaded first.

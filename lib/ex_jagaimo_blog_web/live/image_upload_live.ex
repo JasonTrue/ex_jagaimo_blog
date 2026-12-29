@@ -28,12 +28,16 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   @max_file_size 10_000_000
   @accepted_extensions ~w(.jpg .jpeg .png .gif .webp)
+  @alt_text_save_delay_ms 1_000
 
   def mount(_params, session, socket) do
     with {:ok, user} <- fetch_record(&Accounts.get_user!/1, session["user_id"]),
          {:ok, blog} <- fetch_record(&Blogs.get_blog!/1, session["blog_id"]),
          type when is_binary(type) <- session["type"],
          true <- authorized?(user, blog, type) do
+      uploaded_image = Images.latest_image_for(blog.id, type)
+      initial_alt_text = (uploaded_image && uploaded_image.alt_text) || ""
+
       socket =
         socket
         |> assign(
@@ -43,8 +47,10 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
-          alt_text: "",
-          uploaded_image: Images.latest_image_for(blog.id, type),
+          alt_text: initial_alt_text,
+          alt_text_saved: initial_alt_text,
+          alt_text_save_ref: nil,
+          uploaded_image: uploaded_image,
           save_error: nil
         )
         |> allow_upload(:image,
@@ -91,12 +97,76 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     end
   end
 
-  def handle_event("validate", %{"alt_text" => alt_text}, socket) do
-    {:noreply, assign(socket, alt_text: alt_text)}
+  def handle_event("validate", %{"alt_text" => alt_text} = params, socket) do
+    socket = assign(socket, alt_text: alt_text)
+
+    socket =
+      if params["_target"] == ["alt_text"] do
+        schedule_alt_text_save(socket)
+      else
+        socket
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("save_alt_text", _params, socket) do
+    {:noreply, save_alt_text(socket)}
   end
 
   def handle_event("cancel-upload", %{"ref" => ref}, socket) do
     {:noreply, cancel_upload(socket, :image, ref)}
+  end
+
+  def handle_info({:save_alt_text, alt_text}, socket) do
+    socket =
+      if socket.assigns.alt_text == alt_text do
+        save_alt_text(socket)
+      else
+        socket
+      end
+
+    {:noreply, socket}
+  end
+
+  defp schedule_alt_text_save(socket) do
+    if ref = socket.assigns.alt_text_save_ref, do: Process.cancel_timer(ref)
+
+    ref =
+      Process.send_after(
+        self(),
+        {:save_alt_text, socket.assigns.alt_text},
+        @alt_text_save_delay_ms
+      )
+
+    assign(socket, alt_text_save_ref: ref)
+  end
+
+  defp save_alt_text(socket) do
+    %{alt_text: alt_text, alt_text_saved: alt_text_saved, uploaded_image: uploaded_image} =
+      socket.assigns
+
+    cond do
+      is_nil(uploaded_image) ->
+        socket
+
+      alt_text == alt_text_saved ->
+        socket
+
+      true ->
+        case Images.update_image(uploaded_image, %{alt_text: alt_text}) do
+          {:ok, image} ->
+            assign(socket, uploaded_image: image, alt_text_saved: alt_text, save_error: nil)
+
+          {:error, _changeset} ->
+            assign(socket, save_error: "Could not save the alt text. Please try again.")
+        end
+    end
+  end
+
+  defp dirty?(assigns) do
+    assigns.uploads.image.entries != [] or
+      (assigns.uploaded_image != nil and assigns.alt_text != assigns.alt_text_saved)
   end
 
   def handle_progress(:image, entry, socket) do
@@ -118,7 +188,12 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
       case Images.create_image(attrs) do
         {:ok, image} ->
-          {:noreply, assign(socket, uploaded_image: image, save_error: nil)}
+          {:noreply,
+           assign(socket,
+             uploaded_image: image,
+             alt_text_saved: socket.assigns.alt_text,
+             save_error: nil
+           )}
 
         {:error, _changeset} ->
           {:noreply,
@@ -153,18 +228,26 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       phx-hook="ImagePaste"
       phx-drop-target={@uploads.image.ref}
       tabindex="0"
+      data-dirty={to_string(dirty?(assigns))}
       class="space-y-2 focus:outline focus:outline-2 focus:outline-primary rounded"
     >
       <p class="text-sm font-medium">Upload {@type}</p>
 
-      <form phx-change="validate">
+      <form id={"image-upload-form-#{@blog.id}-#{@type}"} phx-change="validate">
         <.live_file_input upload={@uploads.image} />
 
         <p class="text-xs opacity-70">
           Drag and drop an image onto this box, or click here and paste one.
         </p>
 
-        <input type="text" name="alt_text" value={@alt_text} placeholder="Alt text" class="input input-bordered input-sm w-full" />
+        <input
+          type="text"
+          name="alt_text"
+          value={@alt_text}
+          phx-blur="save_alt_text"
+          placeholder="Alt text"
+          class="input input-bordered input-sm w-full"
+        />
       </form>
 
       <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
@@ -190,7 +273,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           alt={@uploaded_image.alt_text || ""}
           class="size-16 object-cover rounded"
         />
-        <p class="text-success text-sm">Uploaded.</p>
+        <p :if={@alt_text == @alt_text_saved} class="text-success text-sm">Saved.</p>
       </div>
     </div>
     """
