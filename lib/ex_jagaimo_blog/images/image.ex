@@ -1,9 +1,14 @@
 defmodule ExJagaimoBlog.Images.Image do
   @moduledoc """
-    An uploaded image: a blog favicon/hero/theme asset, a gallery item, a
+    An uploaded image: a blog favicon/hero asset, a gallery item, a
     post-embedded image, or an author bio image. One schema covers every
     case -- `type` plus the nullable `post_id` (and, once galleries exist,
     `gallery_id`) distinguish them.
+
+    `theme` (blog-wide theming assets) is deliberately not a supported type
+    yet -- it's likely to need the same multi-image handling as `gallery`
+    rather than the single-image flow the other types use, so it's deferred
+    until that's designed instead of being wired up as single-image now.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -15,7 +20,7 @@ defmodule ExJagaimoBlog.Images.Image do
 
   @timestamps_opts [type: :utc_datetime]
 
-  @types ~w(favicon hero theme gallery post_embed author_bio)
+  @types ~w(favicon hero gallery post_embed author_bio)
 
   schema "images" do
     belongs_to :user, User

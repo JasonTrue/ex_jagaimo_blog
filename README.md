@@ -152,7 +152,7 @@ canonical URL for serving uploaded images.
 
 `ExJagaimoBlogWeb.ImageUploadLive` is the shared upload component (file picker, drag-and-drop,
 or clipboard paste, plus an alt text field), embedded via `live_render/3` into the blog edit
-page (favicon/hero/theme) and the account settings page (one per blog a user is an author of,
+page (favicon/hero) and the account settings page (one per blog a user is an author of,
 for their `author_bio` image). It uploads directly to S3 from the browser using short-lived
 credentials vended by `ExJagaimoBlog.Images.Sts`:
 
@@ -168,4 +168,7 @@ Images are recorded in `images` (`ExJagaimoBlog.Images`) and stored at
 `uploads/${user_id}/${blog_id}/${type}/${slug_or_uuid}` -- the owning Post/Gallery's slug when
 one already exists, otherwise a generated uuid (renaming once a slug exists later is a
 follow-up, not yet implemented). Gallery multi-upload and TipTap post-embedding are follow-up
-phases, not yet implemented.
+phases, not yet implemented. Blog-wide theming (`theme`) isn't a supported upload type yet
+either -- it's likely to need gallery-like multi-image handling rather than the single-image
+flow the other types use, so it's deferred to be designed alongside galleries instead of being
+wired up as single-image now.

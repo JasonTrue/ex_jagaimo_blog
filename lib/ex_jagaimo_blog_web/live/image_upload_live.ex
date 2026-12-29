@@ -1,8 +1,8 @@
 defmodule ExJagaimoBlogWeb.ImageUploadLive do
   @moduledoc """
-  Shared image-upload component used by every upload scenario (blog
-  favicon/hero/theme, galleries, TipTap post-embedding, author bio images):
-  single-image upload via file picker, drag-and-drop, or clipboard paste,
+  Shared image-upload component used by every single-image upload scenario
+  (blog favicon/hero, TipTap post-embedding, author bio images) -- file
+  picker, drag-and-drop, or clipboard paste,
   with an alt text field, uploading directly to S3 using short-lived
   STS-vended credentials (see `ExJagaimoBlog.Images.Sts`).
 
