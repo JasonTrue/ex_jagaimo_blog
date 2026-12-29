@@ -2,6 +2,7 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
   use ExJagaimoBlogWeb, :controller
 
   alias ExJagaimoBlog.Accounts
+  alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlogWeb.UserAuth
 
   import ExJagaimoBlogWeb.UserAuth, only: [require_sudo_mode: 2]
@@ -11,10 +12,15 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
   plug :require_sudo_mode
   plug :assign_email_and_password_changesets
   plug :put_blog_assign
+  plug :assign_authored_blogs
 
   defp assign_title(conn, _opts), do: assign(conn, :title, gettext("Account settings"))
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
+  defp assign_authored_blogs(conn, _opts) do
+    assign(conn, :authored_blogs, Blogs.list_authored_blogs(conn.assigns.current_scope.user))
+  end
 
   def edit(conn, _params) do
     render(conn, "edit.html")

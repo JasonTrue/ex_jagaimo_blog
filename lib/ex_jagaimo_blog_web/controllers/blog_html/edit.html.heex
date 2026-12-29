@@ -3,6 +3,34 @@
 
   <.blog_form changeset={@changeset} action={~p"/blogs/#{@blog}"} />
 
+  <h2 class="text-xl pt-6">Images</h2>
+  <div class="space-y-4">
+    {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+      id: "image-upload-favicon-#{@blog.id}",
+      session: %{
+        "user_id" => @conn.assigns.current_scope.user.id,
+        "blog_id" => @blog.id,
+        "type" => "favicon"
+      }
+    )}
+    {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+      id: "image-upload-hero-#{@blog.id}",
+      session: %{
+        "user_id" => @conn.assigns.current_scope.user.id,
+        "blog_id" => @blog.id,
+        "type" => "hero"
+      }
+    )}
+    {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+      id: "image-upload-theme-#{@blog.id}",
+      session: %{
+        "user_id" => @conn.assigns.current_scope.user.id,
+        "blog_id" => @blog.id,
+        "type" => "theme"
+      }
+    )}
+  </div>
+
   <div class="pt-4">
     <%= link "Back", to: ~p"/blogs", class: "underline text-sm" %>
   </div>

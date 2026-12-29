@@ -1,0 +1,83 @@
+defmodule ExJagaimoBlog.Images.Image do
+  @moduledoc """
+    An uploaded image: a blog favicon/hero/theme asset, a gallery item, a
+    post-embedded image, or an author bio image. One schema covers every
+    case -- `type` plus the nullable `post_id` (and, once galleries exist,
+    `gallery_id`) distinguish them.
+  """
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  alias ExJagaimoBlog.Accounts.User
+  alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Blogs.Post
+  alias ExJagaimoBlog.Images
+
+  @timestamps_opts [type: :utc_datetime]
+
+  @types ~w(favicon hero theme gallery post_embed author_bio)
+
+  schema "images" do
+    belongs_to :user, User
+    belongs_to :blog, Blog
+    belongs_to :post, Post
+    field :type, :string
+    field :uuid, :string
+    field :s3_key, :string
+    field :alt_text, :string
+    field :content_type, :string
+    field :byte_size, :integer
+
+    # Not a column -- the owning Post/Gallery's own slug, used only to
+    # compute s3_key at creation time. See ExJagaimoBlog.Images.path_for/4.
+    field :slug, :string, virtual: true
+
+    timestamps()
+  end
+
+  def types, do: @types
+
+  def changeset(image, attrs) do
+    image
+    |> cast(attrs, [
+      :user_id,
+      :blog_id,
+      :post_id,
+      :type,
+      :uuid,
+      :s3_key,
+      :alt_text,
+      :content_type,
+      :byte_size,
+      :slug
+    ])
+    |> validate_required([:user_id, :blog_id, :type])
+    |> validate_inclusion(:type, @types)
+    |> put_uuid()
+    |> put_s3_key()
+  end
+
+  defp put_uuid(changeset) do
+    case get_field(changeset, :uuid) do
+      nil -> put_change(changeset, :uuid, Ecto.UUID.generate())
+      _uuid -> changeset
+    end
+  end
+
+  defp put_s3_key(changeset) do
+    if get_field(changeset, :s3_key) do
+      changeset
+    else
+      user_id = get_field(changeset, :user_id)
+      blog_id = get_field(changeset, :blog_id)
+      type = get_field(changeset, :type)
+
+      if user_id && blog_id && type do
+        slug_or_uuid = get_field(changeset, :slug) || get_field(changeset, :uuid)
+        put_change(changeset, :s3_key, Images.path_for(user_id, blog_id, type, slug_or_uuid))
+      else
+        changeset
+      end
+    end
+  end
+end

@@ -43,6 +43,18 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.one!()
   end
 
+  @doc """
+  Lists the blogs the given user has an authorship for.
+  """
+  def list_authored_blogs(%User{id: user_id}) do
+    Repo.all(
+      from b in Blog,
+        join: a in Authorship,
+        on: a.blog_id == b.id,
+        where: a.user_id == ^user_id
+    )
+  end
+
   def get_blog_by_host(host, domain_opts \\ []) do
     query_blogs_by_host(host, domain_opts)
     |> Repo.one()

@@ -31,5 +31,8 @@ config :argon2_elixir, t_cost: 1, m_cost: 8
 
 config :ex_jagaimo_blog, ExJagaimoBlog.Mailer, adapter: Swoosh.Adapters.Test
 
+config :ex_jagaimo_blog,
+  images_upload_role_arn: "arn:aws:iam::123456789012:role/jagaimoblog-image-uploads-test"
+
 # Tests shouldn't make real network calls to a search index.
 config :ex_jagaimo_blog, ExJagaimoBlog.Search, enabled: false

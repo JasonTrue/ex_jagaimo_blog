@@ -88,6 +88,23 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   end
 
   @doc """
+  Renders the standard pair of info/error flash toasts. Used by the `:live`
+  layout, since a LiveView's `@flash` isn't rendered by the root layout the
+  way a controller-rendered page's is.
+  """
+  attr :flash, :map, required: true
+  attr :id, :string, default: "flash-group"
+
+  def flash_group(assigns) do
+    ~H"""
+    <div id={@id} aria-live="polite">
+      <.flash kind={:info} flash={@flash} />
+      <.flash kind={:error} flash={@flash} />
+    </div>
+    """
+  end
+
+  @doc """
   Renders a button with navigation support.
 
   ## Examples

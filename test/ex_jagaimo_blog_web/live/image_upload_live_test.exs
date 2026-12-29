@@ -1,0 +1,125 @@
+defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
+  use ExJagaimoBlogWeb.ConnCase, async: true
+
+  alias ExJagaimoBlogWeb.ImageUploadLive
+
+  defp mount_live(conn, session) do
+    live_isolated(conn, ImageUploadLive, session: session)
+  end
+
+  describe "mount/3 authorization" do
+    test "allows a blog author to mount", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ "favicon"
+      refute html =~ "not authorized"
+    end
+
+    test "allows a system admin who is not an author to mount", %{conn: conn} do
+      user = insert(:user, is_admin: true)
+      blog = insert(:blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "hero"})
+
+      refute html =~ "not authorized"
+    end
+
+    test "refuses a user who is neither an author nor an admin", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert html =~ "not authorized"
+    end
+
+    test "refuses an unrecognized type", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "wat"})
+
+      assert html =~ "not authorized"
+    end
+  end
+
+  describe "presign_entry/2" do
+    test "computes the key from a slug when one is given" do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{user: user, blog: blog, type: "gallery", slug: "summer-trip"}
+      }
+
+      entry = %Phoenix.LiveView.UploadEntry{uuid: "should-not-be-used"}
+
+      fake_request = fn _operation, _config_overrides ->
+        {:ok,
+         %{
+           body: %{
+             access_key_id: "ASIAFAKE",
+             secret_access_key: "fakesecret",
+             session_token: "faketoken",
+             expiration: "2026-01-01T00:00:00Z"
+           }
+         }}
+      end
+
+      assert {:ok, meta, ^socket} =
+               ImageUploadLive.presign_entry(entry, socket, fake_request)
+
+      assert meta.key == "uploads/#{user.id}/#{blog.id}/gallery/summer-trip"
+      assert meta.uploader == "S3"
+      assert meta.url =~ "my-bucket"
+    end
+
+    test "falls back to the upload entry's own uuid when there's no slug" do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{user: user, blog: blog, type: "favicon", slug: nil}
+      }
+
+      entry = %Phoenix.LiveView.UploadEntry{uuid: "entry-uuid-123"}
+
+      fake_request = fn _operation, _config_overrides ->
+        {:ok,
+         %{
+           body: %{
+             access_key_id: "ASIAFAKE",
+             secret_access_key: "fakesecret",
+             session_token: "faketoken",
+             expiration: "2026-01-01T00:00:00Z"
+           }
+         }}
+      end
+
+      assert {:ok, meta, _socket} = ImageUploadLive.presign_entry(entry, socket, fake_request)
+
+      assert meta.key == "uploads/#{user.id}/#{blog.id}/favicon/entry-uuid-123"
+    end
+  end
+end

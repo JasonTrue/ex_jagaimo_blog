@@ -99,3 +99,12 @@ config :ex_jagaimo_blog,
 # Default for ExJagaimoBlog.Readonly.enabled?/0, until/unless enable/0 or
 # disable/0 is called at runtime (see that module).
 config :ex_jagaimo_blog, readonly_mode: System.get_env("READONLY_MODE", "false") in ~w(true 1)
+
+# Only needed by instance_profile-mode blogs' direct-to-S3 uploads
+# (ExJagaimoBlog.Images.Sts). Left alone (not forced to nil) when the env
+# var is unset, since explicit_keys-mode blogs don't need it, this can be
+# rolled out independently of the IAM role existing yet, and config/test.exs
+# sets its own fixed test value that this must not clobber.
+if role_arn = System.get_env("IMAGES_UPLOAD_ROLE_ARN") do
+  config :ex_jagaimo_blog, images_upload_role_arn: role_arn
+end
