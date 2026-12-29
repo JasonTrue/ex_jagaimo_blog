@@ -122,5 +122,7 @@ emails are sent via `Swoosh.Adapters.SMTP`, configured entirely from environment
 Links in these emails (confirmation, magic link login, email update) point at the active
 blog's canonical host (`Blog.host`) when one was resolved for the request, even if the request
 itself arrived on an alias/test host that maps to that blog via `domain_opts`' `optional_suffixes`.
-If no blog was resolved, they fall back to the current request's own host. See
-`ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.
+If no blog was resolved, they fall back to the current request's own host. The scheme is always
+https, unless the request's own host is a localtest deployment (`domain_opts`' `host_suffix`,
+e.g. local dev/test running over plain http), in which case the request's own scheme/port are
+kept since there's no TLS available there. See `ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.

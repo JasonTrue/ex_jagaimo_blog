@@ -18,14 +18,17 @@ defmodule ExJagaimoBlogWeb.UserSessionControllerTest do
 
       assert redirected_to(conn) == ~p"/users/log-in"
 
+      # the request itself is on a .localtest.me host, so the scheme stays
+      # http (ConnTest's default) -- only the host swaps to the canonical one
       assert_email_sent(fn email ->
-        assert email.text_body =~ "https://#{blog.host}/users/log-in/"
+        assert email.text_body =~ "http://#{blog.host}/users/log-in/"
         refute email.text_body =~ "canonical.example.com.localtest.me"
         true
       end)
     end
 
-    test "falls back to the current request's host when no blog resolves for it", %{conn: conn} do
+    test "forces https when falling back to the current request's host, for a non-localtest host",
+         %{conn: conn} do
       user = AccountsFixtures.unconfirmed_user_fixture()
 
       conn =
@@ -36,7 +39,23 @@ defmodule ExJagaimoBlogWeb.UserSessionControllerTest do
       assert redirected_to(conn) == ~p"/users/log-in"
 
       assert_email_sent(fn email ->
-        assert email.text_body =~ "http://no-blog-matches-this.example.com/users/log-in/"
+        assert email.text_body =~ "https://no-blog-matches-this.example.com/users/log-in/"
+      end)
+    end
+
+    test "keeps the current request's own scheme when falling back on a localtest host",
+         %{conn: conn} do
+      user = AccountsFixtures.unconfirmed_user_fixture()
+
+      conn =
+        conn
+        |> Map.put(:host, "no-blog-matches-this.localtest.me")
+        |> post(~p"/users/log-in", %{"user" => %{"email" => user.email}})
+
+      assert redirected_to(conn) == ~p"/users/log-in"
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "http://no-blog-matches-this.localtest.me/users/log-in/"
       end)
     end
   end

@@ -24,24 +24,43 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
   The %URI{} that transactional emails (login/confirmation/password reset/
   update-email/etc.) should build their links against: the active blog's
   canonical host (`conn.assigns[:blog].host`) when one was resolved for this
-  request, falling back to the current request's own scheme/host/port
-  otherwise (e.g. a path with no blog match).
+  request, falling back to the current request's own host otherwise (e.g. a
+  path with no blog match).
 
   This matters because the request's own host can be an alias or test domain
   that still resolves to a blog via `domain_opts`' `optional_suffixes` (see
   `ExJagaimoBlog.Blogs.query_blogs_by_host/2`) -- the canonical host is the
   one actually meant to be public-facing.
 
-  Always uses https: every production-deployed blog is served over https.
-  `blog.supports_ssl` is unrelated to this -- it only marks whether a
-  certificate has been provisioned for the blog's canonical domain.
+  The scheme is always https, unless the request's own host is a localtest
+  deployment (`domain_opts`' `host_suffix`, e.g. local dev/test running over
+  plain http) -- in which case the request's own scheme/port are kept, since
+  there's no TLS available to use there. `blog.supports_ssl` is unrelated to
+  this -- it only marks whether a certificate has been provisioned for the
+  blog's canonical domain.
   """
-  def email_uri(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host) do
-    %URI{scheme: "https", host: host, port: 443}
+  def email_uri(%Plug.Conn{} = conn) do
+    host = blog_host(conn) || conn.host
+
+    if localtest_deployment?(conn.host) do
+      %URI{scheme: Atom.to_string(conn.scheme), host: host, port: conn.port}
+    else
+      %URI{scheme: "https", host: host, port: 443}
+    end
   end
 
-  def email_uri(%Plug.Conn{} = conn) do
-    %URI{scheme: Atom.to_string(conn.scheme), host: conn.host, port: conn.port}
+  defp blog_host(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host), do: host
+  defp blog_host(%Plug.Conn{}), do: nil
+
+  defp localtest_deployment?(host) do
+    case host_suffix() do
+      "" -> false
+      suffix -> String.ends_with?(host, suffix)
+    end
+  end
+
+  defp host_suffix do
+    domain_opts() |> Enum.into(%{}) |> Map.get(:host_suffix, "")
   end
 
   def convert_date_params_to_fields(params) do
