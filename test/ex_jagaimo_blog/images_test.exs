@@ -221,5 +221,23 @@ defmodule ExJagaimoBlog.ImagesTest do
       assert Images.public_url(image, blog) ==
                "https://my-bucket.s3.ap-northeast-1.amazonaws.com/uploads/1/2/favicon/abc"
     end
+
+    test "falls back to a plain S3 url when the pattern has no {key} placeholder" do
+      # A pattern without {key} (e.g. someone pasted in a bare bucket
+      # hostname) can never produce a valid per-image url, and a schemeless
+      # string like that renders as a broken same-origin-relative <img src>
+      # -- treat it the same as "not configured" rather than using it as-is.
+      blog =
+        insert(:blog,
+          image_cdn_url_pattern: "my-bucket.s3.ap-northeast-1.amazonaws.com",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.public_url(image, blog) ==
+               "https://my-bucket.s3.ap-northeast-1.amazonaws.com/uploads/1/2/favicon/abc"
+    end
   end
 end

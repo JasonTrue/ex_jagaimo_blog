@@ -51,7 +51,9 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           accept: @accepted_extensions,
           max_entries: 1,
           max_file_size: @max_file_size,
-          external: &presign_entry/2
+          auto_upload: true,
+          external: &presign_entry/2,
+          progress: &handle_progress/3
         )
 
       {:ok, socket}
@@ -155,13 +157,13 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     >
       <p class="text-sm font-medium">Upload {@type}</p>
 
-      <.live_file_input upload={@uploads.image} />
-
-      <p class="text-xs opacity-70">
-        Drag and drop an image onto this box, or click here and paste one.
-      </p>
-
       <form phx-change="validate">
+        <.live_file_input upload={@uploads.image} />
+
+        <p class="text-xs opacity-70">
+          Drag and drop an image onto this box, or click here and paste one.
+        </p>
+
         <input type="text" name="alt_text" value={@alt_text} placeholder="Alt text" class="input input-bordered input-sm w-full" />
       </form>
 

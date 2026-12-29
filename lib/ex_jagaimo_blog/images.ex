@@ -53,12 +53,22 @@ defmodule ExJagaimoBlog.Images do
   `s3_key`, or a plain virtual-hosted-style S3 url when no pattern is
   configured.
   """
-  def public_url(%Image{s3_key: key}, %{image_cdn_url_pattern: pattern})
-      when is_binary(pattern) and pattern != "" do
-    String.replace(pattern, "{key}", key)
+  def public_url(%Image{s3_key: key} = image, %{image_cdn_url_pattern: pattern} = blog)
+      when is_binary(pattern) do
+    # A pattern without a {key} placeholder (e.g. a bare bucket hostname)
+    # can never produce a valid per-image url, and using it as-is renders as
+    # a broken same-origin-relative <img src> -- treat that the same as
+    # "not configured" rather than returning it unchanged.
+    if String.contains?(pattern, "{key}") do
+      String.replace(pattern, "{key}", key)
+    else
+      s3_url(image, blog)
+    end
   end
 
-  def public_url(%Image{s3_key: key}, %{s3_bucket_name: bucket, s3_region: region}) do
+  def public_url(%Image{} = image, blog), do: s3_url(image, blog)
+
+  defp s3_url(%Image{s3_key: key}, %{s3_bucket_name: bucket, s3_region: region}) do
     "https://#{bucket}.s3.#{region}.amazonaws.com/#{key}"
   end
 
