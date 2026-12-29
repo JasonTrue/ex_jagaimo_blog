@@ -31,11 +31,13 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
   that still resolves to a blog via `domain_opts`' `optional_suffixes` (see
   `ExJagaimoBlog.Blogs.query_blogs_by_host/2`) -- the canonical host is the
   one actually meant to be public-facing.
+
+  Always uses https: every production-deployed blog is served over https.
+  `blog.supports_ssl` is unrelated to this -- it only marks whether a
+  certificate has been provisioned for the blog's canonical domain.
   """
-  def email_uri(%Plug.Conn{assigns: %{blog: %Blog{host: host} = blog}}) when is_binary(host) do
-    scheme = if blog.supports_ssl, do: "https", else: "http"
-    port = if blog.supports_ssl, do: 443, else: 80
-    %URI{scheme: scheme, host: host, port: port}
+  def email_uri(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host) do
+    %URI{scheme: "https", host: host, port: 443}
   end
 
   def email_uri(%Plug.Conn{} = conn) do

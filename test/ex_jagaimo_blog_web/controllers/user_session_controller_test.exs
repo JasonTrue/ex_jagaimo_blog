@@ -9,7 +9,7 @@ defmodule ExJagaimoBlogWeb.UserSessionControllerTest do
     test "the delivered email links to the active blog's canonical host, not an alias host that resolved to it",
          %{conn: conn} do
       user = AccountsFixtures.unconfirmed_user_fixture()
-      blog = insert(:blog, host: "canonical.example.com", supports_ssl: true)
+      blog = insert(:blog, host: "canonical.example.com")
 
       conn =
         conn

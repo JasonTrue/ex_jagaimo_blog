@@ -62,8 +62,8 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
   end
 
   describe "email_uri/1" do
-    test "uses the active blog's canonical host over https, when it supports ssl" do
-      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: true})
+    test "uses the active blog's canonical host over https, regardless of supports_ssl" do
+      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false})
 
       assert BlogHelper.email_uri(conn) == %URI{
                scheme: "https",
@@ -72,23 +72,13 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
              }
     end
 
-    test "uses the active blog's canonical host over http, when it does not support ssl" do
-      conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: false})
-
-      assert BlogHelper.email_uri(conn) == %URI{
-               scheme: "http",
-               host: "www.canonical-example.com",
-               port: 80
-             }
-    end
-
-    test "treats a nil supports_ssl the same as false" do
+    test "uses https even when supports_ssl is nil" do
       conn = conn_with_blog(%Blog{host: "www.canonical-example.com", supports_ssl: nil})
 
       assert BlogHelper.email_uri(conn) == %URI{
-               scheme: "http",
+               scheme: "https",
                host: "www.canonical-example.com",
-               port: 80
+               port: 443
              }
     end
 
