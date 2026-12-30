@@ -1,5 +1,5 @@
 defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
-  use ExUnit.Case
+  use ExJagaimoBlog.DataCase
 
   alias ExJagaimoBlogWeb.Helpers.BlogHelper
   alias ExJagaimoBlog.Blogs.Blog
@@ -130,6 +130,28 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelperTest do
       :get
       |> Plug.Test.conn("#{scheme}://#{host}:#{port}/users/log-in")
       |> Plug.Conn.assign(:blog, blog)
+    end
+  end
+
+  describe "valid_origin?/1" do
+    test "allows an origin whose host matches a blog's host" do
+      insert(:blog, host: "a-real-blog.example.com")
+
+      assert BlogHelper.valid_origin?(%URI{host: "a-real-blog.example.com"})
+    end
+
+    test "allows an origin whose host matches a blog's host via a configured optional suffix" do
+      insert(:blog, host: "a-real-blog.example.com")
+
+      assert BlogHelper.valid_origin?(%URI{host: "a-real-blog.example.com.localtest.me"})
+    end
+
+    test "rejects an origin whose host matches no blog" do
+      refute BlogHelper.valid_origin?(%URI{host: "not-a-real-blog.example.com"})
+    end
+
+    test "rejects an origin with no host" do
+      refute BlogHelper.valid_origin?(%URI{host: nil})
     end
   end
 end

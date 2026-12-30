@@ -14,7 +14,14 @@ defmodule ExJagaimoBlogWeb.Endpoint do
     websocket: true,
     longpoll: false
 
-  socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  # check_origin defaults to validating against this endpoint's static
+  # `url: [host: ...]` config, which is meaningless here -- this app answers
+  # for whichever of several blog hosts a request names, not one fixed host.
+  socket "/live", Phoenix.LiveView.Socket,
+    websocket: [
+      check_origin: {ExJagaimoBlogWeb.Helpers.BlogHelper, :valid_origin?, []},
+      connect_info: [session: @session_options]
+    ]
 
   # Serve at "/" the static files from "priv/static" directory.
   #
