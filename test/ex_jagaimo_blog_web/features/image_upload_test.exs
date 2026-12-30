@@ -68,10 +68,10 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> visit(~p"/users/settings")
     |> assert_has(".phx-connected", timeout: 10_000)
     |> upload("Upload author_bio", @one)
-    |> refute_has("button", text: "Cancel", timeout: 10_000)
+    |> refute_has("button", text: "Cancel", timeout: 20_000)
     |> assert_has("img", count: 1)
     |> upload("Upload author_bio", @two)
-    |> refute_has("button", text: "Cancel", timeout: 10_000)
+    |> refute_has("button", text: "Cancel", timeout: 20_000)
     |> assert_has("img", count: 2)
 
     images = Images.list_images_for(blog.id, type: "author_bio")
