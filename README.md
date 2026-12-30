@@ -97,6 +97,10 @@ for the app to be of any use. (The ExJagaimoBlog context doesn't yet help for th
 
 Yikes I'm gonna have to write this soon.
 
+If you're putting a reverse proxy and/or CDN in front of JagaimoBlog, see
+[docs/nginx.md](docs/nginx.md) for recommended nginx configuration and
+[docs/cloudfront.md](docs/cloudfront.md) for setting up CloudFront.
+
 ## Email
 
 In production (`MIX_ENV=prod`), account confirmation, password reset, and magic link login
