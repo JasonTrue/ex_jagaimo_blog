@@ -123,7 +123,11 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
   defp single_active_gallery?(_gallery), do: false
 
   @doc false
-  def presign_entry(entry, socket, request_fn \\ &ExAws.request/2) do
+  def presign_entry(
+        entry,
+        socket,
+        request_fn \\ Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
+      ) do
     %{user: user, blog: blog, type: type, slug: slug} = socket.assigns
     key = Images.path_for(user.id, blog.id, type, slug || entry.uuid)
 
@@ -320,8 +324,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   def handle_progress(:image, entry, socket) do
     if entry.done? do
-      [result] =
-        consume_uploaded_entries(socket, :image, fn %{key: key}, entry ->
+      result =
+        consume_uploaded_entry(socket, entry, fn %{key: key} ->
           {:ok, %{key: key, uuid: entry.uuid}}
         end)
 
@@ -383,7 +387,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       <p class="text-sm font-medium">Upload {@type}</p>
 
       <form id={"image-upload-form-#{@blog.id}-#{@type}"} phx-change="validate">
-        <.live_file_input upload={@uploads.image} />
+        <.live_file_input upload={@uploads.image} aria-label={"Upload #{@type}"} />
 
         <p class="text-xs opacity-70">
           Drag and drop images onto this box, or click here and paste one.

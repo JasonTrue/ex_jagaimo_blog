@@ -12,14 +12,26 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
   hostname: "localhost",
   pool: Ecto.Adapters.SQL.Sandbox
 
-# We don't run a server during test. If one is required,
-# you can enable the server option below.
+# server: true so PhoenixTest.Playwright's real browser (a separate OS
+# process) has something listening on port 4002 to drive.
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   http: [port: 4002],
-  server: false,
+  server: true,
   domain_opts: [
     host_suffix: ".localtest.me",
     optional_suffixes: [".localtest.me"]
+  ]
+
+# See the Phoenix.Ecto.SQL.Sandbox plug in endpoint.ex.
+config :ex_jagaimo_blog, :sql_sandbox, true
+
+config :phoenix_test, otp_app: :ex_jagaimo_blog, endpoint: ExJagaimoBlogWeb.Endpoint
+
+config :phoenix_test,
+  playwright: [
+    browser_pool: :chromium_pool,
+    browser_pools: [[id: :chromium_pool, browser: :chromium]],
+    js_logger: nil
   ]
 
 # Print only warnings and errors during test

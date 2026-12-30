@@ -31,5 +31,9 @@ ex_jagaimo_blog-*.tar
 
 /priv/dev/http_ca.crt
 
+# Playwright's Node driver, installed into assets/ for PhoenixTest.Playwright
+# feature tests (test/ex_jagaimo_blog_web/features) -- see assets/package.json.
+/assets/node_modules/
+
 # Local secrets (MEILI_MASTER_KEY, etc), mirrors the old .envrc's role.
 mise.local.toml

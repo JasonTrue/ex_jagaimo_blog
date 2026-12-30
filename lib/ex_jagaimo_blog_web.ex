@@ -45,6 +45,10 @@ defmodule ExJagaimoBlogWeb do
       use Phoenix.LiveView,
         layout: {ExJagaimoBlogWeb.Layouts, :live}
 
+      if Application.compile_env(:ex_jagaimo_blog, :sql_sandbox) do
+        on_mount ExJagaimoBlogWeb.SandboxOnMount
+      end
+
       unquote(html_helpers())
     end
   end

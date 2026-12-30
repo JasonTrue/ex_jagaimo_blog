@@ -611,6 +611,48 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
+  describe "handle_progress/3" do
+    test "selecting two files at once doesn't crash consume_uploaded_entries", %{conn: conn} do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "author_bio"})
+
+      fixture = fn name ->
+        %{
+          name: name,
+          content: File.read!(Path.expand("../../support/fixtures/images/#{name}", __DIR__)),
+          size: 68,
+          type: "image/png"
+        }
+      end
+
+      upload =
+        file_input(view, "#image-upload-form-#{blog.id}-author_bio", :image, [
+          fixture.("one.png"),
+          fixture.("two.png")
+        ])
+
+      # Both entries preflight together; completing one while the other is
+      # still queued used to crash ImageUploadLive's progress handler (it
+      # called consume_uploaded_entries/3, which requires *every* entry to
+      # be done, not just the one that just finished).
+      render_upload(upload, "one.png")
+      render_upload(upload, "two.png")
+
+      assert length(Images.list_images_for(blog.id, type: "author_bio")) == 2
+    end
+  end
+
   describe "error_to_string/1" do
     test "has a human-readable message for every built-in upload error" do
       for error <- [:too_large, :too_many_files, :not_accepted, :external_client_failure] do

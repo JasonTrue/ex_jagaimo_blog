@@ -27,6 +27,9 @@ jobs:
         with:
           otp-version: ${{ matrix.otp }}
           elixir-version: ${{ matrix.elixir }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
       - name: Mix dependencies cache
         uses: actions/cache@v6
         id: mix-cache
@@ -36,6 +39,17 @@ jobs:
             _build
           key: ${{ runner.os }}-${{ matrix.otp }}-${{ matrix.elixir }}-mix-${{ hashFiles(format('{0}{1}', github.workspace, '/mix.lock')) }}
       - run: mix deps.get
+      - name: Playwright browser cache
+        uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles(format('{0}{1}', github.workspace, '/assets/package-lock.json')) }}
+      - run: npm --prefix assets ci
+      - run: npx --prefix assets playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+      - run: npx --prefix assets playwright install-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test
