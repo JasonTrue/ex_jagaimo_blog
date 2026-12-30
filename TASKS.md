@@ -16,13 +16,3 @@
   through to `require_sudo_mode/2` -- e.g. plug options on each route that
   uses it (currently just `UserSettingsController`), falling back to a
   generic phrase if a route omits one.
-
-- **TipTap editor for the blog Description field.** `blog_form.html.heex`'s
-  `description` input is currently a plain `<.input type="textarea">`
-  (stores raw HTML, per the Description field's existing
-  `<p>Blog by ...</p>`-style content). Posts already get a real rich-text
-  editor (`assets/js/post_editor.js`, TipTap mounted via
-  `data-tiptap-editor`/`data-tiptap-target`) -- wire the same mounting
-  pattern up for the blog Description field so blog authors get the same
-  editing experience post authors already have, instead of hand-writing
-  HTML in a bare textarea.
