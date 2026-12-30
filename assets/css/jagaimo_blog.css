@@ -7,3 +7,20 @@
 /* The TipTap editor mounted by assets/js/post_editor.js on
    [data-tiptap-editor] is styled entirely with Tailwind/daisyUI utility
    classes applied directly in that file, so no custom CSS is needed here. */
+
+/* The Sparkles icon in ReadonlyToastLive's maintenance banner -- Tailwind's
+   built-in animate-pulse only pulses opacity, not size, so this is a
+   custom keyframe animation instead. */
+@keyframes readonly-toast-sparkle-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.5);
+  }
+}
+
+.readonly-toast-sparkle {
+  animation: readonly-toast-sparkle-pulse 1.4s ease-in-out infinite;
+}

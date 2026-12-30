@@ -1,10 +1,21 @@
 defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
   use ExJagaimoBlogWeb.ConnCase, async: true
 
+  # root.html.heex live_renders ReadonlyToastLive, which needs enough real
+  # endpoint context (set by the Endpoint's own plug pipeline on a real
+  # request) for Phoenix.LiveView.Static.render/3 to work -- a bare
+  # build_conn() lacks it.
+  defp conn_with_endpoint_context do
+    build_conn()
+    |> Plug.Conn.put_private(:phoenix_endpoint, ExJagaimoBlogWeb.Endpoint)
+    |> Map.put(:secret_key_base, ExJagaimoBlogWeb.Endpoint.config(:secret_key_base))
+  end
+
   defp render_root(assigns) do
     assigns
-    |> Map.put_new(:conn, build_conn())
+    |> Map.put_new(:conn, conn_with_endpoint_context())
     |> Map.put_new(:inner_content, "")
+    |> Map.put_new(:flash, %{})
     |> ExJagaimoBlogWeb.Layouts.root()
     |> Phoenix.HTML.Safe.to_iodata()
     |> IO.iodata_to_binary()
@@ -48,7 +59,7 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       user = insert(:user)
 
       conn =
-        build_conn()
+        conn_with_endpoint_context()
         |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
 
       html = render_root(%{conn: conn})

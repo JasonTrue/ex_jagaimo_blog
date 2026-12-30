@@ -65,6 +65,12 @@ defmodule ExJagaimoBlog.MixProject do
       {:floki, "~> 0.34"},
       {:gen_smtp, "~> 1.2"},
       {:gettext, "~> 1.1"},
+      # Pinned: 0.1.17 (the latest otherwise resolved) breaks
+      # Phoenix.LiveViewTest's duplicate-id/missing-form-id checks against
+      # our phoenix_live_view 1.2.18 (Enumerable not implemented for
+      # LazyHTML, raised from dom.ex's detect_duplicate_ids/2) -- 0.1.12 is
+      # confirmed working with phoenix_live_view 1.2.x elsewhere.
+      {:lazy_html, "0.1.16", only: :test},
       {:heroicons,
        github: "tailwindlabs/heroicons",
        tag: "v2.2.0",

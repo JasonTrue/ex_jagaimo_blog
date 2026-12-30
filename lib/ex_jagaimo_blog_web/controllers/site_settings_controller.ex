@@ -7,6 +7,7 @@ defmodule ExJagaimoBlogWeb.SiteSettingsController do
 
   plug :require_authenticated_user
   plug :require_admin_user
+  plug :reject_when_readonly when action in [:update]
 
   def edit(conn, _params) do
     site_settings = Settings.get_site_settings()
@@ -27,4 +28,7 @@ defmodule ExJagaimoBlogWeb.SiteSettingsController do
         render(conn, "edit.html", changeset: changeset)
     end
   end
+
+  defp reject_when_readonly(conn, _opts),
+    do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/admin/settings")
 end

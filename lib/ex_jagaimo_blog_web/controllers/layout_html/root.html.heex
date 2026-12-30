@@ -49,6 +49,9 @@
   <% end %>
   </div>
 </nav>
+<.flash kind={:info} flash={@flash} />
+<.flash kind={:error} flash={@flash} />
+<%= Phoenix.Component.live_render(@conn, ExJagaimoBlogWeb.ReadonlyToastLive, id: "readonly-mode-toast") %>
 <%= @inner_content %>
 </body>
 </html>

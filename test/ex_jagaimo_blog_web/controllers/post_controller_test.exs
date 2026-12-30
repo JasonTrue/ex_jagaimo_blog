@@ -303,4 +303,28 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert post.blog_id == blog.id
     end
   end
+
+  describe "readonly mode" do
+    setup %{conn: conn} do
+      blog = insert(:blog)
+      on_exit(fn -> ExJagaimoBlog.Readonly.reset!() end)
+      %{conn: Map.put(conn, :host, blog.host), blog: blog}
+    end
+
+    test "rejects creating a post while readonly mode is active", %{conn: conn, blog: blog} do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      ExJagaimoBlog.Readonly.enable()
+
+      conn =
+        post(conn, ~p"/posts", %{
+          "post" => %{"title" => "A readonly-blocked post", "story" => "<p>hello</p>"}
+        })
+
+      assert redirected_to(conn) == ~p"/posts"
+      refute ExJagaimoBlog.Repo.get_by(ExJagaimoBlog.Blogs.Post, title: "A readonly-blocked post")
+    end
+  end
 end
