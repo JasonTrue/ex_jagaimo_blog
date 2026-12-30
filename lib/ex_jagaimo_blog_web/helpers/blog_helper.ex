@@ -21,6 +21,19 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
   end
 
   @doc """
+  Whether a WebSocket's Origin header names a host this app actually serves a
+  blog for -- used as the LiveView socket's `check_origin` MFA, since the
+  endpoint's own static `url: [host: ...]` config (Phoenix's usual
+  check_origin target) isn't meaningful here: this app answers for whichever
+  of several blog hosts a request names, not one fixed host.
+  """
+  def valid_origin?(%URI{host: host}) when is_binary(host) do
+    not is_nil(Blogs.get_blog_by_host(host, domain_opts()))
+  end
+
+  def valid_origin?(_uri), do: false
+
+  @doc """
   The %URI{} that transactional emails (login/confirmation/password reset/
   update-email/etc.) should build their links against: the active blog's
   canonical host (`conn.assigns[:blog].host`) when one was resolved for this
