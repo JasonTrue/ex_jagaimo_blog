@@ -145,6 +145,20 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
       assert html_response(conn, 200) =~ "<title>Edit blog: #{blog.name}</title>"
     end
+
+    test "the Save button is actually associated with the blog form", %{conn: conn, blog: blog} do
+      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
+      html = html_response(conn, 200)
+      document = Floki.parse_document!(html)
+
+      [form_id] = Floki.attribute(document, "form", "id")
+      assert form_id != nil and form_id != ""
+
+      save_button = Floki.find(document, "button") |> Enum.find(&(Floki.text(&1) =~ "Save"))
+      assert save_button
+
+      assert Floki.attribute([save_button], "form") == [form_id]
+    end
   end
 
   describe "update blog" do
