@@ -95,3 +95,7 @@ config :ex_jagaimo_blog,
        ExJagaimoBlog.Search,
        url: meili_url,
        api_key: meili_master_key
+
+# Default for ExJagaimoBlog.Readonly.enabled?/0, until/unless enable/0 or
+# disable/0 is called at runtime (see that module).
+config :ex_jagaimo_blog, readonly_mode: System.get_env("READONLY_MODE", "false") in ~w(true 1)

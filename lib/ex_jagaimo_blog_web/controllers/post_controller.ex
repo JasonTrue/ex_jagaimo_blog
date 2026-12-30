@@ -10,6 +10,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   plug :require_blog when action in [:new, :create, :edit, :update, :delete]
   plug :require_authenticated_user when action in [:new, :create, :edit, :update, :delete]
   plug :require_blog_author when action in [:new, :create, :edit, :update, :delete]
+  plug :reject_when_readonly when action in [:create, :update, :delete]
 
   def index(conn, params) do
     atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
@@ -160,6 +161,9 @@ defmodule ExJagaimoBlogWeb.PostController do
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
+
+  defp reject_when_readonly(conn, _opts),
+    do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/posts")
 
   # A request for e.g. /archive/2010.atom or /archive/tags/Food.atom still
   # matches the existing :year/:month/:day/*tags routes - the trailing

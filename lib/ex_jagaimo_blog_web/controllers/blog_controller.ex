@@ -7,6 +7,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
   plug :require_authenticated_user
+  plug :reject_when_readonly when action in [:create, :update, :delete]
 
   def action(conn, _params) do
     conn =
@@ -83,6 +84,9 @@ defmodule ExJagaimoBlogWeb.BlogController do
     |> put_flash(:info, "Blog deleted successfully.")
     |> redirect(to: ~p"/blogs")
   end
+
+  defp reject_when_readonly(conn, _opts),
+    do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/blogs")
 
   def host_suffix do
     opts =

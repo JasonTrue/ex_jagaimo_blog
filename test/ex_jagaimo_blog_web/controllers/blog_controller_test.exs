@@ -125,6 +125,44 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
     end
   end
 
+  describe "readonly mode" do
+    setup do
+      on_exit(fn -> ExJagaimoBlog.Readonly.reset!() end)
+    end
+
+    test "rejects creating a blog while readonly mode is active", %{conn: conn} do
+      conn = conn |> as_admin()
+      ExJagaimoBlog.Readonly.enable()
+
+      conn = post(conn, ~p"/blogs", blog: @valid_attrs)
+
+      assert redirected_to(conn) == ~p"/blogs"
+      refute ExJagaimoBlog.Repo.get_by(ExJagaimoBlog.Blogs.Blog, host: @valid_attrs.host)
+    end
+
+    test "rejects updating a blog while readonly mode is active", %{conn: conn} do
+      blog = insert(:blog)
+      conn = conn |> as_admin()
+      ExJagaimoBlog.Readonly.enable()
+
+      conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
+
+      assert redirected_to(conn) == ~p"/blogs"
+      refute ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Blog, blog.id).name == @valid_attrs.name
+    end
+
+    test "rejects deleting a blog while readonly mode is active", %{conn: conn} do
+      blog = insert(:blog)
+      conn = conn |> as_admin()
+      ExJagaimoBlog.Readonly.enable()
+
+      conn = delete(conn, ~p"/blogs/#{blog}")
+
+      assert redirected_to(conn) == ~p"/blogs"
+      assert ExJagaimoBlog.Repo.get(ExJagaimoBlog.Blogs.Blog, blog.id)
+    end
+  end
+
   defp create_blog(_) do
     blog = insert(:blog)
     %{blog: blog}
