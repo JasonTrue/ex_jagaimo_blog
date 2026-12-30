@@ -24,19 +24,3 @@
 .readonly-toast-sparkle {
   animation: readonly-toast-sparkle-pulse 1.4s ease-in-out infinite;
 }
-
-/* ReadonlyToastLive always remounts correctly once the backend comes back
-   (phoenix_live_view's own reconnect logic -- verified empirically, not
-   something this app implements). But this app has no top-level live
-   route, so ReadonlyToastLive is never the "main" view and never gets
-   Phoenix's built-in phx:page-loading-start/-stop dispatch -- while
-   disconnected, a toast that was already showing just freezes with no
-   visible sign anything's wrong. Dim it directly off the phx-error/
-   phx-client-error/phx-server-error classes LiveView always applies to its
-   container, regardless of main-view status. */
-[data-phx-session].phx-error #readonly-mode-toast,
-[data-phx-session].phx-client-error #readonly-mode-toast,
-[data-phx-session].phx-server-error #readonly-mode-toast {
-  opacity: 0.5;
-  transition: opacity 200ms ease-in-out;
-}
