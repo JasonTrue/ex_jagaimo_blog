@@ -52,6 +52,11 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
+      # mix test now drives a real browser (PhoenixTest.Playwright) against
+      # the compiled JS/CSS under priv/static, which is gitignored and not
+      # built by any earlier step above.
+      - run: mix assets.setup
+      - run: mix assets.build
       - run: mix test
 # We should add the following after getting dialyzer warnings taken care of
 #      - run: mix dialyzer
