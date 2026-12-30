@@ -41,4 +41,10 @@ defmodule ExJagaimoBlogWeb.BlogHTML do
       Enum.any?(@tab_fields[tab], &(&1 in error_fields))
     end)
   end
+
+  @doc "Whether any field shown on this settings tab has a validation error."
+  def tab_has_error?(changeset, tab) do
+    error_fields = Keyword.keys(changeset.errors)
+    Enum.any?(@tab_fields[tab] || [], &(&1 in error_fields))
+  end
 end

@@ -5,38 +5,44 @@
 
   <% default_tab = default_settings_tab(@changeset) %>
 
-  <div role="tablist" class="tabs tabs-lift">
-    <input
-      type="radio"
-      name="blog-form-tabs"
-      class="tab"
-      aria-label="Basic Settings"
-      checked={default_tab == "Basic Settings"}
-    />
+  <div role="tablist" class="tabs tabs-lift mb-4">
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Basic Settings"} />
+      Basic Settings
+      <.icon
+        :if={tab_has_error?(@changeset, "Basic Settings")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:name]} label="Name" />
       <.input field={f[:subheading]} label="Subheading" />
       <.input field={f[:description]} type="textarea" label="Description" />
     </div>
 
-    <input
-      type="radio"
-      name="blog-form-tabs"
-      class="tab"
-      aria-label="Analytics"
-      checked={default_tab == "Analytics"}
-    />
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Analytics"} />
+      Analytics
+      <.icon
+        :if={tab_has_error?(@changeset, "Analytics")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:google_analytics]} label="Google Analytics" />
     </div>
 
-    <input
-      type="radio"
-      name="blog-form-tabs"
-      class="tab"
-      aria-label="Privacy & Legal"
-      checked={default_tab == "Privacy & Legal"}
-    />
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Privacy & Legal"} />
+      Privacy & Legal
+      <.icon
+        :if={tab_has_error?(@changeset, "Privacy & Legal")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <p class="text-sm opacity-70">
         Used to generate this blog's Privacy Policy and Cookie Policy, shown to
@@ -54,13 +60,15 @@
       />
     </div>
 
-    <input
-      type="radio"
-      name="blog-form-tabs"
-      class="tab"
-      aria-label="Image Upload"
-      checked={default_tab == "Image Upload"}
-    />
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Image Upload"} />
+      Image Upload
+      <.icon
+        :if={tab_has_error?(@changeset, "Image Upload")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
       <.input field={f[:s3_region]} label="S3 region" />
@@ -80,19 +88,24 @@
     </div>
 
     <%= if @appearance_tab != [] do %>
-      <input type="radio" name="blog-form-tabs" class="tab" aria-label="Appearance" />
+      <label class="tab gap-1">
+        <input type="radio" name="blog-form-tabs" class="hidden" />
+        Appearance
+      </label>
       <div class="tab-content border-base-300 bg-base-100 p-4 space-y-4">
         {render_slot(@appearance_tab)}
       </div>
     <% end %>
 
-    <input
-      type="radio"
-      name="blog-form-tabs"
-      class="tab"
-      aria-label="Advanced Settings"
-      checked={default_tab == "Advanced Settings"}
-    />
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Advanced Settings"} />
+      Advanced Settings
+      <.icon
+        :if={tab_has_error?(@changeset, "Advanced Settings")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:host]} label="Host" />
       <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />

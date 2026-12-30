@@ -131,6 +131,22 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> post(~p"/blogs", blog: attrs)
       assert html_response(conn, 200) =~ "New blog"
     end
+
+    test "flags the erroring tab with a warning icon, and no other tab", %{conn: conn} do
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: @invalid_attrs)
+      document = conn |> html_response(200) |> Floki.parse_document!()
+
+      tab_labels = Floki.find(document, "label.tab")
+
+      basic_settings_tab = Enum.find(tab_labels, &(Floki.text(&1) =~ "Basic Settings"))
+      analytics_tab = Enum.find(tab_labels, &(Floki.text(&1) =~ "Analytics"))
+
+      assert basic_settings_tab
+      assert analytics_tab
+
+      assert Floki.find([basic_settings_tab], ".hero-exclamation-triangle") != []
+      assert Floki.find([analytics_tab], ".hero-exclamation-triangle") == []
+    end
   end
 
   describe "edit blog" do
