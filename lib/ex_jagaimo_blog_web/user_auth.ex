@@ -189,13 +189,13 @@ defmodule ExJagaimoBlogWeb.UserAuth do
 
   defp sudo_mode_message(nil) do
     gettext(
-      "It's been a while since you last explicitly logged in and the page you were navigating to requires \"sudo mode\" because it can change important settings. Please sign in again to confirm you want to use this page."
+      "It's been a while since you last explicitly logged in and the page you were navigating to can change important settings. Please sign in again to confirm you want to use this page."
     )
   end
 
   defp sudo_mode_message(page_name) do
     gettext(
-      "It's been a while since you last explicitly logged in and the page you were navigating to, \"%{page_name}\", requires \"sudo mode\" because it can change important settings. Please sign in again to confirm you want to use this page.",
+      "It's been a while since you last explicitly logged in and the page you were navigating to, \"%{page_name}\", can change important settings. Please sign in again to confirm you want to use this page.",
       page_name: page_name
     )
   end
