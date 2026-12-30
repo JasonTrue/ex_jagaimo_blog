@@ -192,6 +192,30 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       assert Images.list_images_for(blog.id, type: "favicon") == []
     end
+
+    test "also saves alt text for an author_bio image", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "author_bio"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "author_bio"})
+
+      view
+      |> form("form", %{"alt_text" => %{"#{image.id}" => "a photo of Jason"}})
+      |> render_change(%{"_target" => ["alt_text", "#{image.id}"]})
+
+      view
+      |> element("input[name='alt_text[#{image.id}]']")
+      |> render_blur()
+
+      assert Images.list_images_for(blog.id, type: "author_bio")
+             |> List.first()
+             |> Map.fetch!(:alt_text) == "a photo of Jason"
+    end
   end
 
   describe "saved indicator" do
