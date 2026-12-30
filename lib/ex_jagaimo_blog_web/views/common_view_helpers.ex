@@ -3,6 +3,8 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     Common view functions
   """
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Images
+  alias ExJagaimoBlog.Images.Image
 
   @doc """
   Whether the current session's logged-in user is allowed to create, edit,
@@ -15,6 +17,25 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     else
       _ -> false
     end
+  end
+
+  @doc """
+  One of `conn.assigns[:blog]`'s currently active hero images, chosen at
+  random on every call (not pinned per blog or per session) -- `nil` when
+  there's no active blog for this request, or it has no active hero image.
+  """
+  def random_active_hero_image(conn) do
+    with %Blogs.Blog{} = blog <- conn.assigns[:blog],
+         [_ | _] = heroes <- Images.active_images_for(blog.id, "hero") do
+      Enum.random(heroes)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The public url for `image`, on `conn.assigns[:blog]`'s bucket/CDN pattern."
+  def hero_image_url(conn, %Image{} = image) do
+    Images.public_url(image, conn.assigns.blog)
   end
 
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do

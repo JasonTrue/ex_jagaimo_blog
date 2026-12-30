@@ -1,0 +1,70 @@
+defmodule ExJagaimoBlogWeb.CommonViewHelpersTest do
+  use ExJagaimoBlogWeb.ConnCase, async: true
+
+  alias ExJagaimoBlog.Images
+  alias ExJagaimoBlogWeb.CommonViewHelpers
+
+  describe "random_active_hero_image/1" do
+    test "returns nil when the conn has no active blog" do
+      conn = build_conn()
+      assert CommonViewHelpers.random_active_hero_image(conn) == nil
+    end
+
+    test "returns nil when the blog has no active hero images" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, hero} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+      {:ok, _hero} = Images.deactivate_image(hero)
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert CommonViewHelpers.random_active_hero_image(conn) == nil
+    end
+
+    test "returns the active hero image when there is exactly one" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, hero} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert %Images.Image{id: id} = CommonViewHelpers.random_active_hero_image(conn)
+      assert id == hero.id
+    end
+
+    test "returns one of the active hero images when there are several" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, first} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "hero",
+          uuid: Ecto.UUID.generate()
+        })
+
+      {:ok, _second} = Images.activate_image(second)
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert %Images.Image{id: id} = CommonViewHelpers.random_active_hero_image(conn)
+      assert id in [first.id, second.id]
+    end
+  end
+
+  describe "hero_image_url/2" do
+    test "builds the public url for a hero image on the conn's active blog" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, hero} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+
+      assert CommonViewHelpers.hero_image_url(conn, hero) ==
+               "https://cdn.example.com/#{hero.s3_key}"
+    end
+  end
+end

@@ -292,4 +292,36 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       assert html =~ ~s(data-google-analytics="G-ABC123")
     end
   end
+
+  describe "hero image" do
+    test "renders nothing when there's no active blog for this request" do
+      refute render_root(%{}) =~ "<img"
+    end
+
+    test "renders nothing when the active blog has no active hero image" do
+      blog = insert(:blog)
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      refute render_root(%{conn: conn}) =~ "<img"
+    end
+
+    test "renders the active blog's active hero image" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, hero} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "hero",
+          alt_text: "a lovely hero banner"
+        })
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      html = render_root(%{conn: conn})
+
+      assert html =~ "https://cdn.example.com/#{hero.s3_key}"
+      assert html =~ "a lovely hero banner"
+    end
+  end
 end

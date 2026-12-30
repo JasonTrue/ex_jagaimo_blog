@@ -91,6 +91,14 @@
 <.flash kind={:info} flash={@flash} />
 <.flash kind={:error} flash={@flash} />
 <%= Phoenix.Component.live_render(@conn, ExJagaimoBlogWeb.ReadonlyToastLive, id: "readonly-mode-toast") %>
+<% hero_image = random_active_hero_image(@conn) %>
+<%= if hero_image do %>
+  <img
+    src={hero_image_url(@conn, hero_image)}
+    alt={hero_image.alt_text || ""}
+    class="w-full max-h-64 object-cover"
+  />
+<% end %>
 <%= @inner_content %>
 </body>
 </html>
