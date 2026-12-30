@@ -21,7 +21,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
   @spec index(%Conn{}, map()) :: no_return()
   def index(conn, _params) do
     blogs = Blogs.list_blogs()
-    render(conn, "index.html", blogs: blogs)
+    render(conn, "index.html", blogs: blogs, title: gettext("Blogs"))
   end
 
   @spec new(%Conn{}, map()) :: no_return()
@@ -57,7 +57,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
   def edit(conn, %{"id" => id}) do
     blog = Blogs.get_blog!(id)
     changeset = Blogs.change_blog(blog)
-    render(conn, "edit.html", blog: blog, changeset: changeset)
+    render(conn, "edit.html", blog: blog, changeset: changeset, title: edit_blog_title(blog))
   end
 
   @spec update(%Conn{}, map()) :: no_return()
@@ -71,7 +71,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
         |> redirect(to: ~p"/blogs/#{blog}")
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, "edit.html", blog: blog, changeset: changeset)
+        render(conn, "edit.html", blog: blog, changeset: changeset, title: edit_blog_title(blog))
     end
   end
 
@@ -87,6 +87,8 @@ defmodule ExJagaimoBlogWeb.BlogController do
 
   defp reject_when_readonly(conn, _opts),
     do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/blogs")
+
+  defp edit_blog_title(blog), do: gettext("Edit blog: %{blog_name}", blog_name: blog.name)
 
   def host_suffix do
     opts =

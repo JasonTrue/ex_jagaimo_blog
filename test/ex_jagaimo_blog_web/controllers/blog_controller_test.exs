@@ -55,12 +55,22 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> get(~p"/blogs")
       assert html_response(conn, 200) =~ "Blogs"
     end
+
+    test "sets a page title", %{conn: conn} do
+      conn = conn |> as_admin() |> get(~p"/blogs")
+      assert html_response(conn, 200) =~ "<title>Blogs</title>"
+    end
   end
 
   describe "new blog" do
     test "renders form", %{conn: conn} do
       conn = conn |> as_admin() |> get(~p"/blogs/new")
       assert html_response(conn, 200) =~ "New blog"
+    end
+
+    test "sets a page title", %{conn: conn} do
+      conn = conn |> as_admin() |> get(~p"/blogs/new")
+      assert html_response(conn, 200) =~ "<title>New blog</title>"
     end
   end
 
@@ -89,6 +99,11 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
       assert html_response(conn, 200) =~ "Edit blog"
     end
+
+    test "sets a page title naming the blog", %{conn: conn, blog: blog} do
+      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
+      assert html_response(conn, 200) =~ "<title>Edit blog: #{blog.name}</title>"
+    end
   end
 
   describe "update blog" do
@@ -108,6 +123,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
         conn |> as_admin() |> put(~p"/blogs/#{blog}", blog: @invalid_attrs)
 
       assert html_response(conn, 200) =~ "Edit blog"
+      assert html_response(conn, 200) =~ "<title>Edit blog: #{blog.name}</title>"
     end
   end
 

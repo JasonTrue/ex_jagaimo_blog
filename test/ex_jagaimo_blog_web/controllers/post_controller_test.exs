@@ -304,6 +304,30 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "edit post" do
+    setup %{conn: conn} do
+      blog = insert(:blog)
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      post = insert(:post, blog: blog, user: user)
+
+      %{conn: conn |> Map.put(:host, blog.host) |> log_in_user(user), blog: blog, post: post}
+    end
+
+    test "sets a page title naming the post", %{conn: conn, post: post} do
+      conn = get(conn, ~p"/posts/#{post}/edit")
+      assert html_response(conn, 200) =~ "<title>Edit post: #{post.title}</title>"
+    end
+
+    test "keeps the page title naming the post when the update is invalid", %{
+      conn: conn,
+      post: post
+    } do
+      conn = put(conn, ~p"/posts/#{post}", post: %{"title" => ""})
+      assert html_response(conn, 200) =~ "<title>Edit post: #{post.title}</title>"
+    end
+  end
+
   describe "readonly mode" do
     setup %{conn: conn} do
       blog = insert(:blog)
