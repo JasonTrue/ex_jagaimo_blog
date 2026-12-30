@@ -150,13 +150,18 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
   describe "update blog" do
     setup [:create_blog]
 
-    test "redirects when data is valid", %{conn: conn, blog: blog} do
+    test "stays in edit mode and flashes a confirmation when data is valid", %{
+      conn: conn,
+      blog: blog
+    } do
       conn = conn |> as_admin()
       conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
-      assert redirected_to(conn) == ~p"/blogs/#{blog}"
 
-      conn = build_conn() |> as_admin() |> get(~p"/blogs/#{blog}")
-      assert html_response(conn, 200)
+      assert redirected_to(conn) == ~p"/blogs/#{blog}/edit"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Blog updated successfully."
+
+      conn = conn |> recycle() |> get(~p"/blogs/#{blog}/edit")
+      assert html_response(conn, 200) =~ "Blog updated successfully."
     end
 
     test "renders errors when data is invalid", %{conn: conn, blog: blog} do

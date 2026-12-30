@@ -324,4 +324,22 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       assert html =~ "a lovely hero banner"
     end
   end
+
+  describe "flash" do
+    test "renders no flash message when none is set" do
+      html = render_root(%{})
+      refute html =~ "alert-info"
+      refute html =~ "alert-error"
+    end
+
+    test "renders an info flash message" do
+      html = render_root(%{flash: %{"info" => "Blog updated successfully."}})
+      assert html =~ "Blog updated successfully."
+    end
+
+    test "renders an error flash message" do
+      html = render_root(%{flash: %{"error" => "Something went wrong."}})
+      assert html =~ "Something went wrong."
+    end
+  end
 end

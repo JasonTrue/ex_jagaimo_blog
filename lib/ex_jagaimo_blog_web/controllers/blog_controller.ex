@@ -68,7 +68,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
       {:ok, blog} ->
         conn
         |> put_flash(:info, "Blog updated successfully.")
-        |> redirect(to: ~p"/blogs/#{blog}")
+        |> redirect(to: ~p"/blogs/#{blog}/edit")
 
       {:error, %Ecto.Changeset{} = changeset} ->
         render(conn, "edit.html", blog: blog, changeset: changeset, title: edit_blog_title(blog))

@@ -88,8 +88,7 @@
     />
   </div>
 <% end %>
-<.flash kind={:info} flash={@flash} />
-<.flash kind={:error} flash={@flash} />
+<.flash_group flash={@flash} />
 <%= Phoenix.Component.live_render(@conn, ExJagaimoBlogWeb.ReadonlyToastLive, id: "readonly-mode-toast") %>
 <% hero_image = random_active_hero_image(@conn) %>
 <%= if hero_image do %>
