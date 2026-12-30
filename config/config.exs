@@ -74,6 +74,12 @@ config :esbuild,
       ~w(js/cookie_consent.js --bundle --target=es2017 --outfile=../priv/static/js/cookie_consent.js),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
+  ],
+  blog_editor: [
+    args:
+      ~w(js/blog_editor.js --bundle --target=es2017 --outfile=../priv/static/js/blog_editor.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
 
 # Configure tailwind (the version is required)

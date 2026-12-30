@@ -118,12 +118,14 @@ defmodule ExJagaimoBlog.MixProject do
         "esbuild default",
         "esbuild post_editor",
         "esbuild cookie_consent",
+        "esbuild blog_editor",
         "tailwind default"
       ],
       "assets.deploy": [
         "esbuild default --minify",
         "esbuild post_editor --minify",
         "esbuild cookie_consent --minify",
+        "esbuild blog_editor --minify",
         "tailwind default --minify",
         "phx.digest"
       ],

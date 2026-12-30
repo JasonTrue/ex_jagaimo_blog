@@ -33,6 +33,8 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
       {Esbuild, :install_and_run, [:post_editor, ~w(--sourcemap=inline --watch)]},
     esbuild_cookie_consent:
       {Esbuild, :install_and_run, [:cookie_consent, ~w(--sourcemap=inline --watch)]},
+    esbuild_blog_editor:
+      {Esbuild, :install_and_run, [:blog_editor, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:default, ~w(--watch)]}
   ],
   domain_opts: [

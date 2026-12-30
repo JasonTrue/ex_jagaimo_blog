@@ -18,7 +18,12 @@
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:name]} label="Name" />
       <.input field={f[:subheading]} label="Subheading" />
-      <.input field={f[:description]} type="textarea" label="Description" />
+      <div>
+        <label for="blog_description" class="label mb-1">Description</label>
+        <%= hidden_input f, :description, id: "blog_description" %>
+        <div data-tiptap-editor data-tiptap-target="#blog_description"></div>
+        <%= error_tag f, :description %>
+      </div>
     </div>
 
     <label class="tab gap-1">
@@ -115,3 +120,5 @@
 
   <.button form="blog-form">Save</.button>
 </.form>
+
+<script type="module" defer src={~p"/js/blog_editor.js"}></script>
