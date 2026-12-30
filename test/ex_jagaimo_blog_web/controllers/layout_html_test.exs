@@ -23,4 +23,41 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     assert html =~
              ~s(<link rel="alternate" type="application/atom+xml" title="JagaimoBlog" href="/feed.atom">)
   end
+
+  describe "navigation links" do
+    test "the Home link has an accessible label" do
+      html = render_root(%{})
+      assert html =~ ~s(aria-label="Home")
+    end
+
+    test "the Archive link has an accessible label" do
+      html = render_root(%{})
+      assert html =~ ~s(aria-label="Archive")
+    end
+
+    test "shows a Log in icon link with an accessible label when logged out" do
+      html = render_root(%{})
+
+      assert html =~ "hero-arrow-left-on-rectangle"
+      assert html =~ ~s(aria-label="Log in")
+      refute html =~ ~s(aria-label="Settings")
+      refute html =~ ~s(aria-label="Log out")
+    end
+
+    test "shows Settings and Log out icon links with accessible labels when logged in" do
+      user = insert(:user)
+
+      conn =
+        build_conn()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "hero-cog-6-tooth"
+      assert html =~ ~s(aria-label="Settings")
+      assert html =~ "hero-arrow-right-on-rectangle"
+      assert html =~ ~s(aria-label="Log out")
+      refute html =~ ~s(aria-label="Log in")
+    end
+  end
 end
