@@ -1,5 +1,6 @@
 defmodule ExJagaimoBlogWeb.UserAuth do
   use ExJagaimoBlogWeb, :verified_routes
+  use Gettext, backend: ExJagaimoBlogWeb.Gettext
 
   import Plug.Conn
   import Phoenix.Controller
@@ -169,17 +170,34 @@ defmodule ExJagaimoBlogWeb.UserAuth do
 
   @doc """
   Plug for routes that require sudo mode.
+
+  Accepts a `:page_name` option -- a human-readable name for the page being
+  protected, named in the re-authentication flash message. Falls back to a
+  generic phrase when omitted.
   """
-  def require_sudo_mode(conn, _opts) do
+  def require_sudo_mode(conn, opts) do
     if Accounts.sudo_mode?(conn.assigns.current_scope.user, -10) do
       conn
     else
       conn
-      |> put_flash(:error, "You must re-authenticate to access this page.")
+      |> put_flash(:error, sudo_mode_message(opts[:page_name]))
       |> maybe_store_return_to()
       |> redirect(to: ~p"/users/log-in")
       |> halt()
     end
+  end
+
+  defp sudo_mode_message(nil) do
+    gettext(
+      "It's been a while since you last explicitly logged in and the page you were navigating to requires \"sudo mode\" because it can change important settings. Please sign in again to confirm you want to use this page."
+    )
+  end
+
+  defp sudo_mode_message(page_name) do
+    gettext(
+      "It's been a while since you last explicitly logged in and the page you were navigating to, \"%{page_name}\", requires \"sudo mode\" because it can change important settings. Please sign in again to confirm you want to use this page.",
+      page_name: page_name
+    )
   end
 
   @doc """

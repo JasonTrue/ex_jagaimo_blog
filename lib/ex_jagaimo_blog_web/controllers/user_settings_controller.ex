@@ -7,7 +7,7 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
   import ExJagaimoBlogWeb.UserAuth, only: [require_sudo_mode: 2]
   import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [email_uri: 1, maybe_set_blog: 1]
 
-  plug :require_sudo_mode
+  plug :require_sudo_mode, page_name: gettext("Account settings")
   plug :assign_email_and_password_changesets
   plug :put_blog_assign
 
