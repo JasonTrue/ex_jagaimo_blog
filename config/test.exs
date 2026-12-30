@@ -27,11 +27,16 @@ config :ex_jagaimo_blog, :sql_sandbox, true
 
 config :phoenix_test, otp_app: :ex_jagaimo_blog, endpoint: ExJagaimoBlogWeb.Endpoint
 
+# timeout is higher than the library default (2s) because on a shared CI
+# runner, the headless browser's websocket connect races the rest of
+# mix test's async load for CPU -- see phoenix_test_playwright's README,
+# "Common problems" > "Test failure in CI (timeout)".
 config :phoenix_test,
   playwright: [
     browser_pool: :chromium_pool,
     browser_pools: [[id: :chromium_pool, browser: :chromium]],
-    js_logger: nil
+    js_logger: nil,
+    timeout: :timer.seconds(10)
   ]
 
 # Print only warnings and errors during test

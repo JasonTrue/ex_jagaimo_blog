@@ -60,18 +60,18 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
             }
           )
         end,
-        timeout: 5_000
+        timeout: 10_000
       )
 
     conn
     |> log_in_user(user)
     |> visit(~p"/users/settings")
-    |> assert_has(".phx-connected", timeout: 3_000)
+    |> assert_has(".phx-connected", timeout: 10_000)
     |> upload("Upload author_bio", @one)
-    |> refute_has("button", text: "Cancel", timeout: 3_000)
+    |> refute_has("button", text: "Cancel", timeout: 10_000)
     |> assert_has("img", count: 1)
     |> upload("Upload author_bio", @two)
-    |> refute_has("button", text: "Cancel", timeout: 3_000)
+    |> refute_has("button", text: "Cancel", timeout: 10_000)
     |> assert_has("img", count: 2)
 
     images = Images.list_images_for(blog.id, type: "author_bio")
@@ -103,7 +103,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> log_in_user(user)
     |> visit(~p"/blogs/#{blog}/edit")
     |> click(".tab", "Appearance")
-    |> assert_has(".phx-connected", timeout: 5_000)
+    |> assert_has(".phx-connected", timeout: 10_000)
     |> click("input[type='radio'][phx-value-id='#{second.id}']")
 
     assert [%{id: id}] = Images.active_images_for(blog.id, "favicon")
