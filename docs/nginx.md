@@ -61,23 +61,3 @@ server {
   by client IP.
 - **`client_max_body_size`.** The default (1M) is too small once image uploads are
   enabled; raise it to whatever ceiling you're comfortable with.
-
-## Serving static assets directly
-
-jagahost's actual config serves a static mirror of each blog's rendered pages
-straight from disk when present, and only falls through to the app otherwise:
-
-```nginx
-location / {
-  try_files $uri/index.html $uri @jagablog;
-}
-
-location @jagablog {
-  proxy_pass http://jagablog;
-  # ...same proxy_* directives as above...
-}
-```
-
-This is an optional optimization specific to jagahost's setup (a separate static-site
-generator populates those files) -- skip it and just proxy everything to the app if you
-don't have an equivalent.
