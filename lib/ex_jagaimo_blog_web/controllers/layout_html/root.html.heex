@@ -11,6 +11,16 @@
   />
   <link phx-track-static rel="stylesheet" href={~p"/css/app.css"} />
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>
+  <%= if (blog = @conn.assigns[:blog]) && blog.google_analytics not in [nil, ""] do %>
+    <script async src={"https://www.googletagmanager.com/gtag/js?id=#{blog.google_analytics}"}>
+    </script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag("js", new Date());
+      gtag("config", <%= raw Jason.encode!(blog.google_analytics) %>);
+    </script>
+  <% end %>
 </head>
 <body>
 <nav class="bg-gray-800 text-white px-4 py-2 flex items-center justify-between gap-4 text-sm">
