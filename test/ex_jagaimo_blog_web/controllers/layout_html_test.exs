@@ -71,4 +71,47 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       refute html =~ ~s(aria-label="Log in")
     end
   end
+
+  describe "Google Analytics" do
+    test "injects the gtag.js snippet when the current blog has a tracking id set" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "https://www.googletagmanager.com/gtag/js?id=G-ABC123"
+      assert html =~ ~s[gtag("config", "G-ABC123")]
+    end
+
+    test "escapes a tracking id so it can't break out of the inline script" do
+      blog = insert(:blog, google_analytics: ~s[")); alert(1); //])
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      # The raw value would close the gtag(...) call and comment out the
+      # rest (gtag("config", ")); alert(1); //");) if not escaped -- a
+      # correctly-escaped value keeps the closing quote's backslash intact.
+      refute html =~ ~s[gtag("config", ")); alert(1); //");]
+      assert html =~ ~s[gtag("config", "\\")); alert(1); //");]
+    end
+
+    test "omits the snippet when the current blog has no tracking id set" do
+      blog = insert(:blog, google_analytics: nil)
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ "googletagmanager.com"
+    end
+
+    test "omits the snippet when there's no current blog at all" do
+      html = render_root(%{})
+
+      refute html =~ "googletagmanager.com"
+    end
+  end
 end
