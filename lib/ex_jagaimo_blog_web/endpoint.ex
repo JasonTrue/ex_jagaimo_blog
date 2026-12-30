@@ -17,10 +17,7 @@ defmodule ExJagaimoBlogWeb.Endpoint do
   # check_origin isn't set here -- leaving it out falls back to this
   # endpoint's own :check_origin config, which differs per environment (dev
   # disables it entirely for localhost convenience; prod points it at
-  # BlogHelper.valid_origin?/1 -- see config/prod.exs). Setting it directly
-  # in this socket's options would apply to every environment unconditionally,
-  # which is what broke a plain `mix phx.server` + localhost:4000 in dev
-  # the first time this was tried.
+  # BlogHelper.valid_origin?/1 -- see config/prod.exs).
   socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
 
   # Serve at "/" the static files from "priv/static" directory.
