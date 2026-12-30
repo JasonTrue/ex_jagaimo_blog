@@ -86,3 +86,12 @@ config :phoenix, :stacktrace_depth, 20
 
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
+
+# ExJagaimoBlog.Images.Sts assumes IMAGES_UPLOAD_ROLE_ARN from a base AWS
+# identity. In production that's the host's instance/pod role; locally
+# there's no such role, so fall back to the local AWS CLI's "default"
+# profile (~/.aws/credentials) instead of requiring AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY to be exported in every shell that runs the server.
+config :ex_aws,
+  access_key_id: [{:awscli, "default", 30}, :instance_role],
+  secret_access_key: [{:awscli, "default", 30}, :instance_role]

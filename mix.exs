@@ -59,6 +59,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:dialyxir, "~> 1.4", runtime: false},
       {:ecto_sql, "~> 3.10"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      {:configparser_ex, "~> 5.0", only: :dev},
       {:ex_aws, "~> 2.8"},
       {:ex_aws_s3, "~> 2.6"},
       {:ex_aws_sts, "~> 2.3"},
