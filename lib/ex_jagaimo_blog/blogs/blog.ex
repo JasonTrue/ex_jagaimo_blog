@@ -12,6 +12,7 @@ defmodule ExJagaimoBlog.Blogs.Blog do
   alias ExJagaimoBlog.EncryptedBinary
 
   @s3_auth_modes ~w(instance_profile explicit_keys)
+  @google_analytics_format ~r/^(G-[A-Z0-9]+|UA-\d+-\d+)$/
 
   schema "blogs" do
     field :name, :string
@@ -50,6 +51,10 @@ defmodule ExJagaimoBlog.Blogs.Blog do
     ])
     |> validate_required([:name])
     |> drop_blank_secret()
+    |> validate_format(:google_analytics, @google_analytics_format,
+      message:
+        "must be a Google Analytics measurement id (e.g. G-XXXXXXXXXX) or a legacy Universal Analytics id (e.g. UA-XXXXXXXX-X)"
+    )
     |> validate_inclusion(:s3_auth_mode, @s3_auth_modes)
     |> validate_explicit_keys_present()
   end

@@ -162,4 +162,31 @@ defmodule ExJagaimoBlog.BlogsTest do
       refute is_nil(raw)
     end
   end
+
+  describe "google_analytics format validation" do
+    test "accepts a GA4 measurement id" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", google_analytics: "G-ABC1234567"})
+      assert changeset.valid?
+    end
+
+    test "accepts a legacy Universal Analytics id" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", google_analytics: "UA-12345678-1"})
+      assert changeset.valid?
+    end
+
+    test "is valid when left blank" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", google_analytics: ""})
+      assert changeset.valid?
+    end
+
+    test "rejects a value that doesn't match either format" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", google_analytics: "12345"})
+
+      refute changeset.valid?
+
+      assert "must be a Google Analytics measurement id (e.g. G-XXXXXXXXXX) or a legacy Universal Analytics id (e.g. UA-XXXXXXXX-X)" in errors_on(
+               changeset
+             ).google_analytics
+    end
+  end
 end
