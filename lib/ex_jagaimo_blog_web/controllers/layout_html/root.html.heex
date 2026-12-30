@@ -36,10 +36,16 @@
   <div class="flex items-center gap-4">
   <%= if @conn.assigns[:current_scope] do %>
     <span><%= @conn.assigns.current_scope.user.email %></span>
-    <span><%= link "Settings", to: ~p"/users/settings", class: "hover:underline" %></span>
-    <span><%= link "Log out", to: ~p"/users/log-out", method: :delete, class: "hover:underline" %></span>
+    <%= link to: ~p"/users/settings", class: "hover:text-gray-300", aria_label: gettext("Settings") do %>
+      <span class="hero-cog-6-tooth size-5" aria-hidden="true"></span>
+    <% end %>
+    <%= link to: ~p"/users/log-out", method: :delete, class: "hover:text-gray-300", aria_label: gettext("Log out") do %>
+      <span class="hero-arrow-right-on-rectangle size-5" aria-hidden="true"></span>
+    <% end %>
   <% else %>
-    <span><%= link "Log in", to: ~p"/users/log-in", class: "hover:underline" %></span>
+    <%= link to: ~p"/users/log-in", class: "hover:text-gray-300", aria_label: gettext("Log in") do %>
+      <span class="hero-arrow-left-on-rectangle size-5" aria-hidden="true"></span>
+    <% end %>
   <% end %>
   </div>
 </nav>
