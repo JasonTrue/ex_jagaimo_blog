@@ -70,5 +70,18 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       assert html =~ ~s(aria-label="Log out")
       refute html =~ ~s(aria-label="Log in")
     end
+
+    test "shows the logged-in user's name, not their email address" do
+      user = insert(:user, name: "Hiromi Example", email: "hiromi@example.com")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "Hiromi Example"
+      refute html =~ "hiromi@example.com"
+    end
   end
 end
