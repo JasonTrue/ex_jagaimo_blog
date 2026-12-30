@@ -15,6 +15,15 @@ defmodule ExJagaimoBlog.Images.StsTest do
     end
   end
 
+  describe "scoped_policy/3" do
+    test "restricts to the given actions instead of the s3:PutObject default" do
+      policy = Sts.scoped_policy("my-bucket", "uploads/1/2/favicon/abc", ["s3:DeleteObject"])
+
+      assert [statement] = policy["Statement"]
+      assert statement["Action"] == ["s3:DeleteObject"]
+    end
+  end
+
   describe "session_name/2" do
     test "is short and matches STS's allowed RoleSessionName charset" do
       name = Sts.session_name(42, "uploads/1/42/favicon/abc")
@@ -138,6 +147,55 @@ defmodule ExJagaimoBlog.Images.StsTest do
 
       assert {:error, {:http_error, 403, "denied"}} =
                Sts.presigned_upload_url(blog, "uploads/1/2/favicon/abc", fake_request)
+    end
+  end
+
+  describe "delete_object/3" do
+    test "deletes using credentials scoped to s3:DeleteObject" do
+      blog =
+        insert(:blog,
+          s3_auth_mode: "instance_profile",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      test_pid = self()
+
+      fake_request = fn operation, config_overrides ->
+        send(test_pid, {:request, operation, config_overrides})
+
+        case operation do
+          %{action: :assume_role} ->
+            {:ok,
+             %{
+               body: %{
+                 access_key_id: "ASIAFAKE",
+                 secret_access_key: "fakesecret",
+                 session_token: "faketoken",
+                 expiration: "2026-01-01T00:00:00Z"
+               }
+             }}
+
+          _delete_object ->
+            {:ok, %{body: ""}}
+        end
+      end
+
+      assert {:ok, _result} = Sts.delete_object(blog, "uploads/1/2/favicon/abc", fake_request)
+
+      assert_received {:request, %{action: :assume_role} = assume_op, []}
+      assert assume_op.params["Policy"] =~ "s3:DeleteObject"
+    end
+
+    test "passes through an error from assuming the scoped role" do
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+
+      failing_request = fn
+        %{action: :assume_role}, _config_overrides -> {:error, {:http_error, 403, "denied"}}
+      end
+
+      assert {:error, {:http_error, 403, "denied"}} =
+               Sts.delete_object(blog, "uploads/1/2/favicon/abc", failing_request)
     end
   end
 end

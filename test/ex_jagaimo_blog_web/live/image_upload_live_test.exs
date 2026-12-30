@@ -1,7 +1,26 @@
 defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
-  use ExJagaimoBlogWeb.ConnCase, async: true
+  use ExJagaimoBlogWeb.ConnCase, async: false
 
+  alias ExJagaimoBlog.Images
   alias ExJagaimoBlogWeb.ImageUploadLive
+
+  def fake_request(_operation, _config_overrides) do
+    {:ok,
+     %{
+       body: %{
+         access_key_id: "ASIAFAKE",
+         secret_access_key: "fakesecret",
+         session_token: "faketoken",
+         expiration: "2026-01-01T00:00:00Z"
+       }
+     }}
+  end
+
+  setup do
+    Application.put_env(:ex_jagaimo_blog, :aws_request_fn, &__MODULE__.fake_request/2)
+    on_exit(fn -> Application.delete_env(:ex_jagaimo_blog, :aws_request_fn) end)
+    :ok
+  end
 
   defp mount_live(conn, session) do
     live_isolated(conn, ImageUploadLive, session: session)
@@ -52,30 +71,39 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
-  describe "mount/3 preview of an already-uploaded image" do
-    test "shows the existing image for this blog/type, if one was already uploaded", %{
-      conn: conn
-    } do
+  describe "mount/3 showing already-uploaded images" do
+    test "shows every existing image for this blog/type, newest first", %{conn: conn} do
       user = insert(:user)
       blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
       insert(:authorship, user: user, blog: blog)
 
-      {:ok, image} =
-        ExJagaimoBlog.Images.create_image(%{
+      {:ok, older} =
+        Images.create_image(%{
           user_id: user.id,
           blog_id: blog.id,
           type: "favicon",
-          alt_text: "a lovely favicon"
+          alt_text: "the older one"
+        })
+
+      {:ok, newer} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate(),
+          alt_text: "the newer one"
         })
 
       {:ok, _view, html} =
         mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
 
-      assert html =~ "https://cdn.example.com/#{image.s3_key}"
-      assert html =~ "a lovely favicon"
+      assert html =~ "https://cdn.example.com/#{older.s3_key}"
+      assert html =~ "https://cdn.example.com/#{newer.s3_key}"
+      assert html =~ "the older one"
+      assert html =~ "the newer one"
     end
 
-    test "shows no preview when nothing has been uploaded yet", %{conn: conn} do
+    test "shows no images when nothing has been uploaded yet", %{conn: conn} do
       user = insert(:user)
       blog = insert(:blog)
       insert(:authorship, user: user, blog: blog)
@@ -87,120 +115,103 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
-  describe "mount/3 alt text pre-population" do
-    test "pre-fills the alt text input from the already-uploaded image", %{conn: conn} do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      {:ok, _image} =
-        ExJagaimoBlog.Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "favicon",
-          alt_text: "already saved alt text"
-        })
-
-      {:ok, _view, html} =
-        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
-
-      assert html =~ "already saved alt text"
-    end
-  end
-
-  describe "alt text autosave" do
-    test "saves the alt text once the debounced change settles", %{conn: conn} do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      {:ok, image} =
-        ExJagaimoBlog.Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
-
-      {:ok, view, _html} =
-        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
-
-      view
-      |> form("form", %{alt_text: "a settled description"})
-      |> render_change(%{"_target" => ["alt_text"]})
-
-      send(view.pid, {:save_alt_text, "a settled description"})
-      render(view)
-
-      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon")
-             |> List.first()
-             |> Map.fetch!(:alt_text) == "a settled description"
-
-      refute image.alt_text == "a settled description"
-    end
-
-    test "saves the alt text immediately when the field loses focus", %{conn: conn} do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      {:ok, _image} =
-        ExJagaimoBlog.Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
-
-      {:ok, view, _html} =
-        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
-
-      view
-      |> form("form", %{alt_text: "typed then blurred"})
-      |> render_change(%{"_target" => ["alt_text"]})
-
-      view |> element("input[name='alt_text']") |> render_blur()
-
-      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon")
-             |> List.first()
-             |> Map.fetch!(:alt_text) == "typed then blurred"
-    end
-
-    test "does not attempt a save when there is no uploaded image yet", %{conn: conn} do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      {:ok, view, _html} =
-        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
-
-      view
-      |> form("form", %{alt_text: "no image exists yet"})
-      |> render_change(%{"_target" => ["alt_text"]})
-
-      view |> element("input[name='alt_text']") |> render_blur()
-
-      assert ExJagaimoBlog.Images.list_images_for(blog.id, type: "favicon") == []
-    end
-  end
-
-  describe "saved indicator" do
-    test "shows Saved once the image is uploaded and alt text matches what's persisted", %{
+  describe "per-image alt text autosave" do
+    test "saves the alt text for the right image once its debounced change settles", %{
       conn: conn
     } do
       user = insert(:user)
       blog = insert(:blog)
       insert(:authorship, user: user, blog: blog)
 
+      {:ok, image_a} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, image_b} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> form("form", %{"alt_text" => %{"#{image_a.id}" => "settled text for A"}})
+      |> render_change(%{"_target" => ["alt_text", "#{image_a.id}"]})
+
+      send(view.pid, {:save_alt_text, "#{image_a.id}", "settled text for A"})
+      render(view)
+
+      assert Images.list_images_for(blog.id, type: "favicon")
+             |> Enum.find(&(&1.id == image_a.id))
+             |> Map.fetch!(:alt_text) == "settled text for A"
+
+      refute Images.list_images_for(blog.id, type: "favicon")
+             |> Enum.find(&(&1.id == image_b.id))
+             |> Map.fetch!(:alt_text) == "settled text for A"
+    end
+
+    test "saves immediately when a specific image's alt text input loses focus", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> form("form", %{"alt_text" => %{"#{image.id}" => "typed then blurred"}})
+      |> render_change(%{"_target" => ["alt_text", "#{image.id}"]})
+
+      view
+      |> element("input[name='alt_text[#{image.id}]']")
+      |> render_blur()
+
+      assert Images.list_images_for(blog.id, type: "favicon")
+             |> List.first()
+             |> Map.fetch!(:alt_text) == "typed then blurred"
+    end
+
+    test "does not attempt a save when there are no uploaded images yet", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      render_change(view, "validate", %{
+        "alt_text" => %{"999999" => "no image exists yet"},
+        "_target" => ["alt_text", "999999"]
+      })
+
+      assert Images.list_images_for(blog.id, type: "favicon") == []
+    end
+  end
+
+  describe "saved indicator" do
+    test "shows Saved for an image whose alt text matches what's persisted", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
       {:ok, _image} =
-        ExJagaimoBlog.Images.create_image(%{
+        Images.create_image(%{
           user_id: user.id,
           blog_id: blog.id,
           type: "favicon",
           alt_text: "original"
         })
 
-      {:ok, view, html} =
+      {:ok, _view, html} =
         mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
 
       assert html =~ "Saved"
-
-      html =
-        view
-        |> form("form", %{alt_text: "changed, not yet saved"})
-        |> render_change()
-
-      refute html =~ "Saved"
     end
 
     test "shows no Saved indicator before anything has been uploaded", %{conn: conn} do
@@ -221,8 +232,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
       blog = insert(:blog)
       insert(:authorship, user: user, blog: blog)
 
-      {:ok, _image} =
-        ExJagaimoBlog.Images.create_image(%{
+      {:ok, image} =
+        Images.create_image(%{
           user_id: user.id,
           blog_id: blog.id,
           type: "favicon",
@@ -236,7 +247,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       html =
         view
-        |> form("form", %{alt_text: "changed, not yet saved"})
+        |> form("form", %{"alt_text" => %{"#{image.id}" => "changed, not yet saved"}})
         |> render_change()
 
       assert html =~ ~s(data-dirty="true")
@@ -251,6 +262,176 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
         mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
 
       assert html =~ ~s(data-dirty="false")
+    end
+  end
+
+  describe "activate/deactivate" do
+    test "favicon: activating one image deactivates the previously active one", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, first} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      assert [%{id: id}] = Images.active_images_for(blog.id, "favicon")
+      assert id == first.id
+
+      view
+      |> element("input[type='radio'][phx-value-id='#{second.id}']")
+      |> render_click()
+
+      assert [%{id: id}] = Images.active_images_for(blog.id, "favicon")
+      assert id == second.id
+    end
+
+    test "hero: activating one image does not affect other active heroes", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, first} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+      {:ok, _} = Images.activate_image(first)
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "hero",
+          uuid: Ecto.UUID.generate()
+        })
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "hero"})
+
+      view
+      |> element("input[type='checkbox'][phx-value-id='#{second.id}']")
+      |> render_click()
+
+      ids = blog.id |> Images.active_images_for("hero") |> Enum.map(& &1.id) |> Enum.sort()
+      assert ids == Enum.sort([first.id, second.id])
+    end
+
+    test "hero: deactivating an active image turns it off without touching siblings", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, first} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "hero",
+          uuid: Ecto.UUID.generate()
+        })
+
+      {:ok, _} = Images.activate_image(second)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "hero"})
+
+      view
+      |> element("input[type='checkbox'][phx-value-id='#{first.id}']")
+      |> render_click()
+
+      ids = blog.id |> Images.active_images_for("hero") |> Enum.map(& &1.id)
+      assert ids == [second.id]
+    end
+  end
+
+  describe "deleting an image" do
+    test "shows a confirmation step before deleting, cancelable without deleting", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      html =
+        view
+        |> element("button[phx-click='delete-image'][phx-value-id='#{image.id}']")
+        |> render_click()
+
+      assert html =~ "Really delete?"
+
+      html =
+        view
+        |> element("button[phx-click='cancel-delete']")
+        |> render_click()
+
+      refute html =~ "Really delete?"
+      assert Images.list_images_for(blog.id, type: "favicon") != []
+    end
+
+    test "deletes the S3 object and the DB row, and removes the thumbnail, once confirmed", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> element("button[phx-click='delete-image'][phx-value-id='#{image.id}']")
+      |> render_click()
+
+      html =
+        view
+        |> element("button[phx-click='delete-image-confirmed'][phx-value-id='#{image.id}']")
+        |> render_click()
+
+      refute html =~ "<img"
+      assert Images.list_images_for(blog.id, type: "favicon") == []
+    end
+
+    test "leaves the image in place and shows an error when the S3 delete fails", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      Application.put_env(:ex_jagaimo_blog, :aws_request_fn, fn _operation, _config_overrides ->
+        {:error, {:http_error, 403, "denied"}}
+      end)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      view
+      |> element("button[phx-click='delete-image'][phx-value-id='#{image.id}']")
+      |> render_click()
+
+      html =
+        view
+        |> element("button[phx-click='delete-image-confirmed'][phx-value-id='#{image.id}']")
+        |> render_click()
+
+      assert html =~ "Could not delete"
+      assert Images.list_images_for(blog.id, type: "favicon") != []
     end
   end
 
@@ -271,20 +452,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       entry = %Phoenix.LiveView.UploadEntry{uuid: "should-not-be-used"}
 
-      fake_request = fn _operation, _config_overrides ->
-        {:ok,
-         %{
-           body: %{
-             access_key_id: "ASIAFAKE",
-             secret_access_key: "fakesecret",
-             session_token: "faketoken",
-             expiration: "2026-01-01T00:00:00Z"
-           }
-         }}
-      end
-
       assert {:ok, meta, ^socket} =
-               ImageUploadLive.presign_entry(entry, socket, fake_request)
+               ImageUploadLive.presign_entry(entry, socket, &fake_request/2)
 
       assert meta.key == "uploads/#{user.id}/#{blog.id}/gallery/summer-trip"
       assert meta.uploader == "S3"
@@ -307,19 +476,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       entry = %Phoenix.LiveView.UploadEntry{uuid: "entry-uuid-123"}
 
-      fake_request = fn _operation, _config_overrides ->
-        {:ok,
-         %{
-           body: %{
-             access_key_id: "ASIAFAKE",
-             secret_access_key: "fakesecret",
-             session_token: "faketoken",
-             expiration: "2026-01-01T00:00:00Z"
-           }
-         }}
-      end
-
-      assert {:ok, meta, _socket} = ImageUploadLive.presign_entry(entry, socket, fake_request)
+      assert {:ok, meta, _socket} = ImageUploadLive.presign_entry(entry, socket, &fake_request/2)
 
       assert meta.key == "uploads/#{user.id}/#{blog.id}/favicon/entry-uuid-123"
     end

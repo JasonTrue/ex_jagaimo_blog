@@ -197,6 +197,162 @@ defmodule ExJagaimoBlog.ImagesTest do
     end
   end
 
+  describe "create_image/1 auto-activation" do
+    test "activates the first image of a blog/type automatically" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      assert image.active
+    end
+
+    test "does not activate a second image of a blog/type that already has one active" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, _first} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      refute second.active
+    end
+  end
+
+  describe "active_images_for/2" do
+    test "returns only the active images for a blog/type" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, active} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, _inactive} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      assert [%Image{id: id}] = Images.active_images_for(blog.id, "favicon")
+      assert id == active.id
+    end
+
+    test "returns an empty list when nothing is active" do
+      blog = insert(:blog)
+      assert Images.active_images_for(blog.id, "favicon") == []
+    end
+  end
+
+  describe "activate_image/1" do
+    test "deactivates a previously active favicon when activating a different one" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, first} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon",
+          uuid: Ecto.UUID.generate()
+        })
+
+      assert {:ok, second} = Images.activate_image(second)
+      assert second.active
+
+      assert [%Image{id: id}] = Images.active_images_for(blog.id, "favicon")
+      assert id == second.id
+      refute Repo.get!(Image, first.id).active
+    end
+
+    test "activating a hero image does not deactivate sibling heroes" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, first} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "hero",
+          uuid: Ecto.UUID.generate()
+        })
+
+      assert {:ok, _second} = Images.activate_image(second)
+
+      ids = blog.id |> Images.active_images_for("hero") |> Enum.map(& &1.id) |> Enum.sort()
+      assert ids == Enum.sort([first.id, second.id])
+    end
+  end
+
+  describe "deactivate_image/1" do
+    test "deactivates an active image" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      assert image.active
+      assert {:ok, deactivated} = Images.deactivate_image(image)
+      refute deactivated.active
+      assert Images.active_images_for(blog.id, "favicon") == []
+    end
+  end
+
+  describe "delete_image/2" do
+    test "deletes the S3 object then the DB row on success" do
+      user = insert(:user)
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      fake_request = fn _operation, _config_overrides ->
+        {:ok,
+         %{
+           body: %{
+             access_key_id: "ASIAFAKE",
+             secret_access_key: "fakesecret",
+             session_token: "faketoken",
+             expiration: "2026-01-01T00:00:00Z"
+           }
+         }}
+      end
+
+      assert {:ok, _deleted} = Images.delete_image(image, fake_request)
+      refute Repo.get(Image, image.id)
+    end
+
+    test "leaves the DB row intact when the S3 delete fails" do
+      user = insert(:user)
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      failing_request = fn _operation, _config_overrides ->
+        {:error, {:http_error, 403, "denied"}}
+      end
+
+      assert {:error, _reason} = Images.delete_image(image, failing_request)
+      assert Repo.get(Image, image.id)
+    end
+  end
+
   describe "latest_image_for/2" do
     test "returns the most recently created image for a blog/type" do
       blog = insert(:blog)

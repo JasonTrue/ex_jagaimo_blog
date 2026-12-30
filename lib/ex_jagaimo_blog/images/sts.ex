@@ -22,14 +22,14 @@ defmodule ExJagaimoBlog.Images.Sts do
 
   @session_duration_seconds 900
 
-  @doc "The session policy scoping `s3:PutObject` to exactly `bucket/key`."
-  def scoped_policy(bucket, key) do
+  @doc "The session policy scoping `actions` (default `s3:PutObject`) to exactly `bucket/key`."
+  def scoped_policy(bucket, key, actions \\ ["s3:PutObject"]) do
     %{
       "Version" => "2012-10-17",
       "Statement" => [
         %{
           "Effect" => "Allow",
-          "Action" => ["s3:PutObject"],
+          "Action" => actions,
           "Resource" => "arn:aws:s3:::#{bucket}/#{key}"
         }
       ]
@@ -47,19 +47,25 @@ defmodule ExJagaimoBlog.Images.Sts do
 
   @doc """
   Builds the `ExAws.Operation.Query` for this blog's auth mode, plus any
-  per-request config overrides `ExAws.request/2` needs to apply.
+  per-request config overrides `ExAws.request/2` needs to apply. `actions`
+  (default `s3:PutObject`) is only meaningful for `instance_profile` blogs
+  -- `explicit_keys`' `GetSessionToken` can't carry a session policy, so
+  its credentials are scoped only by whatever that IAM user's own policy
+  already grants (see the moduledoc).
   """
-  def operation_for(%Blog{s3_auth_mode: "instance_profile"} = blog, key, role_arn) do
+  def operation_for(blog, key, role_arn, actions \\ ["s3:PutObject"])
+
+  def operation_for(%Blog{s3_auth_mode: "instance_profile"} = blog, key, role_arn, actions) do
     operation =
       STS.assume_role(role_arn, session_name(blog.id, key),
         duration: @session_duration_seconds,
-        policy: scoped_policy(blog.s3_bucket_name, key)
+        policy: scoped_policy(blog.s3_bucket_name, key, actions)
       )
 
     {operation, []}
   end
 
-  def operation_for(%Blog{s3_auth_mode: "explicit_keys"} = blog, _key, _role_arn) do
+  def operation_for(%Blog{s3_auth_mode: "explicit_keys"} = blog, _key, _role_arn, _actions) do
     operation = STS.get_session_token(duration: @session_duration_seconds)
 
     config_overrides = [
@@ -72,12 +78,15 @@ defmodule ExJagaimoBlog.Images.Sts do
   end
 
   @doc """
-  Requests scoped credentials for an upload to `key` on `blog`'s bucket.
-  `request_fn` defaults to `ExAws.request/2` and exists so callers (notably
-  tests) can inject a fake responder instead of making a real AWS call.
+  Requests scoped credentials, for `actions` (default `s3:PutObject`), for
+  an operation on `key` on `blog`'s bucket. `request_fn` defaults to
+  `ExAws.request/2` and exists so callers (notably tests) can inject a fake
+  responder instead of making a real AWS call.
   """
-  def credentials_for(%Blog{} = blog, key, request_fn \\ &ExAws.request/2) do
-    {operation, config_overrides} = operation_for(blog, key, role_arn!())
+  def credentials_for(blog, key, request_fn \\ &ExAws.request/2, actions \\ ["s3:PutObject"])
+
+  def credentials_for(%Blog{} = blog, key, request_fn, actions) do
+    {operation, config_overrides} = operation_for(blog, key, role_arn!(), actions)
 
     operation
     |> request_fn.(config_overrides)
@@ -121,6 +130,27 @@ defmodule ExJagaimoBlog.Images.Sts do
         {:ok, url} -> {:ok, Map.put(creds, :upload_url, url)}
         {:error, reason} -> {:error, reason}
       end
+    end
+  end
+
+  @doc """
+  Deletes the S3 object at `key` on `blog`'s bucket, using credentials
+  scoped to exactly `s3:DeleteObject` on that key -- a server-side AWS
+  call (unlike `presigned_upload_url/3`, there's no browser step for
+  deletion).
+  """
+  def delete_object(%Blog{} = blog, key, request_fn \\ &ExAws.request/2) do
+    with {:ok, creds} <- credentials_for(blog, key, request_fn, ["s3:DeleteObject"]) do
+      config_overrides = [
+        access_key_id: creds.access_key_id,
+        secret_access_key: creds.secret_access_key,
+        security_token: creds.session_token,
+        region: creds.region
+      ]
+
+      creds.bucket
+      |> ExAws.S3.delete_object(creds.key)
+      |> request_fn.(config_overrides)
     end
   end
 

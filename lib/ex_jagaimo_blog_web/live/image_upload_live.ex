@@ -1,10 +1,17 @@
 defmodule ExJagaimoBlogWeb.ImageUploadLive do
   @moduledoc """
-  Shared image-upload component used by every single-image upload scenario
+  Shared image-upload component used by every multi-image upload scenario
   (blog favicon/hero, TipTap post-embedding, author bio images) -- file
-  picker, drag-and-drop, or clipboard paste,
-  with an alt text field, uploading directly to S3 using short-lived
-  STS-vended credentials (see `ExJagaimoBlog.Images.Sts`).
+  picker, drag-and-drop, or clipboard paste, with a per-image alt text
+  field, an active/inactive toggle, and deletion, uploading directly to S3
+  using short-lived STS-vended credentials (see `ExJagaimoBlog.Images.Sts`).
+
+  A blog can keep several images of a type. `favicon` allows at most one
+  *active* image at a time (picking one deactivates any previously active
+  favicon); every other type allows zero or more active images
+  independently. The first image uploaded for a type auto-activates;
+  later ones start inactive until explicitly picked. See
+  `ExJagaimoBlog.Images.activate_image/1`.
 
   Embedded into existing controller-rendered pages via
   `Phoenix.LiveView.Controller.live_render/3`, passing a `session` map with:
@@ -24,9 +31,9 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
-  alias ExJagaimoBlog.Images.Sts
 
   @max_file_size 10_000_000
+  @max_entries 20
   @accepted_extensions ~w(.jpg .jpeg .png .gif .webp)
   @alt_text_save_delay_ms 1_000
 
@@ -35,9 +42,6 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
          {:ok, blog} <- fetch_record(&Blogs.get_blog!/1, session["blog_id"]),
          type when is_binary(type) <- session["type"],
          true <- authorized?(user, blog, type) do
-      uploaded_image = Images.latest_image_for(blog.id, type)
-      initial_alt_text = (uploaded_image && uploaded_image.alt_text) || ""
-
       socket =
         socket
         |> assign(
@@ -47,15 +51,16 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
-          alt_text: initial_alt_text,
-          alt_text_saved: initial_alt_text,
-          alt_text_save_ref: nil,
-          uploaded_image: uploaded_image,
-          save_error: nil
+          images: Images.list_images_for(blog.id, type: type),
+          alt_text_state: %{},
+          delete_errors: %{},
+          pending_delete_id: nil,
+          upload_error: nil
         )
+        |> seed_alt_text_state()
         |> allow_upload(:image,
           accept: @accepted_extensions,
-          max_entries: 1,
+          max_entries: @max_entries,
           max_file_size: @max_file_size,
           auto_upload: true,
           external: &presign_entry/2,
@@ -85,7 +90,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     %{user: user, blog: blog, type: type, slug: slug} = socket.assigns
     key = Images.path_for(user.id, blog.id, type, slug || entry.uuid)
 
-    case Sts.presigned_upload_url(blog, key, request_fn) do
+    case Images.Sts.presigned_upload_url(blog, key, request_fn) do
       {:ok, result} ->
         {:ok, %{uploader: "S3", key: result.key, url: result.upload_url}, socket}
 
@@ -97,76 +102,184 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     end
   end
 
-  def handle_event("validate", %{"alt_text" => alt_text} = params, socket) do
-    socket = assign(socket, alt_text: alt_text)
+  def handle_event("validate", params, socket) do
+    alt_text_params = params["alt_text"] || %{}
 
     socket =
-      if params["_target"] == ["alt_text"] do
-        schedule_alt_text_save(socket)
-      else
-        socket
+      Enum.reduce(alt_text_params, socket, fn {id_str, text}, socket ->
+        update_alt_text_state(socket, id_str, text)
+      end)
+
+    socket =
+      case params["_target"] do
+        ["alt_text", id_str] -> schedule_alt_text_save(socket, id_str)
+        _other -> socket
       end
 
     {:noreply, socket}
   end
 
-  def handle_event("save_alt_text", _params, socket) do
-    {:noreply, save_alt_text(socket)}
+  def handle_event("save_alt_text", %{"id" => id_str}, socket) do
+    {:noreply, save_alt_text(socket, id_str)}
   end
 
   def handle_event("cancel-upload", %{"ref" => ref}, socket) do
     {:noreply, cancel_upload(socket, :image, ref)}
   end
 
-  def handle_info({:save_alt_text, alt_text}, socket) do
+  def handle_event("activate", %{"id" => id_str}, socket) do
+    {:noreply, apply_activation(socket, id_str, &Images.activate_image/1)}
+  end
+
+  def handle_event("deactivate", %{"id" => id_str}, socket) do
+    {:noreply, apply_activation(socket, id_str, &Images.deactivate_image/1)}
+  end
+
+  def handle_event("delete-image", %{"id" => id_str}, socket) do
+    {:noreply, assign(socket, pending_delete_id: id_str)}
+  end
+
+  def handle_event("cancel-delete", _params, socket) do
+    {:noreply, assign(socket, pending_delete_id: nil)}
+  end
+
+  def handle_event("delete-image-confirmed", %{"id" => id_str}, socket) do
+    socket = assign(socket, pending_delete_id: nil)
+
+    case find_image(socket, id_str) do
+      nil ->
+        {:noreply, socket}
+
+      image ->
+        case Images.delete_image(image) do
+          {:ok, _} ->
+            images = Enum.reject(socket.assigns.images, &(to_string(&1.id) == id_str))
+            alt_text_state = Map.delete(socket.assigns.alt_text_state, id_str)
+            {:noreply, assign(socket, images: images, alt_text_state: alt_text_state)}
+
+          {:error, _reason} ->
+            delete_errors =
+              Map.put(
+                socket.assigns.delete_errors,
+                id_str,
+                "Could not delete this image. Please try again."
+              )
+
+            {:noreply, assign(socket, delete_errors: delete_errors)}
+        end
+    end
+  end
+
+  def handle_info({:save_alt_text, id_str, text}, socket) do
     socket =
-      if socket.assigns.alt_text == alt_text do
-        save_alt_text(socket)
-      else
-        socket
+      case socket.assigns.alt_text_state[id_str] do
+        %{text: ^text} -> save_alt_text(socket, id_str)
+        _other -> socket
       end
 
     {:noreply, socket}
   end
 
-  defp schedule_alt_text_save(socket) do
-    if ref = socket.assigns.alt_text_save_ref, do: Process.cancel_timer(ref)
-
-    ref =
-      Process.send_after(
-        self(),
-        {:save_alt_text, socket.assigns.alt_text},
-        @alt_text_save_delay_ms
-      )
-
-    assign(socket, alt_text_save_ref: ref)
-  end
-
-  defp save_alt_text(socket) do
-    %{alt_text: alt_text, alt_text_saved: alt_text_saved, uploaded_image: uploaded_image} =
-      socket.assigns
-
-    cond do
-      is_nil(uploaded_image) ->
+  defp apply_activation(socket, id_str, activation_fn) do
+    case find_image(socket, id_str) do
+      nil ->
         socket
 
-      alt_text == alt_text_saved ->
+      image ->
+        {:ok, _image} = activation_fn.(image)
+
+        assign(socket,
+          images: Images.list_images_for(socket.assigns.blog.id, type: socket.assigns.type)
+        )
+    end
+  end
+
+  defp find_image(socket, id_str) do
+    Enum.find(socket.assigns.images, &(to_string(&1.id) == id_str))
+  end
+
+  defp update_alt_text_state(socket, id_str, text) do
+    state = alt_text_state_for(socket, id_str)
+    put_alt_text_state(socket, id_str, %{state | text: text})
+  end
+
+  defp schedule_alt_text_save(socket, id_str) do
+    state = alt_text_state_for(socket, id_str)
+    if state.save_ref, do: Process.cancel_timer(state.save_ref)
+
+    ref =
+      Process.send_after(self(), {:save_alt_text, id_str, state.text}, @alt_text_save_delay_ms)
+
+    put_alt_text_state(socket, id_str, %{state | save_ref: ref})
+  end
+
+  defp save_alt_text(socket, id_str) do
+    state = alt_text_state_for(socket, id_str)
+    image = find_image(socket, id_str)
+
+    cond do
+      is_nil(image) ->
+        socket
+
+      state.text == state.saved ->
         socket
 
       true ->
-        case Images.update_image(uploaded_image, %{alt_text: alt_text}) do
-          {:ok, image} ->
-            assign(socket, uploaded_image: image, alt_text_saved: alt_text, save_error: nil)
+        case Images.update_image(image, %{alt_text: state.text}) do
+          {:ok, updated} ->
+            socket
+            |> replace_image(updated)
+            |> put_alt_text_state(id_str, %{state | saved: state.text, error: nil})
 
           {:error, _changeset} ->
-            assign(socket, save_error: "Could not save the alt text. Please try again.")
+            put_alt_text_state(
+              socket,
+              id_str,
+              %{state | error: "Could not save the alt text. Please try again."}
+            )
         end
     end
   end
 
+  defp replace_image(socket, %Image{id: id} = updated) do
+    images =
+      Enum.map(socket.assigns.images, fn image -> if image.id == id, do: updated, else: image end)
+
+    assign(socket, images: images)
+  end
+
+  defp alt_text_state_for(socket, id_str) do
+    Map.get(socket.assigns.alt_text_state, id_str, %{
+      text: "",
+      saved: "",
+      save_ref: nil,
+      error: nil
+    })
+  end
+
+  defp put_alt_text_state(socket, id_str, state) do
+    assign(socket, alt_text_state: Map.put(socket.assigns.alt_text_state, id_str, state))
+  end
+
+  defp seed_alt_text_state(socket) do
+    alt_text_state =
+      Enum.reduce(socket.assigns.images, socket.assigns.alt_text_state, fn image, acc ->
+        id_str = to_string(image.id)
+
+        Map.put_new(acc, id_str, %{
+          text: image.alt_text || "",
+          saved: image.alt_text || "",
+          save_ref: nil,
+          error: nil
+        })
+      end)
+
+    assign(socket, alt_text_state: alt_text_state)
+  end
+
   defp dirty?(assigns) do
     assigns.uploads.image.entries != [] or
-      (assigns.uploaded_image != nil and assigns.alt_text != assigns.alt_text_saved)
+      Enum.any?(assigns.alt_text_state, fn {_id, state} -> state.text != state.saved end)
   end
 
   def handle_progress(:image, entry, socket) do
@@ -182,22 +295,21 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         post_id: socket.assigns.post_id,
         type: socket.assigns.type,
         uuid: result.uuid,
-        s3_key: result.key,
-        alt_text: socket.assigns.alt_text
+        s3_key: result.key
       }
 
       case Images.create_image(attrs) do
         {:ok, image} ->
-          {:noreply,
-           assign(socket,
-             uploaded_image: image,
-             alt_text_saved: socket.assigns.alt_text,
-             save_error: nil
-           )}
+          socket =
+            socket
+            |> assign(images: [image | socket.assigns.images], upload_error: nil)
+            |> seed_alt_text_state()
+
+          {:noreply, socket}
 
         {:error, _changeset} ->
           {:noreply,
-           assign(socket, save_error: "Could not save the uploaded image. Please try again.")}
+           assign(socket, upload_error: "Could not save the uploaded image. Please try again.")}
       end
     else
       {:noreply, socket}
@@ -206,7 +318,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   @doc false
   def error_to_string(:too_large), do: "That file is too large."
-  def error_to_string(:too_many_files), do: "Only one file can be uploaded here."
+  def error_to_string(:too_many_files), do: "Too many files were selected at once."
   def error_to_string(:not_accepted), do: "That file type isn't supported."
   def error_to_string(:external_client_failure), do: "The upload to S3 failed. Please try again."
 
@@ -229,7 +341,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       phx-drop-target={@uploads.image.ref}
       tabindex="0"
       data-dirty={to_string(dirty?(assigns))}
-      class="space-y-2 focus:outline focus:outline-2 focus:outline-primary rounded"
+      class="space-y-3 focus:outline focus:outline-2 focus:outline-primary rounded"
     >
       <p class="text-sm font-medium">Upload {@type}</p>
 
@@ -237,45 +349,117 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         <.live_file_input upload={@uploads.image} />
 
         <p class="text-xs opacity-70">
-          Drag and drop an image onto this box, or click here and paste one.
+          Drag and drop images onto this box, or click here and paste one.
         </p>
 
-        <input
-          type="text"
-          name="alt_text"
-          value={@alt_text}
-          phx-blur="save_alt_text"
-          placeholder="Alt text"
-          class="input input-bordered input-sm w-full"
-        />
-      </form>
-
-      <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
-        {error_to_string(err)}
-      </p>
-
-      <div :for={entry <- @uploads.image.entries} class="flex items-center gap-2">
-        <.live_img_preview entry={entry} class="size-16 object-cover rounded" />
-        <progress value={entry.progress} max="100" class="progress w-32">{entry.progress}%</progress>
-        <button type="button" phx-click="cancel-upload" phx-value-ref={entry.ref} class="btn btn-xs btn-ghost">
-          Cancel
-        </button>
-        <p :for={err <- upload_errors(@uploads.image, entry)} class="text-error text-sm">
+        <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
           {error_to_string(err)}
         </p>
-      </div>
 
-      <p :if={@save_error} class="text-error text-sm">{@save_error}</p>
+        <div :for={entry <- @uploads.image.entries} class="flex items-center gap-2">
+          <.live_img_preview entry={entry} class="size-16 object-cover rounded" />
+          <progress value={entry.progress} max="100" class="progress w-32">{entry.progress}%</progress>
+          <button
+            type="button"
+            phx-click="cancel-upload"
+            phx-value-ref={entry.ref}
+            class="btn btn-xs btn-ghost"
+          >
+            Cancel
+          </button>
+          <p :for={err <- upload_errors(@uploads.image, entry)} class="text-error text-sm">
+            {error_to_string(err)}
+          </p>
+        </div>
 
-      <div :if={@uploaded_image} class="flex items-center gap-2">
-        <img
-          src={Images.public_url(@uploaded_image, @blog)}
-          alt={@uploaded_image.alt_text || ""}
-          class="size-16 object-cover rounded"
-        />
-        <p :if={@alt_text == @alt_text_saved} class="text-success text-sm">Saved.</p>
-      </div>
+        <p :if={@upload_error} class="text-error text-sm">{@upload_error}</p>
+
+        <div :for={image <- @images} class="flex items-center gap-2 border-t border-base-300 pt-2">
+          <img
+            src={Images.public_url(image, @blog)}
+            alt={image.alt_text || ""}
+            class="size-16 object-cover rounded"
+          />
+
+          <% state = alt_text_state_for_render(@alt_text_state, image) %>
+
+          <div class="flex-1 space-y-1">
+            <input
+              type="text"
+              name={"alt_text[#{image.id}]"}
+              value={state.text}
+              phx-blur="save_alt_text"
+              phx-value-id={image.id}
+              placeholder="Alt text"
+              class="input input-bordered input-sm w-full"
+            />
+
+            <p :if={state.error} class="text-error text-sm">{state.error}</p>
+            <p :if={!state.error and state.text == state.saved} class="text-success text-sm">
+              Saved.
+            </p>
+
+            <label :if={@type == "favicon"} class="flex items-center gap-1 text-xs">
+              <input
+                type="radio"
+                name={"active-#{@blog.id}-#{@type}"}
+                checked={image.active}
+                phx-click="activate"
+                phx-value-id={image.id}
+                class="radio radio-xs"
+              /> Active
+            </label>
+
+            <label :if={@type != "favicon"} class="flex items-center gap-1 text-xs">
+              <input
+                type="checkbox"
+                checked={image.active}
+                phx-click={if image.active, do: "deactivate", else: "activate"}
+                phx-value-id={image.id}
+                class="checkbox checkbox-xs"
+              /> Active
+            </label>
+          </div>
+
+          <p :if={@delete_errors[to_string(image.id)]} class="text-error text-sm">
+            {@delete_errors[to_string(image.id)]}
+          </p>
+
+          <div :if={@pending_delete_id == to_string(image.id)} class="flex items-center gap-1">
+            <span class="text-xs">Really delete?</span>
+            <button
+              type="button"
+              phx-click="delete-image-confirmed"
+              phx-value-id={image.id}
+              class="btn btn-xs btn-error"
+            >
+              Yes
+            </button>
+            <button type="button" phx-click="cancel-delete" class="btn btn-xs btn-ghost">
+              Cancel
+            </button>
+          </div>
+
+          <button
+            :if={@pending_delete_id != to_string(image.id)}
+            type="button"
+            phx-click="delete-image"
+            phx-value-id={image.id}
+            class="btn btn-xs btn-ghost text-error"
+          >
+            Delete
+          </button>
+        </div>
+      </form>
     </div>
     """
+  end
+
+  defp alt_text_state_for_render(alt_text_state, image) do
+    Map.get(alt_text_state, to_string(image.id), %{
+      text: image.alt_text || "",
+      saved: image.alt_text || "",
+      error: nil
+    })
   end
 end

@@ -32,6 +32,7 @@ defmodule ExJagaimoBlog.Images.Image do
     field :alt_text, :string
     field :content_type, :string
     field :byte_size, :integer
+    field :active, :boolean, default: false
 
     # Not a column -- the owning Post/Gallery's own slug, used only to
     # compute s3_key at creation time. See ExJagaimoBlog.Images.path_for/4.
@@ -54,6 +55,7 @@ defmodule ExJagaimoBlog.Images.Image do
       :alt_text,
       :content_type,
       :byte_size,
+      :active,
       :slug
     ])
     |> validate_required([:user_id, :blog_id, :type])
