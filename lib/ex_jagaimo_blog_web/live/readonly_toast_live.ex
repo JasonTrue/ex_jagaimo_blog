@@ -15,7 +15,7 @@ defmodule ExJagaimoBlogWeb.ReadonlyToastLive do
 
   # How long the "back to normal" toast stays on screen after readonly mode
   # is disabled before it removes itself.
-  @restored_toast_duration_ms 5_000
+  @restored_toast_duration_ms 3_000
 
   def mount(_params, _session, socket) do
     if connected?(socket), do: Readonly.subscribe()
