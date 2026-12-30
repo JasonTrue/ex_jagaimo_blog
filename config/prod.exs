@@ -11,7 +11,14 @@ import Config
 # before starting your production server.
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   url: [host: "example.com", port: 80],
-  cache_static_manifest: "priv/static/cache_manifest.json"
+  cache_static_manifest: "priv/static/cache_manifest.json",
+  # This app answers for whichever of several blog hosts a request names,
+  # not the one fixed `url: [host: ...]` above (still the generator's
+  # placeholder) -- so the default check_origin, which validates a
+  # WebSocket's Origin against that host, would reject every real browser.
+  # valid_origin?/1 instead checks the Origin against the actual known
+  # blog hosts.
+  check_origin: {ExJagaimoBlogWeb.Helpers.BlogHelper, :valid_origin?, []}
 
 # Do not print debug messages in production
 config :logger, level: :info
