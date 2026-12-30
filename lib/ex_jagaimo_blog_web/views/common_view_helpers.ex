@@ -3,6 +3,7 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     Common view functions
   """
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
 
@@ -26,7 +27,8 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   """
   def random_active_hero_image(conn) do
     with %Blogs.Blog{} = blog <- conn.assigns[:blog],
-         [_ | _] = heroes <- Images.active_images_for(blog.id, "hero") do
+         {:ok, gallery} <- Galleries.get_or_create_hero_gallery(blog.id),
+         [_ | _] = heroes <- Images.active_images_for_gallery(gallery.id) do
       Enum.random(heroes)
     else
       _ -> nil

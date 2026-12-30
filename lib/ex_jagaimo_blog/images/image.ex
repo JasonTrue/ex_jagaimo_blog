@@ -2,8 +2,10 @@ defmodule ExJagaimoBlog.Images.Image do
   @moduledoc """
     An uploaded image: a blog favicon/hero asset, a gallery item, a
     post-embedded image, or an author bio image. One schema covers every
-    case -- `type` plus the nullable `post_id` (and, once galleries exist,
-    `gallery_id`) distinguish them.
+    case. `favicon`/`hero`/`author_bio` images belong to a
+    `ExJagaimoBlog.Galleries.Gallery` (see `gallery_id`, auto-resolved by
+    `ExJagaimoBlog.Images.create_image/1`); `post_embed` images are
+    identified by `post_id` instead and have no gallery.
 
     `theme` (blog-wide theming assets) is deliberately not a supported type
     yet -- it's likely to need the same multi-image handling as `gallery`
@@ -16,6 +18,7 @@ defmodule ExJagaimoBlog.Images.Image do
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.Blog
   alias ExJagaimoBlog.Blogs.Post
+  alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Images
 
   @timestamps_opts [type: :utc_datetime]
@@ -26,6 +29,7 @@ defmodule ExJagaimoBlog.Images.Image do
     belongs_to :user, User
     belongs_to :blog, Blog
     belongs_to :post, Post
+    belongs_to :gallery, Gallery
     field :type, :string
     field :uuid, :string
     field :s3_key, :string
@@ -49,6 +53,7 @@ defmodule ExJagaimoBlog.Images.Image do
       :user_id,
       :blog_id,
       :post_id,
+      :gallery_id,
       :type,
       :uuid,
       :s3_key,
@@ -65,6 +70,7 @@ defmodule ExJagaimoBlog.Images.Image do
     |> foreign_key_constraint(:user_id)
     |> foreign_key_constraint(:blog_id)
     |> foreign_key_constraint(:post_id)
+    |> foreign_key_constraint(:gallery_id)
     |> unique_constraint(:uuid)
   end
 

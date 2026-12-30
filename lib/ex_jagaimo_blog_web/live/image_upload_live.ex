@@ -29,6 +29,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
 
@@ -42,6 +43,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
          {:ok, blog} <- fetch_record(&Blogs.get_blog!/1, session["blog_id"]),
          type when is_binary(type) <- session["type"],
          true <- authorized?(user, blog, type) do
+      gallery = default_gallery_for(type, blog, user)
+
       socket =
         socket
         |> assign(
@@ -51,7 +54,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
-          images: Images.list_images_for(blog.id, type: type),
+          gallery: gallery,
+          images: list_images(gallery, blog.id, type),
           alt_text_state: %{},
           delete_errors: %{},
           pending_delete_id: nil,
@@ -84,6 +88,39 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
   defp authorized?(user, blog, type) do
     type in Image.types() && (Blogs.author?(user, blog) || user.is_admin)
   end
+
+  # favicon/hero/author_bio images belong to a default gallery -- resolve
+  # (or create) it once at mount so both the images list and the
+  # single_active-driven activate/deactivate UI are scoped by gallery_id,
+  # not by a blog_id+type pair. post_embed and the legacy literal
+  # "gallery" type have no default gallery.
+  defp default_gallery_for("favicon", blog, _user) do
+    {:ok, gallery} = Galleries.get_or_create_favicon_gallery(blog.id)
+    gallery
+  end
+
+  defp default_gallery_for("hero", blog, _user) do
+    {:ok, gallery} = Galleries.get_or_create_hero_gallery(blog.id)
+    gallery
+  end
+
+  defp default_gallery_for("author_bio", blog, user) do
+    {:ok, gallery} = Galleries.get_or_create_author_bio_gallery(blog.id, user.id)
+    gallery
+  end
+
+  defp default_gallery_for(_other_type, _blog, _user), do: nil
+
+  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type) do
+    Images.list_images_for_gallery(gallery.id)
+  end
+
+  defp list_images(nil, blog_id, type) do
+    Images.list_images_for(blog_id, type: type)
+  end
+
+  defp single_active_gallery?(%Galleries.Gallery{single_active: true}), do: true
+  defp single_active_gallery?(_gallery), do: false
 
   @doc false
   def presign_entry(entry, socket, request_fn \\ &ExAws.request/2) do
@@ -188,9 +225,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       image ->
         {:ok, _image} = activation_fn.(image)
 
-        assign(socket,
-          images: Images.list_images_for(socket.assigns.blog.id, type: socket.assigns.type)
-        )
+        images = list_images(socket.assigns.gallery, socket.assigns.blog.id, socket.assigns.type)
+        assign(socket, images: images)
     end
   end
 
@@ -293,6 +329,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         user_id: socket.assigns.user.id,
         blog_id: socket.assigns.blog.id,
         post_id: socket.assigns.post_id,
+        gallery_id: socket.assigns.gallery && socket.assigns.gallery.id,
         type: socket.assigns.type,
         uuid: result.uuid,
         s3_key: result.key
@@ -399,7 +436,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
               Saved.
             </p>
 
-            <label :if={@type == "favicon"} class="flex items-center gap-1 text-xs">
+            <label :if={single_active_gallery?(@gallery)} class="flex items-center gap-1 text-xs">
               <input
                 type="radio"
                 name={"active-#{@blog.id}-#{@type}"}
@@ -410,7 +447,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
               /> Active
             </label>
 
-            <label :if={@type != "favicon"} class="flex items-center gap-1 text-xs">
+            <label :if={!single_active_gallery?(@gallery)} class="flex items-center gap-1 text-xs">
               <input
                 type="checkbox"
                 checked={image.active}

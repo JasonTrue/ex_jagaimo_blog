@@ -253,7 +253,120 @@ defmodule ExJagaimoBlog.ImagesTest do
     end
   end
 
+  describe "create_image/1 gallery resolution" do
+    test "stamps a favicon image with the blog's favicon gallery" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      assert {:ok, gallery} = ExJagaimoBlog.Galleries.get_or_create_favicon_gallery(blog.id)
+      assert image.gallery_id == gallery.id
+    end
+
+    test "stamps a hero image with the blog's hero gallery" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      assert {:ok, gallery} = ExJagaimoBlog.Galleries.get_or_create_hero_gallery(blog.id)
+      assert image.gallery_id == gallery.id
+    end
+
+    test "stamps an author_bio image with that author's own gallery, not a blog-wide one" do
+      blog = insert(:blog)
+      author_a = insert(:user)
+      author_b = insert(:user)
+
+      {:ok, image_a} =
+        Images.create_image(%{user_id: author_a.id, blog_id: blog.id, type: "author_bio"})
+
+      {:ok, image_b} =
+        Images.create_image(%{user_id: author_b.id, blog_id: blog.id, type: "author_bio"})
+
+      assert image_a.gallery_id != image_b.gallery_id
+    end
+
+    test "leaves gallery_id nil for post_embed images" do
+      user = insert(:user)
+      post = insert(:post)
+
+      {:ok, image} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: post.blog_id,
+          post_id: post.id,
+          type: "post_embed"
+        })
+
+      assert image.gallery_id == nil
+    end
+  end
+
+  describe "list_images_for_gallery/1 and active_images_for_gallery/1" do
+    test "scopes strictly to the given gallery, not just blog+type" do
+      blog = insert(:blog)
+      author_a = insert(:user)
+      author_b = insert(:user)
+
+      {:ok, image_a} =
+        Images.create_image(%{user_id: author_a.id, blog_id: blog.id, type: "author_bio"})
+
+      {:ok, _image_b} =
+        Images.create_image(%{user_id: author_b.id, blog_id: blog.id, type: "author_bio"})
+
+      assert [%Image{id: id}] = Images.list_images_for_gallery(image_a.gallery_id)
+      assert id == image_a.id
+      assert [%Image{id: id}] = Images.active_images_for_gallery(image_a.gallery_id)
+      assert id == image_a.id
+    end
+  end
+
   describe "activate_image/1" do
+    test "generalizes on the gallery's single_active flag, not a hardcoded favicon type" do
+      blog = insert(:blog)
+
+      {:ok, gallery} =
+        %ExJagaimoBlog.Galleries.Gallery{}
+        |> ExJagaimoBlog.Galleries.Gallery.changeset(%{
+          blog_id: blog.id,
+          kind: "custom",
+          name: "Logo variants",
+          slug: "logo-variants",
+          single_active: true
+        })
+        |> Repo.insert()
+
+      {:ok, first} =
+        %Image{}
+        |> Image.changeset(%{
+          user_id: insert(:user).id,
+          blog_id: blog.id,
+          type: "gallery",
+          gallery_id: gallery.id,
+          slug: "one"
+        })
+        |> Repo.insert()
+
+      {:ok, second} =
+        %Image{}
+        |> Image.changeset(%{
+          user_id: insert(:user).id,
+          blog_id: blog.id,
+          type: "gallery",
+          gallery_id: gallery.id,
+          slug: "two"
+        })
+        |> Repo.insert()
+
+      {:ok, _first} = Images.activate_image(first)
+      assert {:ok, _second} = Images.activate_image(second)
+
+      assert [%Image{id: id}] = Images.active_images_for_gallery(gallery.id)
+      assert id == second.id
+    end
+
     test "deactivates a previously active favicon when activating a different one" do
       user = insert(:user)
       blog = insert(:blog)

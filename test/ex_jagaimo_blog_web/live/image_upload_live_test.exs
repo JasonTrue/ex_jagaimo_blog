@@ -216,6 +216,54 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
              |> List.first()
              |> Map.fetch!(:alt_text) == "a photo of Jason"
     end
+
+    test "two different authors of the same blog don't see each other's author_bio image", %{
+      conn: conn
+    } do
+      blog = insert(:blog)
+      author_a = insert(:user)
+      author_b = insert(:user)
+      insert(:authorship, user: author_a, blog: blog)
+      insert(:authorship, user: author_b, blog: blog)
+
+      {:ok, image_a} =
+        Images.create_image(%{
+          user_id: author_a.id,
+          blog_id: blog.id,
+          type: "author_bio",
+          alt_text: "a photo of author A"
+        })
+
+      {:ok, image_b} =
+        Images.create_image(%{
+          user_id: author_b.id,
+          blog_id: blog.id,
+          type: "author_bio",
+          alt_text: "a photo of author B"
+        })
+
+      {:ok, _view, html_a} =
+        mount_live(conn, %{
+          "user_id" => author_a.id,
+          "blog_id" => blog.id,
+          "type" => "author_bio"
+        })
+
+      {:ok, _view, html_b} =
+        mount_live(conn, %{
+          "user_id" => author_b.id,
+          "blog_id" => blog.id,
+          "type" => "author_bio"
+        })
+
+      assert html_a =~ "a photo of author A"
+      refute html_a =~ "a photo of author B"
+
+      assert html_b =~ "a photo of author B"
+      refute html_b =~ "a photo of author A"
+
+      refute image_a.gallery_id == image_b.gallery_id
+    end
   end
 
   describe "saved indicator" do

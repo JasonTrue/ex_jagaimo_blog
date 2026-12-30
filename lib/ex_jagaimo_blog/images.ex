@@ -7,6 +7,8 @@ defmodule ExJagaimoBlog.Images do
   import Ecto.Query
 
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Galleries
+  alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Repo
   alias ExJagaimoBlog.Images.Image
   alias ExJagaimoBlog.Images.Sts
@@ -23,10 +25,45 @@ defmodule ExJagaimoBlog.Images do
   end
 
   def create_image(attrs) do
+    attrs = maybe_resolve_default_gallery(attrs)
+
     with {:ok, image} <- %Image{} |> Image.changeset(attrs) |> Repo.insert() do
       maybe_auto_activate(image)
     end
   end
+
+  # favicon/hero/author_bio images belong to a default gallery -- resolve
+  # (or create) it here so every caller gets a correctly-scoped gallery_id
+  # for free, whether or not it already knows about Galleries. A caller
+  # that already resolved its own gallery (ImageUploadLive, which caches
+  # it in socket assigns across an upload session) can pass gallery_id
+  # explicitly to skip the extra lookup.
+  defp maybe_resolve_default_gallery(%{gallery_id: _} = attrs), do: attrs
+
+  defp maybe_resolve_default_gallery(attrs) do
+    # Any failure to resolve a gallery (including a nonexistent blog_id)
+    # is left for the Image changeset's own validation to report -- it
+    # already has a foreign_key_constraint(:blog_id) that produces a
+    # clearer error than a Gallery-shaped one would.
+    case default_gallery_for(attrs) do
+      {:ok, gallery} -> Map.put(attrs, :gallery_id, gallery.id)
+      _skip_or_error -> attrs
+    end
+  end
+
+  defp default_gallery_for(%{type: "favicon", blog_id: blog_id}) do
+    Galleries.get_or_create_favicon_gallery(blog_id)
+  end
+
+  defp default_gallery_for(%{type: "hero", blog_id: blog_id}) do
+    Galleries.get_or_create_hero_gallery(blog_id)
+  end
+
+  defp default_gallery_for(%{type: "author_bio", blog_id: blog_id, user_id: user_id}) do
+    Galleries.get_or_create_author_bio_gallery(blog_id, user_id)
+  end
+
+  defp default_gallery_for(_attrs), do: :skip
 
   def update_image(%Image{} = image, attrs) do
     image
@@ -35,22 +72,29 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Activates `image`. For `favicon` (at most one active per blog, enforced
-  by a partial unique index) this also deactivates any other currently
-  active favicon for the same blog, inside a transaction. Every other
-  type (e.g. `hero`) allows 0..n active images, so activating one has no
-  effect on its siblings.
+  Activates `image`. When its gallery has `single_active: true` (e.g. the
+  default favicon gallery) this also deactivates every other image in
+  that same gallery, inside a transaction. Every other gallery (e.g. hero)
+  allows 0..n active images, so activating one has no effect on its
+  siblings -- as does an image with no gallery at all (`post_embed`, or
+  the legacy literal `"gallery"` type).
   """
-  def activate_image(%Image{type: "favicon"} = image) do
-    Repo.transaction(fn ->
-      Image
-      |> where([i], i.blog_id == ^image.blog_id and i.type == "favicon" and i.id != ^image.id)
-      |> Repo.update_all(set: [active: false])
+  def activate_image(%Image{gallery_id: gallery_id} = image) when not is_nil(gallery_id) do
+    if Repo.get!(Gallery, gallery_id).single_active do
+      Repo.transaction(fn ->
+        Image
+        |> where([i], i.gallery_id == ^gallery_id and i.id != ^image.id)
+        |> Repo.update_all(set: [active: false])
 
+        image
+        |> Image.changeset(%{active: true})
+        |> Repo.update!()
+      end)
+    else
       image
       |> Image.changeset(%{active: true})
-      |> Repo.update!()
-    end)
+      |> Repo.update()
+    end
   end
 
   def activate_image(%Image{} = image) do
@@ -127,6 +171,28 @@ defmodule ExJagaimoBlog.Images do
   def active_images_for(blog_id, type) do
     Image
     |> where([i], i.blog_id == ^blog_id and i.type == ^type and i.active)
+    |> order_by([i], desc: i.inserted_at)
+    |> Repo.all()
+  end
+
+  @doc """
+  Lists every image in a gallery, most recently uploaded first. Unlike
+  `list_images_for/2` (which only scopes to blog+type), this is the
+  correct way to list a default gallery's images when the gallery might
+  be author-scoped (e.g. `author_bio`) -- it never mixes in another
+  author's images for the same blog.
+  """
+  def list_images_for_gallery(gallery_id) do
+    Image
+    |> where([i], i.gallery_id == ^gallery_id)
+    |> order_by([i], desc: i.inserted_at)
+    |> Repo.all()
+  end
+
+  @doc "The currently active images in a gallery."
+  def active_images_for_gallery(gallery_id) do
+    Image
+    |> where([i], i.gallery_id == ^gallery_id and i.active)
     |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
   end
