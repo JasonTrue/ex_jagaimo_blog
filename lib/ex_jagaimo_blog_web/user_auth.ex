@@ -171,16 +171,16 @@ defmodule ExJagaimoBlogWeb.UserAuth do
   @doc """
   Plug for routes that require sudo mode.
 
-  Accepts a `:page_name` option -- a human-readable name for the page being
-  protected, named in the re-authentication flash message. Falls back to a
-  generic phrase when omitted.
+  Names the page in the re-authentication flash message using `conn.assigns[:title]`,
+  when the route has already assigned one by this point (e.g. via an earlier
+  `plug` in the same controller). Falls back to a generic phrase otherwise.
   """
-  def require_sudo_mode(conn, opts) do
+  def require_sudo_mode(conn, _opts) do
     if Accounts.sudo_mode?(conn.assigns.current_scope.user, -10) do
       conn
     else
       conn
-      |> put_flash(:error, sudo_mode_message(opts[:page_name]))
+      |> put_flash(:error, sudo_mode_message(conn.assigns[:title]))
       |> maybe_store_return_to()
       |> redirect(to: ~p"/users/log-in")
       |> halt()

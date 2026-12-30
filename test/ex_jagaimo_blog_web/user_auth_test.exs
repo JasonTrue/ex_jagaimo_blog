@@ -63,8 +63,9 @@ defmodule ExJagaimoBlogWeb.UserAuthTest do
       conn =
         conn
         |> conn_with_authenticated_at(NaiveDateTime.utc_now() |> NaiveDateTime.add(-30, :minute))
+        |> assign(:title, "Account settings")
 
-      result = UserAuth.require_sudo_mode(conn, page_name: "Account settings")
+      result = UserAuth.require_sudo_mode(conn, [])
 
       assert result.halted
       assert redirected_to(result) == ~p"/users/log-in"
@@ -73,7 +74,7 @@ defmodule ExJagaimoBlogWeb.UserAuthTest do
                "the page you were navigating to, \"Account settings\","
     end
 
-    test "falls back to a generic phrase when no page name is given", %{conn: conn} do
+    test "falls back to a generic phrase when no title is assigned", %{conn: conn} do
       conn =
         conn
         |> conn_with_authenticated_at(NaiveDateTime.utc_now() |> NaiveDateTime.add(-30, :minute))

@@ -7,14 +7,17 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
   import ExJagaimoBlogWeb.UserAuth, only: [require_sudo_mode: 2]
   import ExJagaimoBlogWeb.Helpers.BlogHelper, only: [email_uri: 1, maybe_set_blog: 1]
 
-  plug :require_sudo_mode, page_name: gettext("Account settings")
+  plug :assign_title
+  plug :require_sudo_mode
   plug :assign_email_and_password_changesets
   plug :put_blog_assign
+
+  defp assign_title(conn, _opts), do: assign(conn, :title, gettext("Account settings"))
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
 
   def edit(conn, _params) do
-    render(conn, "edit.html", title: gettext("Account settings"))
+    render(conn, "edit.html")
   end
 
   def update(conn, %{"action" => "update_email"} = params) do
@@ -37,10 +40,7 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
         |> redirect(to: ~p"/users/settings")
 
       changeset ->
-        render(conn, "edit.html",
-          email_changeset: %{changeset | action: :insert},
-          title: gettext("Account settings")
-        )
+        render(conn, "edit.html", email_changeset: %{changeset | action: :insert})
     end
   end
 
@@ -56,10 +56,7 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
         |> UserAuth.log_in_user(user)
 
       {:error, changeset} ->
-        render(conn, "edit.html",
-          password_changeset: changeset,
-          title: gettext("Account settings")
-        )
+        render(conn, "edit.html", password_changeset: changeset)
     end
   end
 
