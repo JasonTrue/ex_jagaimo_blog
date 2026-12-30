@@ -24,3 +24,30 @@
 .readonly-toast-sparkle {
   animation: readonly-toast-sparkle-pulse 1.4s ease-in-out infinite;
 }
+
+/* ReadonlyToastLive's "back to normal" toast: the icon spins once in place,
+   then launches up and out of the toast's bounds. The toast container's own
+   slide-up/slide-down entrance and exit are driven by phx-mounted/phx-remove
+   in readonly_toast_live.ex, not by a keyframe here. */
+@keyframes readonly-restored-icon-launch {
+  0% {
+    transform: rotate(0deg) translate(0, 0);
+    opacity: 1;
+  }
+  50% {
+    transform: rotate(360deg) translate(0, 0);
+    opacity: 1;
+  }
+  65% {
+    transform: rotate(360deg) translate(0, -4rem);
+    opacity: 0;
+  }
+  100% {
+    transform: rotate(360deg) translate(0, -4rem);
+    opacity: 0;
+  }
+}
+
+.readonly-restored-toast-icon {
+  animation: readonly-restored-icon-launch 1.2s ease-in forwards;
+}
