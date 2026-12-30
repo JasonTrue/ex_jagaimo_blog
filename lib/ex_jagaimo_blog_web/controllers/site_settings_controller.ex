@@ -12,7 +12,7 @@ defmodule ExJagaimoBlogWeb.SiteSettingsController do
   def edit(conn, _params) do
     site_settings = Settings.get_site_settings()
     changeset = Settings.change_site_settings(site_settings)
-    render(conn, "edit.html", changeset: changeset)
+    render(conn, "edit.html", changeset: changeset, title: gettext("Site settings"))
   end
 
   def update(conn, %{"site_settings" => site_settings_params}) do
@@ -25,7 +25,7 @@ defmodule ExJagaimoBlogWeb.SiteSettingsController do
         |> redirect(to: ~p"/admin/settings")
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, "edit.html", changeset: changeset)
+        render(conn, "edit.html", changeset: changeset, title: gettext("Site settings"))
     end
   end
 

@@ -115,7 +115,8 @@ defmodule ExJagaimoBlogWeb.PostController do
     render(conn, "edit.html",
       post: post,
       changeset: changeset,
-      tags_input: Enum.map_join(post.tags, ", ", & &1.name)
+      tags_input: Enum.map_join(post.tags, ", ", & &1.name),
+      title: edit_post_title(post)
     )
   end
 
@@ -142,7 +143,8 @@ defmodule ExJagaimoBlogWeb.PostController do
         render(conn, "edit.html",
           post: post,
           changeset: changeset,
-          tags_input: Map.get(post_params, "tags", "")
+          tags_input: Map.get(post_params, "tags", ""),
+          title: edit_post_title(post)
         )
     end
   end
@@ -164,6 +166,8 @@ defmodule ExJagaimoBlogWeb.PostController do
 
   defp reject_when_readonly(conn, _opts),
     do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/posts")
+
+  defp edit_post_title(post), do: gettext("Edit post: %{post_title}", post_title: post.title)
 
   # A request for e.g. /archive/2010.atom or /archive/tags/Food.atom still
   # matches the existing :year/:month/:day/*tags routes - the trailing
