@@ -217,6 +217,42 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
              |> Map.fetch!(:alt_text) == "a photo of Jason"
     end
 
+    test "an author can keep several author_bio images, like the other system galleries", %{
+      conn: conn
+    } do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, first} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "author_bio",
+          alt_text: "headshot one"
+        })
+
+      {:ok, second} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "author_bio",
+          uuid: Ecto.UUID.generate(),
+          alt_text: "headshot two"
+        })
+
+      assert first.gallery_id == second.gallery_id
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "author_bio"})
+
+      assert html =~ "headshot one"
+      assert html =~ "headshot two"
+
+      ids = blog.id |> Images.list_images_for(type: "author_bio") |> Enum.map(& &1.id)
+      assert Enum.sort(ids) == Enum.sort([first.id, second.id])
+    end
+
     test "two different authors of the same blog don't see each other's author_bio image", %{
       conn: conn
     } do
