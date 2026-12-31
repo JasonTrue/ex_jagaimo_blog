@@ -92,6 +92,7 @@ defmodule ExJagaimoBlog.Blogs do
 
   def list_latest_posts_for_blog(blog, count \\ 20) do
     query_posts()
+    |> only_published()
     |> preload_post_associations()
     |> reverse_chronological()
     |> filter_posts_by_blog(blog)
@@ -104,6 +105,15 @@ defmodule ExJagaimoBlog.Blogs do
   end
 
   @doc """
+  Restricts a post query to published posts only -- every public listing/
+  show/feed path needs this; a draft is only ever reachable through its
+  own edit page (see `ExJagaimoBlogWeb.PostController.edit/2`).
+  """
+  def only_published(post_query) do
+    from post in post_query, where: post.status == "published"
+  end
+
+  @doc """
   Returns the latest posts for a feed, filtered by blog when one is given.
 
   Unlike `list_latest_posts_for_blog/2`, `blog` may be `nil` (for a host with
@@ -111,6 +121,7 @@ defmodule ExJagaimoBlog.Blogs do
   """
   def feed_posts_for_blog(blog, count \\ 20) do
     query_posts()
+    |> only_published()
     |> preload_post_associations()
     |> reverse_chronological()
     |> maybe_filter_post_by_blog(blog)
@@ -252,8 +263,18 @@ defmodule ExJagaimoBlog.Blogs do
   """
   def get_post!(id), do: Repo.get!(Post, id)
 
+  # Matched by slug for a normal post. A still-blank-titled draft has no
+  # slug yet (see Post.maybe_put_slug/1), so it's reached via its raw
+  # numeric id instead -- the same fallback Phoenix.Param.to_param/1
+  # already produces for a post with neither slug nor alternate_id.
   def select_post(query, id) do
-    from post in query, where: post.slug == ^id
+    case Integer.parse(id) do
+      {int_id, ""} ->
+        from post in query, where: post.slug == ^id or post.id == ^int_id
+
+      :error ->
+        from post in query, where: post.slug == ^id
+    end
   end
 
   def select_post!(query, id) do
@@ -268,29 +289,39 @@ defmodule ExJagaimoBlog.Blogs do
   def maybe_filter_posts_by_blog(query, nil), do: query
 
   @doc """
-  Creates a post.
-
-  ## Examples
-
-      iex> create_post(%{field: value})
-      {:ok, %Post{}}
-
-      iex> create_post(%{field: bad_value})
-      {:error, %Ecto.Changeset{}}
-
+  Creates a brand-new draft post (status "draft", blank title/story) --
+  called the instant an author starts a new post (see
+  `ExJagaimoBlogWeb.PostController.new/2`), so there's a real `post_id`
+  for `post_embed` image uploads and for autosave from the very first
+  keystroke.
   """
-  def create_post(attrs \\ %{}) do
-    {tag_names, attrs} = pop_tag_names(attrs)
-
+  def create_draft_post(blog_id, user_id) do
     %Post{}
-    |> Post.changeset(attrs)
-    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
+    |> Post.draft_changeset(%{blog_id: blog_id, user_id: user_id})
     |> Repo.insert()
-    |> index_post_for_search()
   end
 
   @doc """
-  Updates a post.
+  Persists in-progress edits to a post's title/story/tags without
+  requiring title/story and without publishing it or reindexing it for
+  search -- called periodically by the editor's autosave, whether the
+  post is still a draft or already published (see
+  `assets/js/tiptap_editor.js`).
+  """
+  def autosave_post(%Post{} = post, attrs) do
+    {tag_names, attrs} = pop_tag_names(attrs)
+
+    post
+    |> Repo.preload(:tags)
+    |> Post.draft_changeset(attrs)
+    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
+    |> Repo.update()
+  end
+
+  @doc """
+  Updates a post via the explicit Save/Publish action: requires title/
+  story, promotes a still-drafting post to "published" (see
+  `Post.publish_changeset/2`), and reindexes it for search.
 
   ## Examples
 
@@ -306,10 +337,24 @@ defmodule ExJagaimoBlog.Blogs do
 
     post
     |> Repo.preload(:tags)
-    |> Post.changeset(attrs)
+    |> Post.publish_changeset(attrs)
     |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.update()
     |> index_post_for_search()
+  end
+
+  @doc """
+  Lists a user's own draft (unpublished) posts for a blog, most recently
+  updated first -- for the "My Drafts" page.
+  """
+  def list_draft_posts_for_user(blog_id, user_id) do
+    query_posts()
+    |> where(
+      [post],
+      post.blog_id == ^blog_id and post.user_id == ^user_id and post.status == "draft"
+    )
+    |> order_by([post], desc: post.updated_at)
+    |> Repo.all()
   end
 
   defp pop_tag_names(attrs) do

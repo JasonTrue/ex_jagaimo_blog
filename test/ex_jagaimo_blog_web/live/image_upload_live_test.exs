@@ -669,21 +669,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
                })
     end
 
-    test "mounts scoped by draft_token (no post yet) without error", %{conn: conn} do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      assert {:ok, _view, _html} =
-               mount_live(conn, %{
-                 "user_id" => user.id,
-                 "blog_id" => blog.id,
-                 "type" => "post_embed",
-                 "draft_token" => Ecto.UUID.generate()
-               })
-    end
-
-    test "an upload while drafting is tagged with draft_token, not post_id", %{conn: conn} do
+    test "an upload is tagged with the mounting post's post_id", %{conn: conn} do
       user = insert(:user)
 
       blog =
@@ -694,14 +680,14 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
         )
 
       insert(:authorship, user: user, blog: blog)
-      draft_token = Ecto.UUID.generate()
+      post = insert(:post, blog: blog, user: user)
 
       {:ok, view, _html} =
         mount_live(conn, %{
           "user_id" => user.id,
           "blog_id" => blog.id,
           "type" => "post_embed",
-          "draft_token" => draft_token
+          "post_id" => post.id
         })
 
       upload =
@@ -716,11 +702,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       render_upload(upload, "one.png")
 
-      assert [image] =
-               Images.list_images_for(blog.id, type: "post_embed", draft_token: draft_token)
-
-      refute image.post_id
-      assert image.draft_token == draft_token
+      assert [image] = Images.list_images_for(blog.id, type: "post_embed", post_id: post.id)
+      assert image.post_id == post.id
     end
   end
 
@@ -729,13 +712,13 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
       user = insert(:user)
       blog = insert(:blog)
       insert(:authorship, user: user, blog: blog)
-      draft_token = Ecto.UUID.generate()
+      post = insert(:post, blog: blog, user: user)
 
       {:ok, _image} =
         Images.create_image(%{
           user_id: user.id,
           blog_id: blog.id,
-          draft_token: draft_token,
+          post_id: post.id,
           type: "post_embed",
           alt_text: "a lighthouse"
         })
@@ -745,7 +728,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
           "user_id" => user.id,
           "blog_id" => blog.id,
           "type" => "post_embed",
-          "draft_token" => draft_token
+          "post_id" => post.id
         })
 
       assert html =~ "data-post-embed-upload"
@@ -782,13 +765,14 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
         )
 
       insert(:authorship, user: user, blog: blog)
+      post = insert(:post, blog: blog, user: user)
 
       {:ok, view, _html} =
         mount_live(conn, %{
           "user_id" => user.id,
           "blog_id" => blog.id,
           "type" => "post_embed",
-          "draft_token" => Ecto.UUID.generate()
+          "post_id" => post.id
         })
 
       upload =

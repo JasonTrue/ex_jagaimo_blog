@@ -24,7 +24,11 @@ defmodule ExJagaimoBlogWeb.Router do
     get "/", LandingController, :index
     get "/feed.atom", PostController, :feed, as: :atom_feed
     get "/search", SearchController, :index
-    resources "/posts", PostController
+    # Must come before resources "/posts" below -- otherwise GET
+    # /posts/:id (:show) would swallow "drafts" as the :id param.
+    get "/posts/drafts", PostController, :drafts
+    resources "/posts", PostController, except: [:create]
+    patch "/posts/:id/autosave", PostController, :autosave
     resources "/blogs", BlogController
     get "/admin/settings", SiteSettingsController, :edit
     put "/admin/settings", SiteSettingsController, :update

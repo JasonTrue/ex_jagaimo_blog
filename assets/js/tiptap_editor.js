@@ -316,9 +316,12 @@ function buildToolbar(editor, groups) {
   return toolbar
 }
 
+const AUTOSAVE_DEBOUNCE_MS = 2500
+
 export function mountEditor(mountEl) {
   const imageUpload = mountEl.dataset.tiptapImageUpload === "true"
   const hiddenInput = document.querySelector(mountEl.dataset.tiptapTarget)
+  const autosaveUrl = mountEl.dataset.tiptapAutosaveUrl
   const content = document.createElement("div")
   content.className = "relative"
   mountEl.appendChild(content)
@@ -346,7 +349,10 @@ export function mountEditor(mountEl) {
         return true
       }
     },
-    onUpdate: ({editor}) => { hiddenInput.value = editor.getHTML() }
+    onUpdate: ({editor}) => {
+      hiddenInput.value = editor.getHTML()
+      scheduleAutosave()
+    }
   })
 
   const groups = imageUpload ? [...TOOLBAR_GROUPS, insertImageToolbarGroup()] : TOOLBAR_GROUPS
@@ -361,8 +367,37 @@ export function mountEditor(mountEl) {
   }
 
   const form = mountEl.closest("form")
+  const titleInput = form?.querySelector("#post_title")
+  let autosaveTimer = null
+  let lastAutosaved = {title: titleInput?.value, story: hiddenInput.value}
+
+  function scheduleAutosave() {
+    if (!autosaveUrl) return
+    if (autosaveTimer) clearTimeout(autosaveTimer)
+    autosaveTimer = setTimeout(autosave, AUTOSAVE_DEBOUNCE_MS)
+  }
+
+  function autosave() {
+    const title = titleInput?.value ?? ""
+    const story = hiddenInput.value
+    if (title === lastAutosaved.title && story === lastAutosaved.story) return
+    lastAutosaved = {title, story}
+
+    const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content")
+    fetch(autosaveUrl, {
+      method: "PATCH",
+      headers: {"content-type": "application/json", "x-csrf-token": csrfToken},
+      body: JSON.stringify({post: {title, story}})
+    }).catch(() => {})
+  }
+
+  titleInput?.addEventListener("input", scheduleAutosave)
+
   if (form) {
-    form.addEventListener("submit", () => { hiddenInput.value = editor.getHTML() })
+    form.addEventListener("submit", () => {
+      hiddenInput.value = editor.getHTML()
+      if (autosaveTimer) clearTimeout(autosaveTimer)
+    })
   }
 
   return {editor, hiddenInput, form}

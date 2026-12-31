@@ -19,6 +19,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :approved, :boolean
     field :slug, :string
     field :alternate_id, :integer
+    field :status, :string, default: "draft"
 
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,
@@ -27,14 +28,42 @@ defmodule ExJagaimoBlog.Blogs.Post do
     timestamps()
   end
 
+  # Shared, lenient base: only blog_id/user_id are ever truly required --
+  # everything else can be blank while a post is still being drafted. Note
+  # `:status` is deliberately never cast here (or anywhere): it only ever
+  # moves via maybe_put_status/2 below, never from caller-supplied attrs,
+  # so a request can't unpublish a post (or skip validation by claiming
+  # "published") by slipping a status param through autosave/publish.
   @doc false
   def changeset(post, attrs) do
     post
     |> cast(attrs, [:title, :story, :slug, :publish_at, :approved, :blog_id, :user_id])
-    |> validate_required([:title, :story, :blog_id, :user_id])
+    |> validate_required([:blog_id, :user_id])
     |> maybe_put_slug()
-    |> maybe_put_publish_at()
     |> unique_constraint(:slug, name: :posts_slug_blog_id_index)
+  end
+
+  @doc """
+  For autosaving a draft: same lenient validation as `changeset/2`, title/
+  story optional. Used both for a still-drafting post and for a
+  background autosave of an already-published post's in-progress edits
+  (status/search-indexing are untouched either way -- only
+  `publish_changeset/2`'s explicit Save/Publish action changes those).
+  """
+  def draft_changeset(post, attrs), do: changeset(post, attrs)
+
+  @doc """
+  For the explicit Save/Publish action: requires title/story, stamps
+  `publish_at` (once, like today), and promotes `status` from "draft" to
+  "published" -- editing an already-published post leaves its status (and
+  `publish_at`) alone, same "only set once" shape as `maybe_put_publish_at/1`.
+  """
+  def publish_changeset(post, attrs) do
+    post
+    |> changeset(attrs)
+    |> validate_required([:title, :story])
+    |> maybe_put_publish_at()
+    |> maybe_put_status("published")
   end
 
   defp maybe_put_slug(changeset) do
@@ -61,6 +90,13 @@ defmodule ExJagaimoBlog.Blogs.Post do
     case get_field(changeset, :publish_at) do
       nil -> put_change(changeset, :publish_at, DateTime.utc_now() |> DateTime.truncate(:second))
       _publish_at -> changeset
+    end
+  end
+
+  defp maybe_put_status(changeset, status) do
+    case get_field(changeset, :status) do
+      "draft" -> put_change(changeset, :status, status)
+      _already_set -> changeset
     end
   end
 
@@ -111,7 +147,7 @@ end
 
 defimpl Phoenix.Param, for: ExJagaimoBlog.Blogs.Post do
   alias ExJagaimoBlog.Blogs.Post
-  def to_param(%Post{slug: nil, alternate_id: nil, id: id}), do: id
-  def to_param(%Post{slug: nil, alternate_id: id}), do: id
+  def to_param(%Post{slug: nil, alternate_id: nil, id: id}), do: to_string(id)
+  def to_param(%Post{slug: nil, alternate_id: id}), do: to_string(id)
   def to_param(%Post{slug: slug}), do: slug
 end

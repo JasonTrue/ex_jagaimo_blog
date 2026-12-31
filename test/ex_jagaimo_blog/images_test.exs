@@ -195,34 +195,6 @@ defmodule ExJagaimoBlog.ImagesTest do
       assert [%Image{id: id}] = Images.list_images_for(post.blog_id, post_id: post.id)
       assert id == embedded.id
     end
-
-    test "lists images for a not-yet-saved post, scoped by draft_token" do
-      user = insert(:user)
-      blog = insert(:blog)
-      draft_token = Ecto.UUID.generate()
-      other_draft_token = Ecto.UUID.generate()
-
-      {:ok, drafted} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          draft_token: draft_token,
-          type: "post_embed"
-        })
-
-      {:ok, _other_draft} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          draft_token: other_draft_token,
-          type: "post_embed"
-        })
-
-      assert [%Image{id: id}] =
-               Images.list_images_for(blog.id, draft_token: draft_token)
-
-      assert id == drafted.id
-    end
   end
 
   describe "create_image/1 auto-activation" do
@@ -594,35 +566,6 @@ defmodule ExJagaimoBlog.ImagesTest do
       refute_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: kept.id})
     end
 
-    test "scopes by draft_token instead, for a not-yet-saved post" do
-      user = insert(:user)
-      blog = insert(:blog)
-      draft_token = Ecto.UUID.generate()
-
-      {:ok, kept} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      {:ok, removed} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      story = "<img src=\"#{Images.public_url(kept, blog)}\">"
-
-      Images.enqueue_removed_post_embeds(blog, story, draft_token: draft_token)
-
-      assert_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: removed.id})
-      refute_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: kept.id})
-    end
-
     test "enqueues nothing when every embedded image is still referenced" do
       user = insert(:user)
       blog = insert(:blog)
@@ -641,77 +584,6 @@ defmodule ExJagaimoBlog.ImagesTest do
       Images.enqueue_removed_post_embeds(blog, story, post_id: post.id)
 
       refute_enqueued(worker: Images.DeleteImageWorker)
-    end
-  end
-
-  describe "reassign_draft_post_embeds/2" do
-    test "sets post_id and clears draft_token on every post_embed image under that draft_token" do
-      user = insert(:user)
-      blog = insert(:blog)
-      post = insert(:post, blog: blog, user: user)
-      draft_token = Ecto.UUID.generate()
-
-      {:ok, first} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      {:ok, second} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      Images.reassign_draft_post_embeds(post, draft_token)
-
-      assert %{post_id: post_id, draft_token: nil} = Repo.get!(Image, first.id)
-      assert post_id == post.id
-      assert %{post_id: post_id, draft_token: nil} = Repo.get!(Image, second.id)
-      assert post_id == post.id
-    end
-
-    test "leaves images under a different draft_token untouched" do
-      user = insert(:user)
-      blog = insert(:blog)
-      post = insert(:post, blog: blog, user: user)
-      draft_token = Ecto.UUID.generate()
-      other_token = Ecto.UUID.generate()
-
-      {:ok, other} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: other_token
-        })
-
-      Images.reassign_draft_post_embeds(post, draft_token)
-
-      assert %{post_id: nil, draft_token: ^other_token} = Repo.get!(Image, other.id)
-    end
-
-    test "leaves images of a different type under the same draft_token untouched" do
-      user = insert(:user)
-      blog = insert(:blog)
-      post = insert(:post, blog: blog, user: user)
-      draft_token = Ecto.UUID.generate()
-
-      {:ok, favicon} =
-        Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "favicon",
-          draft_token: draft_token
-        })
-
-      Images.reassign_draft_post_embeds(post, draft_token)
-
-      assert %{post_id: nil, draft_token: ^draft_token} = Repo.get!(Image, favicon.id)
     end
   end
 end

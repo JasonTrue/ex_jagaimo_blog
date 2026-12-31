@@ -6,11 +6,9 @@ defmodule ExJagaimoBlog.Images.Image do
     `ExJagaimoBlog.Galleries.Gallery` (see `gallery_id`, auto-resolved by
     `ExJagaimoBlog.Images.create_image/1`); `post_embed` images are
     identified by `post_id` instead and have no gallery. A `post_embed`
-    image uploaded before its post is saved has no `post_id` yet (nothing
-    to point at) -- it carries a client-held `draft_token` instead, scoping
-    it to that in-progress draft until the post exists. See
-    `ExJagaimoBlogWeb.PostController.new/2` and
-    `ExJagaimoBlogWeb.ImageUploadLive`.
+    image always has a `post_id` from the moment of upload --
+    `ExJagaimoBlogWeb.PostController.new/2` creates a real draft post
+    before `ExJagaimoBlogWeb.ImageUploadLive` is ever mounted.
 
     `theme` (blog-wide theming assets) is deliberately not a supported type
     yet -- it's likely to need the same multi-image handling as `gallery`
@@ -36,7 +34,6 @@ defmodule ExJagaimoBlog.Images.Image do
     belongs_to :post, Post
     belongs_to :gallery, Gallery
     field :type, :string
-    field :draft_token, :string
     field :uuid, :string
     field :s3_key, :string
     field :alt_text, :string
@@ -61,7 +58,6 @@ defmodule ExJagaimoBlog.Images.Image do
       :post_id,
       :gallery_id,
       :type,
-      :draft_token,
       :uuid,
       :s3_key,
       :alt_text,

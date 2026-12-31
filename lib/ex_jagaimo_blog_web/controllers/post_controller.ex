@@ -2,16 +2,18 @@ defmodule ExJagaimoBlogWeb.PostController do
   use ExJagaimoBlogWeb, :controller
 
   alias ExJagaimoBlog.Blogs
-  alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Images
   import ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
   plug :put_blog_assign
-  plug :require_blog when action in [:new, :create, :edit, :update, :delete]
-  plug :require_authenticated_user when action in [:new, :create, :edit, :update, :delete]
-  plug :require_blog_author when action in [:new, :create, :edit, :update, :delete]
-  plug :reject_when_readonly when action in [:create, :update, :delete]
+  plug :require_blog when action in [:new, :edit, :update, :delete, :autosave, :drafts]
+
+  plug :require_authenticated_user
+       when action in [:new, :edit, :update, :delete, :autosave, :drafts]
+
+  plug :require_blog_author when action in [:new, :edit, :update, :delete, :autosave, :drafts]
+  plug :reject_when_readonly when action in [:new, :update, :delete, :autosave]
 
   def index(conn, params) do
     atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
@@ -26,6 +28,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     filtered_posts =
       Blogs.query_posts()
+      |> Blogs.only_published()
       |> Blogs.preload_post_associations()
       |> Blogs.reverse_chronological()
       |> Blogs.maybe_filter_post_by_blog(conn.assigns[:blog])
@@ -63,6 +66,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     post =
       Blogs.query_posts()
+      |> Blogs.only_published()
       |> Blogs.preload_post_associations()
       |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
@@ -77,39 +81,16 @@ defmodule ExJagaimoBlogWeb.PostController do
     render(conn, "feed.atom", posts: posts, blog: conn.assigns[:blog])
   end
 
+  # Immediately creates a real draft row and redirects into its edit
+  # page, rather than rendering a separate "new post" form -- this gives
+  # every draft a real post_id from the very first keystroke (for
+  # post_embed image uploads and autosave both), instead of the
+  # page-load-scoped draft_token the previous design used.
   def new(conn, _params) do
-    changeset = Blogs.change_post(%Post{})
+    {:ok, post} =
+      Blogs.create_draft_post(conn.assigns.blog.id, conn.assigns.current_scope.user.id)
 
-    render(conn, "new.html",
-      changeset: changeset,
-      draft_token: Ecto.UUID.generate(),
-      title: gettext("New post")
-    )
-  end
-
-  def create(conn, %{"post" => post_params} = params) do
-    post_params =
-      post_params
-      |> Map.put("blog_id", conn.assigns.blog.id)
-      |> Map.put("user_id", conn.assigns.current_scope.user.id)
-
-    case Blogs.create_post(post_params) do
-      {:ok, post} ->
-        maybe_reassign_draft_post_embeds(post, params["draft_token"])
-        Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
-
-        conn
-        |> put_flash(:info, "Post created successfully.")
-        |> redirect(to: ~p"/posts/#{post}")
-
-      {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, "new.html",
-          changeset: changeset,
-          tags_input: Map.get(post_params, "tags", ""),
-          draft_token: params["draft_token"] || Ecto.UUID.generate(),
-          title: gettext("New post")
-        )
-    end
+    redirect(conn, to: ~p"/posts/#{post}/edit")
   end
 
   def edit(conn, %{"id" => id}) do
@@ -173,22 +154,41 @@ defmodule ExJagaimoBlogWeb.PostController do
     |> redirect(to: ~p"/posts")
   end
 
-  # Only a post created with a draft token could have any draft-scoped
-  # post_embed images to reassign -- one submitted without a draft_token
-  # param (shouldn't normally happen; new.html.heex always renders one)
-  # has nothing to scope the reassignment query by, so there's nothing to
-  # do (the post simply has no post_embed images yet).
-  defp maybe_reassign_draft_post_embeds(post, draft_token) when is_binary(draft_token) do
-    Images.reassign_draft_post_embeds(post, draft_token)
+  # Background autosave while drafting (or editing an already-published
+  # post) -- no flash, no redirect, no search reindex, and title/story
+  # aren't required (see Blogs.autosave_post/2). JSON response only
+  # because this is called from assets/js/tiptap_editor.js's debounced
+  # fetch(), not a form submission.
+  def autosave(conn, %{"id" => id, "post" => post_params}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    case Blogs.autosave_post(post, post_params) do
+      {:ok, _post} ->
+        json(conn, %{ok: true})
+
+      {:error, %Ecto.Changeset{}} ->
+        conn |> put_status(:unprocessable_entity) |> json(%{ok: false})
+    end
   end
 
-  defp maybe_reassign_draft_post_embeds(_post, _draft_token), do: :ok
+  # "My Drafts": a logged-in author's own not-yet-published posts for
+  # this blog.
+  def drafts(conn, _params) do
+    posts =
+      Blogs.list_draft_posts_for_user(conn.assigns.blog.id, conn.assigns.current_scope.user.id)
+
+    render(conn, "drafts.html", posts: posts, title: gettext("My drafts"))
+  end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
 
   defp reject_when_readonly(conn, _opts),
     do: ExJagaimoBlogWeb.Plugs.ReadonlyGuard.reject_if_enabled(conn, ~p"/posts")
 
+  defp edit_post_title(%{title: title}) when title in [nil, ""], do: gettext("New post")
   defp edit_post_title(post), do: gettext("Edit post: %{post_title}", post_title: post.title)
 
   # A request for e.g. /archive/2010.atom or /archive/tags/Food.atom still
