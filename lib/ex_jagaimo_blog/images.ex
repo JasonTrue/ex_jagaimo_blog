@@ -7,6 +7,7 @@ defmodule ExJagaimoBlog.Images do
   import Ecto.Query
 
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Repo
@@ -181,6 +182,25 @@ defmodule ExJagaimoBlog.Images do
 
   defp enqueue_delete(%Image{id: id}) do
     %{image_id: id} |> DeleteImageWorker.new() |> Oban.insert()
+  end
+
+  @doc """
+  Reassigns every `post_embed` image scoped by `draft_token` (uploaded
+  while `post` was still an unsaved draft) to `post`'s real id, and clears
+  their `draft_token` -- called once `PostController.create/2` succeeds.
+  No S3 key change is needed (`path_for/4` never embeds `post_id`), this
+  is purely a DB association fix.
+  """
+  def reassign_draft_post_embeds(%Post{id: post_id, blog_id: blog_id}, draft_token)
+      when is_binary(draft_token) do
+    Image
+    |> where(
+      [i],
+      i.blog_id == ^blog_id and i.type == "post_embed" and i.draft_token == ^draft_token
+    )
+    |> Repo.update_all(set: [post_id: post_id, draft_token: nil])
+
+    :ok
   end
 
   @doc """

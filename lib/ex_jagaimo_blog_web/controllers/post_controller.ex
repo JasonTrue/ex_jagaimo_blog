@@ -95,7 +95,8 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     case Blogs.create_post(post_params) do
       {:ok, post} ->
-        maybe_enqueue_removed_post_embeds(conn.assigns.blog, post.story, params["draft_token"])
+        maybe_reassign_draft_post_embeds(post, params["draft_token"])
+        Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
 
         conn
         |> put_flash(:info, "Post created successfully.")
@@ -173,14 +174,15 @@ defmodule ExJagaimoBlogWeb.PostController do
   end
 
   # Only a post created with a draft token could have any draft-scoped
-  # post_embed images to clean up -- one submitted without a draft_token
+  # post_embed images to reassign -- one submitted without a draft_token
   # param (shouldn't normally happen; new.html.heex always renders one)
-  # has nothing to scope the cleanup query by, so there's nothing to do.
-  defp maybe_enqueue_removed_post_embeds(blog, story, draft_token) when is_binary(draft_token) do
-    Images.enqueue_removed_post_embeds(blog, story, draft_token: draft_token)
+  # has nothing to scope the reassignment query by, so there's nothing to
+  # do (the post simply has no post_embed images yet).
+  defp maybe_reassign_draft_post_embeds(post, draft_token) when is_binary(draft_token) do
+    Images.reassign_draft_post_embeds(post, draft_token)
   end
 
-  defp maybe_enqueue_removed_post_embeds(_blog, _story, _draft_token), do: :ok
+  defp maybe_reassign_draft_post_embeds(_post, _draft_token), do: :ok
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
 
