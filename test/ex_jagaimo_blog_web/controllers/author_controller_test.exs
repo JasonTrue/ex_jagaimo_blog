@@ -30,7 +30,7 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
         |> html_response(200)
 
       assert html =~ "About Jamie Author"
-      assert html =~ "Other posts by Jamie Author"
+      assert html =~ "Recent posts by Jamie Author"
     end
 
     test "lists this author's posts on the current blog", %{conn: conn} do
