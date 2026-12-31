@@ -189,4 +189,107 @@ defmodule ExJagaimoBlog.BlogsTest do
              ).google_analytics
     end
   end
+
+  describe "privacy/legal fields" do
+    test "company_name, company_address, privacy_contact_email, and jurisdiction are castable and persist" do
+      attrs = %{
+        name: "A blog",
+        host: "example.com",
+        company_name: "Example Press K.K.",
+        company_address: "1-1 Example, Shibuya-ku, Tokyo",
+        privacy_contact_email: "privacy@example.com",
+        jurisdiction: "Japan"
+      }
+
+      assert {:ok, blog} = Blogs.create_blog(attrs)
+      assert blog.company_name == "Example Press K.K."
+      assert blog.company_address == "1-1 Example, Shibuya-ku, Tokyo"
+      assert blog.privacy_contact_email == "privacy@example.com"
+      assert blog.jurisdiction == "Japan"
+    end
+
+    test "all four are optional" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog"})
+      assert changeset.valid?
+    end
+
+    test "rejects a privacy_contact_email that isn't a plausible email address" do
+      changeset =
+        Blog.changeset(%Blog{}, %{name: "A blog", privacy_contact_email: "not an email"})
+
+      refute changeset.valid?
+      assert "must be a valid email address" in errors_on(changeset).privacy_contact_email
+    end
+
+    test "is valid when privacy_contact_email is left blank" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", privacy_contact_email: ""})
+      assert changeset.valid?
+    end
+  end
+
+  describe "cookie_consent_enabled" do
+    test "defaults to false" do
+      {:ok, blog} = Blogs.create_blog(%{name: "A blog"})
+      assert blog.cookie_consent_enabled == false
+    end
+
+    test "can be opted into independently of google_analytics" do
+      {:ok, blog} =
+        Blogs.create_blog(%{
+          name: "A blog",
+          cookie_consent_enabled: true,
+          company_address: "1-1 Example, Shibuya-ku, Tokyo",
+          privacy_contact_email: "privacy@example.com",
+          jurisdiction: "Japan"
+        })
+
+      assert blog.cookie_consent_enabled == true
+      assert blog.google_analytics in [nil, ""]
+    end
+
+    test "requires company_address, privacy_contact_email, and jurisdiction when enabled" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", cookie_consent_enabled: true})
+
+      refute changeset.valid?
+      errors = errors_on(changeset)
+      assert "can't be blank" in errors.company_address
+      assert "can't be blank" in errors.privacy_contact_email
+      assert "can't be blank" in errors.jurisdiction
+    end
+
+    test "those three fields stay optional when not enabled" do
+      changeset = Blog.changeset(%Blog{}, %{name: "A blog", cookie_consent_enabled: false})
+      assert changeset.valid?
+    end
+
+    test "is valid when enabled and all three contact fields are present" do
+      changeset =
+        Blog.changeset(%Blog{}, %{
+          name: "A blog",
+          cookie_consent_enabled: true,
+          company_address: "1-1 Example, Shibuya-ku, Tokyo",
+          privacy_contact_email: "privacy@example.com",
+          jurisdiction: "Japan"
+        })
+
+      assert changeset.valid?
+    end
+  end
+
+  describe "cookie_consent_required?/1" do
+    test "is false when neither google_analytics nor cookie_consent_enabled is set" do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
+      refute Blog.cookie_consent_required?(blog)
+    end
+
+    test "is true when google_analytics is set" do
+      blog = insert(:blog, google_analytics: "G-ABC1234567", cookie_consent_enabled: false)
+      assert Blog.cookie_consent_required?(blog)
+    end
+
+    test "is true when cookie_consent_enabled is set, even without google_analytics" do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: true)
+      assert Blog.cookie_consent_required?(blog)
+    end
+  end
 end

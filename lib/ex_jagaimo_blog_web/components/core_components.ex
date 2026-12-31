@@ -28,6 +28,7 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   """
   use Phoenix.Component
   use Gettext, backend: ExJagaimoBlogWeb.Gettext
+  use ExJagaimoBlogWeb, :verified_routes
 
   alias Phoenix.LiveView.JS
 
@@ -626,5 +627,28 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   """
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
+  end
+
+  @doc """
+  The cookie-consent accept/reject form: posts to `CookieConsentController`,
+  which sets the `cookie_consent` cookie and redirects back to
+  `:return_to`. Shared by the banner in root.html.heex and the Cookie
+  Policy page (the latter is how a visitor who dismissed the banner can
+  still change their mind later).
+  """
+  attr :return_to, :string, required: true
+
+  def cookie_consent_form(assigns) do
+    ~H"""
+    <.form for={%{}} as={:cookie_consent} action={~p"/cookie-consent"} method="post" class="flex items-center gap-2 flex-wrap">
+      <input type="hidden" name="return_to" value={@return_to} />
+      <button type="submit" name="status" value="rejected" class="btn btn-sm btn-ghost">
+        {dgettext("legal", "Reject non-essential cookies")}
+      </button>
+      <button type="submit" name="status" value="accepted" class="btn btn-sm btn-primary">
+        {dgettext("legal", "Accept non-essential cookies")}
+      </button>
+    </.form>
+    """
   end
 end

@@ -1,0 +1,119 @@
+<div class="prose max-w-3xl mx-auto p-4">
+  <h1>{dgettext("legal", "Privacy Policy for %{blog_name}", blog_name: @blog.name)}</h1>
+
+  <h2>{dgettext("legal", "Who we are")}</h2>
+  <p>
+    {dgettext("legal", "%{controller_name} (\"we\", \"us\", \"our\") operates %{blog_name}.",
+      controller_name: controller_name(@blog),
+      blog_name: @blog.name
+    )}
+    <%= if present?(@blog.company_address) do %>
+      {dgettext("legal", "Our registered address is: %{address}.", address: @blog.company_address)}
+    <% end %>
+  </p>
+
+  <h2>{dgettext("legal", "Personal data we collect")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "If you are an author or administrator with an account on this site, we collect your name and email address to manage your account and attribute the posts you publish."
+    )}
+  </p>
+  <p>
+    {dgettext(
+      "legal",
+      "%{blog_name} does not require visitors to create an account or submit personal data in order to read it. Any data we collect about visitors is limited to cookies -- see our",
+      blog_name: @blog.name
+    )}
+    <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
+  </p>
+
+  <h2>{dgettext("legal", "How we use your data, and our legal basis for doing so")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "We process author/administrator account data to provide the account you've asked for, and based on our legitimate interest in operating this site."
+    )}
+  </p>
+  <p :if={present?(@blog.google_analytics)}>
+    {dgettext(
+      "legal",
+      "We process visitor analytics data only with your consent, which you can give or withdraw at any time -- see our"
+    )}
+    <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
+  </p>
+
+  <h2>{dgettext("legal", "Who we share data with")}</h2>
+  <ul>
+    <li>
+      {dgettext(
+        "legal",
+        "Amazon Web Services (AWS), which hosts images uploaded to this site."
+      )}
+    </li>
+    <li :if={present?(@blog.google_analytics)}>
+      {dgettext(
+        "legal",
+        "Google LLC, via Google Analytics, if you've consented to analytics cookies -- see our"
+      )}
+      <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
+    </li>
+  </ul>
+
+  <h2>{dgettext("legal", "How long we keep your data")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "We keep account data for as long as your account remains active. Cookie data is kept for no longer than described in our"
+    )}
+    <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
+  </p>
+
+  <h2>{dgettext("legal", "International transfers")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "Some of the organizations listed above may process data outside your country, including outside the European Economic Area. Where they do, they rely on appropriate safeguards, such as Standard Contractual Clauses."
+    )}
+  </p>
+
+  <h2>{dgettext("legal", "Your rights")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "Depending on where you live, you may have the right to access, correct, or delete your personal data, to receive a copy of it, to object to or restrict our use of it, and to withdraw any consent you've given at any time."
+    )}
+    <%= if present?(@blog.privacy_contact_email) do %>
+      {dgettext("legal", "To exercise these rights, contact us at %{email}.",
+        email: @blog.privacy_contact_email
+      )}
+    <% end %>
+    {dgettext(
+      "legal",
+      "You also have the right to lodge a complaint with your local data protection authority."
+    )}
+  </p>
+
+  <h2>{dgettext("legal", "Children's privacy")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "This site is not directed at children, and we do not knowingly collect personal data from children."
+    )}
+  </p>
+
+  <%= if present?(@blog.jurisdiction) do %>
+    <h2>{dgettext("legal", "Governing law")}</h2>
+    <p>
+      {dgettext("legal", "This policy is governed by the laws of %{jurisdiction}.",
+        jurisdiction: @blog.jurisdiction
+      )}
+    </p>
+  <% end %>
+
+  <h2>{dgettext("legal", "Changes to this policy")}</h2>
+  <p>
+    {dgettext("legal", "We may update this policy from time to time.")}
+    {dgettext("legal", "This policy was auto-generated on %{date}.", date: generated_on())}
+  </p>
+</div>
