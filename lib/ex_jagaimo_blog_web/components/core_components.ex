@@ -638,6 +638,10 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   """
   attr :return_to, :string, required: true
 
+  attr :current_status, :string,
+    default: nil,
+    doc: "the visitor's current cookie_consent cookie value (\"accepted\", \"rejected\", or nil)"
+
   def cookie_consent_form(assigns) do
     ~H"""
     <.form for={%{}} as={:cookie_consent} action={~p"/cookie-consent"} method="post" class="flex items-center gap-2 flex-wrap">
@@ -645,9 +649,23 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
       <button type="submit" name="status" value="rejected" class="btn btn-sm btn-ghost">
         {dgettext("legal", "Reject non-essential cookies")}
       </button>
+      <span
+        :if={@current_status == "rejected"}
+        role="img"
+        aria-label={dgettext("legal", "Currently selected")}
+        class="hero-check-circle-solid size-8 text-success"
+      >
+      </span>
       <button type="submit" name="status" value="accepted" class="btn btn-sm btn-primary">
         {dgettext("legal", "Accept non-essential cookies")}
       </button>
+      <span
+        :if={@current_status == "accepted"}
+        role="img"
+        aria-label={dgettext("legal", "Currently selected")}
+        class="hero-check-circle-solid size-8 text-success"
+      >
+      </span>
     </.form>
     """
   end

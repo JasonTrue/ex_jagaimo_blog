@@ -113,6 +113,19 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       assert html =~ ~s(action="/cookie-consent")
     end
 
+    test "marks the Accept button with a checkmark when consent was accepted", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=accepted")
+        |> get(~p"/privacy-policy")
+        |> html_response(200)
+
+      assert html =~ ~r{value="accepted".*?hero-check-circle-solid}s
+    end
+
     test "omits the cookie-consent form when cookie consent isn't required", %{conn: conn} do
       blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
 
@@ -171,6 +184,40 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
 
       assert html =~ "haven&#39;t made a choice"
+    end
+
+    test "marks the Accept button with a checkmark when consent was accepted", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=accepted")
+        |> get(~p"/cookie-policy")
+        |> html_response(200)
+
+      assert html =~ ~r{value="accepted".*?hero-check-circle-solid}s
+    end
+
+    test "marks the Reject button with a checkmark when consent was rejected", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=rejected")
+        |> get(~p"/cookie-policy")
+        |> html_response(200)
+
+      assert html =~ ~r{value="rejected".*?hero-check-circle-solid}s
+    end
+
+    test "shows no checkmark when no consent decision has been made", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      refute html =~ "hero-check-circle-solid"
     end
 
     test "shows the accepted status when the consent cookie is \"accepted\"", %{conn: conn} do

@@ -75,7 +75,10 @@
       )}
     </p>
     <p>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
-    <.cookie_consent_form return_to={~p"/cookie-policy"} />
+    <.cookie_consent_form
+      return_to={~p"/cookie-policy"}
+      current_status={@conn.assigns[:cookie_consent]}
+    />
   <% end %>
 
   <h2>{dgettext("legal", "How to control cookies")}</h2>

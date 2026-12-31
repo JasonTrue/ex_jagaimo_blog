@@ -76,7 +76,10 @@
       {dgettext("legal", "and")}
       <.link navigate={~p"/privacy-policy"} class="underline">{dgettext("legal", "Privacy Policy")}</.link>.
     </p>
-    <.cookie_consent_form return_to={@conn.request_path} />
+    <.cookie_consent_form
+      return_to={@conn.request_path}
+      current_status={@conn.assigns[:cookie_consent]}
+    />
   </div>
 <% end %>
 <.flash kind={:info} flash={@flash} />

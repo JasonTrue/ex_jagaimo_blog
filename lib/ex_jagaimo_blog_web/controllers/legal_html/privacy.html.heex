@@ -121,7 +121,10 @@
       <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
     </p>
     <p>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
-    <.cookie_consent_form return_to={~p"/privacy-policy"} />
+    <.cookie_consent_form
+      return_to={~p"/privacy-policy"}
+      current_status={@conn.assigns[:cookie_consent]}
+    />
   <% end %>
 
   <h2>{dgettext("legal", "Changes to this policy")}</h2>
