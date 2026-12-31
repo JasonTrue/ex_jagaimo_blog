@@ -75,6 +75,8 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
   })
 }
 
-mountAllEditors().forEach(({editor, hiddenInput, form}) => {
+const editors = mountAllEditors()
+
+editors.forEach(({editor, hiddenInput, form}) => {
   if (form) setupUnsavedChangesGuard(form, editor, hiddenInput)
 })

@@ -53,6 +53,27 @@ const ImagePaste = {
 
     this.el.addEventListener("paste", this.handlePaste)
     this.updateDirtyState()
+
+    // A hook only mounts once its LiveView is actually connected, so this
+    // is a reliable "ready to upload" signal -- unlike the generic
+    // `.phx-connected` class, which PhoenixTest.Playwright's assert_has
+    // always requires to be on a *visible* element, something the
+    // post_embed mount's sr-only root never is (see ImageUploadLive's
+    // post_embed render clause). Marked on <body>, not this.el, so a
+    // feature test can wait on it regardless of this widget's own
+    // visibility.
+    if (this.el.hasAttribute("data-post-embed-upload")) {
+      document.body.setAttribute("data-post-embed-upload-ready", "true")
+    }
+
+    // Relays ImageUploadLive's server-pushed "image-ready" event (fired
+    // once an upload finishes) into a plain DOM CustomEvent, so vanilla-JS
+    // code elsewhere on the page (e.g. tiptap_editor.js, a separate
+    // LiveView process from this one) can react to it without needing its
+    // own phx-hook.
+    this.handleEvent("image-ready", ({url, alt}) => {
+      this.el.dispatchEvent(new CustomEvent("image-ready", { detail: { url, alt }, bubbles: true }))
+    })
   },
 
   updated() {
@@ -70,6 +91,10 @@ const ImagePaste = {
   destroyed() {
     this.el.removeEventListener("paste", this.handlePaste)
     window.__dirtyImageUploads.delete(this.el.id)
+
+    if (this.el.hasAttribute("data-post-embed-upload")) {
+      document.body.removeAttribute("data-post-embed-upload-ready")
+    }
   }
 }
 

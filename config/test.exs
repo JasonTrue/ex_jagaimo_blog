@@ -13,10 +13,21 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
   pool: Ecto.Adapters.SQL.Sandbox
 
 # server: true so PhoenixTest.Playwright's real browser (a separate OS
-# process) has something listening on port 4002 to drive.
+# process) has something listening on port 4002 to drive. check_origin is
+# a static allowlist, not prod's DB-backed MFA (BlogHelper.valid_origin?/1)
+# -- that MFA runs a query, and a websocket upgrade's check_origin call
+# happens outside the normal Plug pipeline, before Phoenix.Ecto.SQL.Sandbox
+# has a chance to allow the connecting process access to this test's
+# sandboxed DB connection, so it would raise a DBConnection.OwnershipError
+# for every socket connection, same-origin ones included. "localhost:4002"
+# covers ordinary feature tests; the post-embed-test.example.com entry
+# covers ExJagaimoBlogWeb.Features.ImageUploadTest's one test that visits a
+# blog by its own (not localhost) host, needed for /posts/new to resolve a
+# blog at all -- see that test for why.
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   http: [port: 4002],
   server: true,
+  check_origin: ["//localhost:4002", "//post-embed-test.example.com.localtest.me:4002"],
   domain_opts: [
     host_suffix: ".localtest.me",
     optional_suffixes: [".localtest.me"]
@@ -53,3 +64,9 @@ config :ex_jagaimo_blog,
 
 # Tests shouldn't make real network calls to a search index.
 config :ex_jagaimo_blog, ExJagaimoBlog.Search, enabled: false
+
+# testing: :manual -- jobs are enqueued as normal DB rows but never picked
+# up by a running queue, so a test asserts on what got enqueued (via
+# Oban.Testing) and/or drains it explicitly, instead of racing a real
+# background processor.
+config :ex_jagaimo_blog, Oban, testing: :manual

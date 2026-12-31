@@ -14,6 +14,11 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
   migration_timestamps: [type: :utc_datetime],
   migration_source: "phx_schema_migrations"
 
+config :ex_jagaimo_blog, Oban,
+  engine: Oban.Engines.Basic,
+  repo: ExJagaimoBlog.Repo,
+  queues: [images: 5]
+
 # We only use Swoosh's Local/Test/SMTP adapters, none of which call out to
 # an email-provider HTTP API, so the api_client (which would need Hackney
 # or Finch as an HTTP client) can be disabled entirely.

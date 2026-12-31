@@ -24,6 +24,20 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     * `"type"` -- one of `ExJagaimoBlog.Images.Image.types/0`
     * `"slug"` -- the owning Post/Gallery's slug, when one already exists
     * `"post_id"` -- for `post_embed` uploads, once the post has been saved
+    * `"draft_token"` -- for `post_embed` uploads on a not-yet-saved post,
+      instead of `"post_id"` (there's no real post to point at yet). A
+      client-held id scoping the listing/creation of images to that one
+      in-progress draft. See `ExJagaimoBlogWeb.PostController.new/2`.
+
+  `post_embed` renders headless (visually hidden, `class="sr-only"`): the
+  TipTap editor itself owns the "Insert image" affordance (a toolbar
+  button that clicks this component's hidden file input, plus direct
+  paste/drop onto the editor -- see `assets/js/tiptap_editor.js`), so
+  there's no gallery, alt text, or active-toggle UI to show here for this
+  type, just the upload mechanics. When an upload completes,
+  `handle_progress/3` pushes an `"image-ready"` client event (relayed by
+  the `ImagePaste` hook into a plain `image-ready` DOM CustomEvent) so the
+  editor can insert the image immediately with no extra click.
   """
   use ExJagaimoBlogWeb, :live_view
 
@@ -54,8 +68,9 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
+          draft_token: session["draft_token"],
           gallery: gallery,
-          images: list_images(gallery, blog.id, type),
+          images: list_images(gallery, blog.id, type, session["post_id"], session["draft_token"]),
           alt_text_state: %{},
           delete_errors: %{},
           pending_delete_id: nil,
@@ -111,12 +126,12 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   defp default_gallery_for(_other_type, _blog, _user), do: nil
 
-  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type) do
+  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type, _post_id, _draft_token) do
     Images.list_images_for_gallery(gallery.id)
   end
 
-  defp list_images(nil, blog_id, type) do
-    Images.list_images_for(blog_id, type: type)
+  defp list_images(nil, blog_id, type, post_id, draft_token) do
+    Images.list_images_for(blog_id, type: type, post_id: post_id, draft_token: draft_token)
   end
 
   defp single_active_gallery?(%Galleries.Gallery{single_active: true}), do: true
@@ -229,7 +244,15 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       image ->
         {:ok, _image} = activation_fn.(image)
 
-        images = list_images(socket.assigns.gallery, socket.assigns.blog.id, socket.assigns.type)
+        images =
+          list_images(
+            socket.assigns.gallery,
+            socket.assigns.blog.id,
+            socket.assigns.type,
+            socket.assigns.post_id,
+            socket.assigns.draft_token
+          )
+
         assign(socket, images: images)
     end
   end
@@ -333,6 +356,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         user_id: socket.assigns.user.id,
         blog_id: socket.assigns.blog.id,
         post_id: socket.assigns.post_id,
+        draft_token: socket.assigns.draft_token,
         gallery_id: socket.assigns.gallery && socket.assigns.gallery.id,
         type: socket.assigns.type,
         uuid: result.uuid,
@@ -345,6 +369,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
             socket
             |> assign(images: [image | socket.assigns.images], upload_error: nil)
             |> seed_alt_text_state()
+            |> maybe_push_image_ready(image)
 
           {:noreply, socket}
 
@@ -371,6 +396,29 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
   def render(%{authorized?: false} = assigns) do
     ~H"""
     <p class="text-error">You are not authorized to upload images here.</p>
+    """
+  end
+
+  def render(%{type: "post_embed"} = assigns) do
+    ~H"""
+    <div>
+      <div
+        id={"image-upload-#{@blog.id}-#{@type}"}
+        data-post-embed-upload
+        phx-hook="ImagePaste"
+        data-dirty={to_string(dirty?(assigns))}
+        class="sr-only"
+      >
+        <form id={"image-upload-form-#{@blog.id}-#{@type}"} phx-change="validate">
+          <.live_file_input upload={@uploads.image} aria-label={"Upload #{@type}"} />
+        </form>
+      </div>
+
+      <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
+        {error_to_string(err)}
+      </p>
+      <p :if={@upload_error} class="text-error text-sm">{@upload_error}</p>
+    </div>
     """
   end
 
@@ -495,6 +543,15 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     </div>
     """
   end
+
+  defp maybe_push_image_ready(%{assigns: %{type: "post_embed", blog: blog}} = socket, image) do
+    push_event(socket, "image-ready", %{
+      url: Images.public_url(image, blog),
+      alt: image.alt_text || ""
+    })
+  end
+
+  defp maybe_push_image_ready(socket, _image), do: socket
 
   defp alt_text_state_for_render(alt_text_state, image) do
     Map.get(alt_text_state, to_string(image.id), %{

@@ -51,3 +51,22 @@
 .readonly-restored-toast-icon {
   animation: readonly-restored-icon-launch 1.2s ease-in forwards;
 }
+
+/* tiptap_editor.js's floating "Edit alt text" icon, for an image that has
+   no alt text yet -- same reasoning as readonly-toast-sparkle-pulse above:
+   Tailwind's built-in animate-pulse only pulses opacity, which is too
+   subtle to notice at this icon's size, so this is a custom keyframe
+   animation instead. */
+@keyframes alt-text-icon-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+.alt-text-icon-missing {
+  animation: alt-text-icon-pulse 1.2s ease-in-out infinite;
+}

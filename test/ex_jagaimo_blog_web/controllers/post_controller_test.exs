@@ -322,6 +322,88 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert post.user_id == user.id
       assert post.blog_id == blog.id
     end
+
+    test "the new post page offers an image upload scoped by a draft token", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      html = html_response(get(conn, ~p"/posts/new"), 200)
+
+      assert html =~ "image-upload"
+      assert [[_match, draft_token]] = Regex.scan(~r/name="draft_token" value="([^"]+)"/, html)
+      assert {:ok, _} = Ecto.UUID.cast(draft_token)
+    end
+
+    test "a failed post creation re-renders the new page with the same draft token", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      submitted_token = Ecto.UUID.generate()
+
+      create_conn =
+        post(conn, ~p"/posts", %{
+          "draft_token" => submitted_token,
+          "post" => %{"title" => "", "story" => ""}
+        })
+
+      html = html_response(create_conn, 200)
+      assert html =~ ~s(name="draft_token" value="#{submitted_token}")
+    end
+
+    test "saving a new post enqueues deleting draft-scoped images it never used", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      draft_token = Ecto.UUID.generate()
+
+      {:ok, kept} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          draft_token: draft_token
+        })
+
+      {:ok, removed} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          draft_token: draft_token
+        })
+
+      story = "<img src=\"#{ExJagaimoBlog.Images.public_url(kept, blog)}\">"
+
+      create_conn =
+        post(conn, ~p"/posts", %{
+          "draft_token" => draft_token,
+          "post" => %{"title" => "A post with one image", "story" => story}
+        })
+
+      assert redirected_to(create_conn) =~ "/posts/"
+
+      assert_enqueued(
+        worker: ExJagaimoBlog.Images.DeleteImageWorker,
+        args: %{image_id: removed.id}
+      )
+
+      refute_enqueued(
+        worker: ExJagaimoBlog.Images.DeleteImageWorker,
+        args: %{image_id: kept.id}
+      )
+    end
   end
 
   describe "edit post" do
@@ -345,6 +427,55 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     } do
       conn = put(conn, ~p"/posts/#{post}", post: %{"title" => ""})
       assert html_response(conn, 200) =~ "<title>Edit post: #{post.title}</title>"
+    end
+
+    test "saving a story with an image removed enqueues deleting it from the provider", %{
+      conn: conn,
+      blog: blog,
+      post: post
+    } do
+      user = post.user
+
+      {:ok, kept} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      {:ok, removed} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      new_story = "<p>hello</p><img src=\"#{ExJagaimoBlog.Images.public_url(kept, blog)}\">"
+
+      conn = put(conn, ~p"/posts/#{post}", post: %{"story" => new_story})
+      assert redirected_to(conn) == ~p"/posts/#{post}"
+
+      assert_enqueued(
+        worker: ExJagaimoBlog.Images.DeleteImageWorker,
+        args: %{image_id: removed.id}
+      )
+
+      refute_enqueued(
+        worker: ExJagaimoBlog.Images.DeleteImageWorker,
+        args: %{image_id: kept.id}
+      )
+    end
+
+    test "offers an image upload scoped by the post's own id, not a draft token", %{
+      conn: conn,
+      post: post
+    } do
+      html = html_response(get(conn, ~p"/posts/#{post}/edit"), 200)
+
+      assert html =~ "image-upload"
+      refute html =~ "draft_token"
     end
   end
 

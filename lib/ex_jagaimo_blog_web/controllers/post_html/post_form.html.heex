@@ -1,4 +1,6 @@
 <.form :let={f} for={@changeset} action={@action} class="space-y-4">
+  <input :if={@draft_token} type="hidden" name="draft_token" value={@draft_token} />
+
   <div :if={@changeset.action} class="alert alert-error">
     <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
@@ -12,12 +14,37 @@
   <div>
     <label for="post_story" class="label mb-1">Story</label>
     <%= hidden_input f, :story, id: "post_story" %>
-    <div data-tiptap-editor data-tiptap-target="#post_story"></div>
+    <div data-tiptap-editor data-tiptap-target="#post_story" data-tiptap-image-upload="true"></div>
     <%= error_tag f, :story %>
   </div>
 
   <.button>Save</.button>
 </.form>
+
+<!--
+  Kept as a sibling of the form above, not nested inside it: ImageUploadLive
+  renders its own <form phx-change="validate">, and HTML doesn't allow a
+  nested form -- the browser's parser resolves that by closing the *outer*
+  form at the inner form's closing tag (both end tags target the single
+  form-element pointer the spec tracks), which would silently strand the
+  Save button outside any form.
+
+  Renders headless (sr-only) -- see ImageUploadLive's post_embed render
+  clause. The Story editor's own "Insert image" toolbar button, and direct
+  paste/drop onto it, are the only way images reach this upload mount; see
+  assets/js/tiptap_editor.js.
+-->
+{live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+  id: "image-upload-post-embed-#{@post && @post.id}-#{@draft_token}",
+  session: %{
+    "user_id" => @conn.assigns.current_scope.user.id,
+    "blog_id" => @conn.assigns.blog.id,
+    "type" => "post_embed",
+    "slug" => @post && @post.slug,
+    "post_id" => @post && @post.id,
+    "draft_token" => @draft_token
+  }
+)}
 
 <dialog id="unsaved-changes-modal" class="modal">
   <div class="modal-box">

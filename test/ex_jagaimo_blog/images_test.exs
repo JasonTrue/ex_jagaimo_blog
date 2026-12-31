@@ -195,6 +195,34 @@ defmodule ExJagaimoBlog.ImagesTest do
       assert [%Image{id: id}] = Images.list_images_for(post.blog_id, post_id: post.id)
       assert id == embedded.id
     end
+
+    test "lists images for a not-yet-saved post, scoped by draft_token" do
+      user = insert(:user)
+      blog = insert(:blog)
+      draft_token = Ecto.UUID.generate()
+      other_draft_token = Ecto.UUID.generate()
+
+      {:ok, drafted} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: draft_token,
+          type: "post_embed"
+        })
+
+      {:ok, _other_draft} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: other_draft_token,
+          type: "post_embed"
+        })
+
+      assert [%Image{id: id}] =
+               Images.list_images_for(blog.id, draft_token: draft_token)
+
+      assert id == drafted.id
+    end
   end
 
   describe "create_image/1 auto-activation" do
@@ -533,6 +561,86 @@ defmodule ExJagaimoBlog.ImagesTest do
 
       assert Images.public_url(image, blog) ==
                "https://my-bucket.s3.ap-northeast-1.amazonaws.com/uploads/1/2/favicon/abc"
+    end
+  end
+
+  describe "enqueue_removed_post_embeds/3" do
+    test "enqueues deletion of a post's embedded images no longer referenced in its story" do
+      user = insert(:user)
+      blog = insert(:blog)
+      post = insert(:post, blog: blog, user: user)
+
+      {:ok, kept} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      {:ok, removed} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      story = "<p>hello</p><img src=\"#{Images.public_url(kept, blog)}\">"
+
+      Images.enqueue_removed_post_embeds(blog, story, post_id: post.id)
+
+      assert_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: removed.id})
+      refute_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: kept.id})
+    end
+
+    test "scopes by draft_token instead, for a not-yet-saved post" do
+      user = insert(:user)
+      blog = insert(:blog)
+      draft_token = Ecto.UUID.generate()
+
+      {:ok, kept} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          draft_token: draft_token
+        })
+
+      {:ok, removed} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          draft_token: draft_token
+        })
+
+      story = "<img src=\"#{Images.public_url(kept, blog)}\">"
+
+      Images.enqueue_removed_post_embeds(blog, story, draft_token: draft_token)
+
+      assert_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: removed.id})
+      refute_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: kept.id})
+    end
+
+    test "enqueues nothing when every embedded image is still referenced" do
+      user = insert(:user)
+      blog = insert(:blog)
+      post = insert(:post, blog: blog, user: user)
+
+      {:ok, image} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      story = "<img src=\"#{Images.public_url(image, blog)}\">"
+
+      Images.enqueue_removed_post_embeds(blog, story, post_id: post.id)
+
+      refute_enqueued(worker: Images.DeleteImageWorker)
     end
   end
 end

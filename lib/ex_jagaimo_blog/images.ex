@@ -10,6 +10,7 @@ defmodule ExJagaimoBlog.Images do
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Repo
+  alias ExJagaimoBlog.Images.DeleteImageWorker
   alias ExJagaimoBlog.Images.Image
   alias ExJagaimoBlog.Images.Sts
 
@@ -144,14 +145,56 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Lists images for a blog, optionally filtered by `:type` and/or `:post_id`,
-  most recently uploaded first.
+  Enqueues background deletion (see `ExJagaimoBlog.Images.DeleteImageWorker`)
+  of every `post_embed` image scoped by `opts` (`post_id: id` for an
+  existing post, `draft_token: token` for a not-yet-saved one) whose
+  `public_url/2` is no longer referenced anywhere in `story_html`.
+
+  Meant to be called once a post is actually saved (`PostController`'s
+  `create/2`/`update/2`), not on every live edit in the browser -- an
+  in-progress, unsaved edit that removes an image should never delete the
+  S3 object still backing the post's current, published story.
+  """
+  def enqueue_removed_post_embeds(%Blog{} = blog, story_html, opts) do
+    case referenced_urls(story_html) do
+      :unknown ->
+        :ok
+
+      referenced ->
+        blog.id
+        |> list_images_for(Keyword.put(opts, :type, "post_embed"))
+        |> Enum.reject(&(public_url(&1, blog) in referenced))
+        |> Enum.each(&enqueue_delete/1)
+    end
+  end
+
+  # A story that fails to parse is treated as "can't tell what's still
+  # referenced" rather than "nothing is referenced" -- the latter would
+  # delete every embedded image's S3 object on a parse failure, which is
+  # far worse than just skipping cleanup for that save.
+  defp referenced_urls(story_html) do
+    case Floki.parse_fragment(story_html) do
+      {:ok, doc} -> doc |> Floki.attribute("img", "src") |> MapSet.new()
+      {:error, _reason} -> :unknown
+    end
+  end
+
+  defp enqueue_delete(%Image{id: id}) do
+    %{image_id: id} |> DeleteImageWorker.new() |> Oban.insert()
+  end
+
+  @doc """
+  Lists images for a blog, optionally filtered by `:type`, `:post_id`,
+  and/or `:draft_token` (for `post_embed` images uploaded before their
+  post was saved -- see `ExJagaimoBlog.Images.Image`), most recently
+  uploaded first.
   """
   def list_images_for(blog_id, opts \\ []) do
     Image
     |> where([i], i.blog_id == ^blog_id)
     |> maybe_filter(:type, opts[:type])
     |> maybe_filter(:post_id, opts[:post_id])
+    |> maybe_filter(:draft_token, opts[:draft_token])
     |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
   end
