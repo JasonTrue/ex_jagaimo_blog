@@ -17,6 +17,22 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
       assert html =~ "Jamie Author"
     end
 
+    test "titles the page About the author, and headers the post list", %{conn: conn} do
+      blog = insert(:blog, host: "foo.com")
+      author = insert(:user, name: "Jamie Author")
+      insert(:authorship, user: author, blog: blog)
+      insert(:post, blog: blog, user: author, title: "A post by Jamie")
+
+      html =
+        conn
+        |> Map.put(:host, "foo.com")
+        |> get(~p"/authors/#{author}")
+        |> html_response(200)
+
+      assert html =~ "About Jamie Author"
+      assert html =~ "Other posts by Jamie Author"
+    end
+
     test "lists this author's posts on the current blog", %{conn: conn} do
       blog = insert(:blog, host: "foo.com")
       author = insert(:user)

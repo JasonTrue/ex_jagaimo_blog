@@ -1,5 +1,5 @@
 <div class="max-w-3xl mx-auto p-4">
-  <h1 class="text-3xl font-bold pb-4"><%= @user.name %></h1>
+  <h1 class="text-3xl font-bold pb-4"><%= gettext("About %{name}", name: @user.name) %></h1>
 
   <div
     :if={@user.bio not in [nil, ""]}
@@ -8,6 +8,10 @@
   >
     <%= raw @user.bio %>
   </div>
+
+  <h2 class="text-xl font-bold pb-2">
+    <%= gettext("Other posts by %{name}", name: @user.name) %>
+  </h2>
 
   <%= if @posts == [] do %>
     <p class="text-base-content/70"><%= gettext("No posts yet.") %></p>
