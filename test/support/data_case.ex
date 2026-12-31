@@ -18,6 +18,8 @@ defmodule ExJagaimoBlog.DataCase do
 
   using do
     quote do
+      use Oban.Testing, repo: ExJagaimoBlog.Repo
+
       alias ExJagaimoBlog.Repo
 
       import Ecto

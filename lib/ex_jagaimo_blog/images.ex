@@ -10,6 +10,7 @@ defmodule ExJagaimoBlog.Images do
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Repo
+  alias ExJagaimoBlog.Images.DeleteImageWorker
   alias ExJagaimoBlog.Images.Image
   alias ExJagaimoBlog.Images.Sts
 
@@ -141,6 +142,45 @@ defmodule ExJagaimoBlog.Images do
 
   defp default_request_fn do
     Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
+  end
+
+  @doc """
+  Enqueues background deletion (see `ExJagaimoBlog.Images.DeleteImageWorker`)
+  of every `post_embed` image scoped by `opts` (`post_id: id` for an
+  existing post, `draft_token: token` for a not-yet-saved one) whose
+  `public_url/2` is no longer referenced anywhere in `story_html`.
+
+  Meant to be called once a post is actually saved (`PostController`'s
+  `create/2`/`update/2`), not on every live edit in the browser -- an
+  in-progress, unsaved edit that removes an image should never delete the
+  S3 object still backing the post's current, published story.
+  """
+  def enqueue_removed_post_embeds(%Blog{} = blog, story_html, opts) do
+    case referenced_urls(story_html) do
+      :unknown ->
+        :ok
+
+      referenced ->
+        blog.id
+        |> list_images_for(Keyword.put(opts, :type, "post_embed"))
+        |> Enum.reject(&(public_url(&1, blog) in referenced))
+        |> Enum.each(&enqueue_delete/1)
+    end
+  end
+
+  # A story that fails to parse is treated as "can't tell what's still
+  # referenced" rather than "nothing is referenced" -- the latter would
+  # delete every embedded image's S3 object on a parse failure, which is
+  # far worse than just skipping cleanup for that save.
+  defp referenced_urls(story_html) do
+    case Floki.parse_fragment(story_html) do
+      {:ok, doc} -> doc |> Floki.attribute("img", "src") |> MapSet.new()
+      {:error, _reason} -> :unknown
+    end
+  end
+
+  defp enqueue_delete(%Image{id: id}) do
+    %{image_id: id} |> DeleteImageWorker.new() |> Oban.insert()
   end
 
   @doc """

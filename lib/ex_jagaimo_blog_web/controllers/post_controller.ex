@@ -3,6 +3,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Post
+  alias ExJagaimoBlog.Images
   import ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
@@ -94,6 +95,8 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     case Blogs.create_post(post_params) do
       {:ok, post} ->
+        maybe_enqueue_removed_post_embeds(conn.assigns.blog, post.story, params["draft_token"])
+
         conn
         |> put_flash(:info, "Post created successfully.")
         |> redirect(to: ~p"/posts/#{post}")
@@ -140,6 +143,8 @@ defmodule ExJagaimoBlogWeb.PostController do
 
     case Blogs.update_post(post, post_params) do
       {:ok, post} ->
+        Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
+
         conn
         |> put_flash(:info, "Post updated successfully.")
         |> redirect(to: ~p"/posts/#{post}")
@@ -166,6 +171,16 @@ defmodule ExJagaimoBlogWeb.PostController do
     |> put_flash(:info, "Post deleted successfully.")
     |> redirect(to: ~p"/posts")
   end
+
+  # Only a post created with a draft token could have any draft-scoped
+  # post_embed images to clean up -- one submitted without a draft_token
+  # param (shouldn't normally happen; new.html.heex always renders one)
+  # has nothing to scope the cleanup query by, so there's nothing to do.
+  defp maybe_enqueue_removed_post_embeds(blog, story, draft_token) when is_binary(draft_token) do
+    Images.enqueue_removed_post_embeds(blog, story, draft_token: draft_token)
+  end
+
+  defp maybe_enqueue_removed_post_embeds(_blog, _story, _draft_token), do: :ok
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
 

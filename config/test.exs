@@ -64,3 +64,9 @@ config :ex_jagaimo_blog,
 
 # Tests shouldn't make real network calls to a search index.
 config :ex_jagaimo_blog, ExJagaimoBlog.Search, enabled: false
+
+# testing: :manual -- jobs are enqueued as normal DB rows but never picked
+# up by a running queue, so a test asserts on what got enqueued (via
+# Oban.Testing) and/or drains it explicitly, instead of racing a real
+# background processor.
+config :ex_jagaimo_blog, Oban, testing: :manual

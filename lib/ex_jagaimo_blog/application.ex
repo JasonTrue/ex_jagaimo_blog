@@ -9,6 +9,7 @@ defmodule ExJagaimoBlog.Application do
     children = [
       # Start the Ecto repository
       ExJagaimoBlog.Repo,
+      {Oban, Application.fetch_env!(:ex_jagaimo_blog, Oban)},
       {Finch, name: ExJagaimoBlog.Search.Finch},
       # Start the Telemetry supervisor
       ExJagaimoBlogWeb.Telemetry,

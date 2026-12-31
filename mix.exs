@@ -84,6 +84,7 @@ defmodule ExJagaimoBlog.MixProject do
        compile: false,
        depth: 1},
       {:jason, "~> 1.4"},
+      {:oban, "~> 2.24"},
       {:phoenix, "~> 1.7"},
       {:phoenix_ecto, "~> 4.1"},
       {:phoenix_html, "~> 4.0"},
