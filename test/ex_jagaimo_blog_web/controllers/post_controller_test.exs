@@ -479,6 +479,45 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ "image-upload"
       refute html =~ "draft_token"
     end
+
+    test "saving a post pings the WebSub hub for the blog's feed and archive atom urls", %{
+      conn: conn,
+      blog: blog,
+      post: post
+    } do
+      test_pid = self()
+
+      Application.put_env(:ex_jagaimo_blog, ExJagaimoBlog.WebSub, enabled: true)
+
+      Application.put_env(:ex_jagaimo_blog, :websub_request_fn, fn %Finch.Request{body: body},
+                                                                   _pool ->
+        send(test_pid, {:pinged, body})
+        {:ok, %Finch.Response{status: 204, body: ""}}
+      end)
+
+      on_exit(fn ->
+        Application.delete_env(:ex_jagaimo_blog, ExJagaimoBlog.WebSub)
+        Application.delete_env(:ex_jagaimo_blog, :websub_request_fn)
+      end)
+
+      conn = put(conn, ~p"/posts/#{post}", post: %{"title" => "An updated title"})
+      assert redirected_to(conn) == ~p"/posts/#{post}"
+
+      assert_receive {:pinged, body_a}, 500
+      assert_receive {:pinged, body_b}, 500
+
+      pinged_urls =
+        for body <- [body_a, body_b] do
+          %{"hub.topic" => topic} = URI.decode_query(body)
+          topic
+        end
+
+      assert Enum.sort(pinged_urls) ==
+               Enum.sort([
+                 "http://#{blog.host}/feed.atom",
+                 "http://#{blog.host}/archive.atom"
+               ])
+    end
   end
 
   describe "readonly mode" do
