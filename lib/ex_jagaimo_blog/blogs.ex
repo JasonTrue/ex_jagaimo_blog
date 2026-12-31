@@ -112,6 +112,10 @@ defmodule ExJagaimoBlog.Blogs do
     from post in post_query, where: post.blog_id == ^blog.id
   end
 
+  def filter_posts_by_user(post_query, %User{} = user) do
+    from post in post_query, where: post.user_id == ^user.id
+  end
+
   def reverse_chronological(query) do
     from post in query, order_by: [desc: :publish_at]
   end

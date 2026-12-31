@@ -44,6 +44,16 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html_response(conn, 200) =~
                ~s(<link rel="alternate" type="application/atom+xml" title="#{post.title}" href="/feed.atom">)
     end
+
+    test "each post links its author's name to the author's page", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/archive")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(href="/authors/#{post.user.id}")
+      assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
+    end
   end
 
   describe "archive atom feed" do
@@ -186,6 +196,16 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
 
       assert html_response(conn, 200) =~ "Tagged"
       assert html_response(conn, 200) =~ "Food"
+    end
+
+    test "links the author's name to the author's page", %{conn: conn} do
+      post = insert(:post, alternate_id: nil)
+
+      conn = get(conn, ~p"/posts/#{post.slug}")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(href="/authors/#{post.user.id}")
+      assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
     end
   end
 

@@ -292,4 +292,20 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert Blog.cookie_consent_required?(blog)
     end
   end
+
+  describe "filter_posts_by_user/2" do
+    test "returns only the given user's posts" do
+      author = insert(:user)
+      other_author = insert(:user)
+      post = insert(:post, user: author)
+      _other_post = insert(:post, user: other_author)
+
+      results =
+        Blogs.query_posts()
+        |> Blogs.filter_posts_by_user(author)
+        |> ExJagaimoBlog.Repo.all()
+
+      assert Enum.map(results, & &1.id) == [post.id]
+    end
+  end
 end
