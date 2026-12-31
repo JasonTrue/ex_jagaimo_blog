@@ -156,6 +156,14 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       assert html =~ "session"
     end
 
+    test "links to the Privacy Policy", %{conn: conn} do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      assert html =~ ~s(href="/privacy-policy")
+    end
+
     test "includes the Google Analytics cookies when google_analytics is set", %{conn: conn} do
       blog = insert(:blog, google_analytics: "G-ABC1234567")
 
