@@ -12,6 +12,7 @@ defmodule ExJagaimoBlog.Accounts.User do
     field :confirmed_at, :naive_datetime
     field :authenticated_at, :naive_datetime, virtual: true
     field :is_admin, :boolean, default: false
+    field :bio, :string
 
     timestamps()
   end
@@ -101,6 +102,14 @@ defmodule ExJagaimoBlog.Accounts.User do
     else
       changeset
     end
+  end
+
+  @doc """
+  A user changeset for editing the author biography shown on their
+  public author page.
+  """
+  def bio_changeset(user, attrs) do
+    cast(user, attrs, [:bio])
   end
 
   @doc """

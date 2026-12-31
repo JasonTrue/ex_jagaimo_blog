@@ -5,6 +5,7 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
     test "shows the author's name", %{conn: conn} do
       blog = insert(:blog, host: "foo.com")
       author = insert(:user, name: "Jamie Author")
+      insert(:authorship, user: author, blog: blog)
       insert(:post, blog: blog, user: author, title: "A post by Jamie")
 
       html =
@@ -19,6 +20,7 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
     test "lists this author's posts on the current blog", %{conn: conn} do
       blog = insert(:blog, host: "foo.com")
       author = insert(:user)
+      insert(:authorship, user: author, blog: blog)
       post = insert(:post, blog: blog, user: author, title: "Written by our author")
 
       html =
@@ -34,6 +36,7 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
       blog = insert(:blog, host: "foo.com")
       author = insert(:user)
       other_author = insert(:user)
+      insert(:authorship, user: author, blog: blog)
       insert(:post, blog: blog, user: author, title: "Written by our author")
       other_post = insert(:post, blog: blog, user: other_author, title: "Someone else's post")
 
@@ -47,9 +50,10 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
     end
 
     test "omits this author's posts on a different blog", %{conn: conn} do
-      insert(:blog, host: "foo.com")
+      blog = insert(:blog, host: "foo.com")
       other_blog = insert(:blog, host: "bar.com")
       author = insert(:user)
+      insert(:authorship, user: author, blog: blog)
       insert(:post, blog: other_blog, user: author, title: "Posted on the other blog")
 
       html =
@@ -72,6 +76,37 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
       assert redirected_to(conn) == ~p"/blogs"
     end
 
+    test "shows the author's biography when present", %{conn: conn} do
+      blog = insert(:blog, host: "foo.com")
+      author = insert(:user, bio: "<p>I like soup.</p>")
+      insert(:authorship, user: author, blog: blog)
+      insert(:post, blog: blog, user: author)
+
+      html =
+        conn
+        |> Map.put(:host, "foo.com")
+        |> get(~p"/authors/#{author}")
+        |> html_response(200)
+
+      assert html =~ "data-author-bio"
+      assert html =~ "I like soup."
+    end
+
+    test "omits the biography section when the author has no bio", %{conn: conn} do
+      blog = insert(:blog, host: "foo.com")
+      author = insert(:user, bio: nil)
+      insert(:authorship, user: author, blog: blog)
+      insert(:post, blog: blog, user: author)
+
+      html =
+        conn
+        |> Map.put(:host, "foo.com")
+        |> get(~p"/authors/#{author}")
+        |> html_response(200)
+
+      refute html =~ "data-author-bio"
+    end
+
     test "404s when the author doesn't exist", %{conn: conn} do
       insert(:blog, host: "foo.com")
 
@@ -79,6 +114,30 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
 
       assert_error_sent 404, fn ->
         get(conn, ~p"/authors/999999999")
+      end
+    end
+
+    test "404s when the user has no authorship for this blog", %{conn: conn} do
+      insert(:blog, host: "foo.com")
+      user = insert(:user)
+
+      conn = conn |> Map.put(:host, "foo.com")
+
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/authors/#{user}")
+      end
+    end
+
+    test "404s when the user has an authorship, but for a different blog", %{conn: conn} do
+      insert(:blog, host: "foo.com")
+      other_blog = insert(:blog, host: "bar.com")
+      user = insert(:user)
+      insert(:authorship, user: user, blog: other_blog)
+
+      conn = conn |> Map.put(:host, "foo.com")
+
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/authors/#{user}")
       end
     end
   end

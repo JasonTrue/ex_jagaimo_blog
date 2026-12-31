@@ -190,6 +190,37 @@ defmodule ExJagaimoBlog.Accounts do
     |> update_user_and_delete_all_tokens()
   end
 
+  @doc """
+  Returns a changeset for editing the user's biography.
+
+  ## Examples
+
+      iex> change_user_bio(user)
+      %Ecto.Changeset{data: %User{}}
+
+  """
+  def change_user_bio(user, attrs \\ %{}) do
+    User.bio_changeset(user, attrs)
+  end
+
+  @doc """
+  Updates the user's biography.
+
+  ## Examples
+
+      iex> update_user_bio(user, %{bio: "..."})
+      {:ok, %User{}}
+
+      iex> update_user_bio(user, %{bio: nil})
+      {:error, %Ecto.Changeset{}}
+
+  """
+  def update_user_bio(user, attrs) do
+    user
+    |> User.bio_changeset(attrs)
+    |> Repo.update()
+  end
+
   ## Session
 
   @doc """

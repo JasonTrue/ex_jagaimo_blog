@@ -23,4 +23,21 @@
 
     <.button>Change password</.button>
   </.form>
+
+  <h2 class="text-xl pb-2"><%= gettext("Biography") %></h2>
+
+  <.form :let={f} for={@bio_changeset} action={~p"/users/settings"} class="space-y-3">
+    <input type="hidden" name="action" value="update_bio" />
+
+    <div>
+      <label for="user_bio" class="label mb-1"><%= gettext("About you") %></label>
+      <%= hidden_input f, :bio, id: "user_bio" %>
+      <div data-tiptap-editor data-tiptap-target="#user_bio"></div>
+      <%= error_tag f, :bio %>
+    </div>
+
+    <.button>Save biography</.button>
+  </.form>
 </div>
+
+<script type="module" defer src={~p"/js/post_editor.js"}></script>

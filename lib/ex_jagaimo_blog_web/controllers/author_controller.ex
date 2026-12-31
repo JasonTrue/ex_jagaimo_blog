@@ -3,10 +3,12 @@ defmodule ExJagaimoBlogWeb.AuthorController do
   Shows an author's name and the posts they've written on the blog
   resolved from the current request's host -- an author who writes for
   more than one blog gets a separate page (and post list) per blog.
+
+  Only users with an authorship for that blog have a page here; anyone
+  else's id 404s, same as a post that doesn't exist.
   """
   use ExJagaimoBlogWeb, :controller
 
-  alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlog.Blogs
 
   import ExJagaimoBlogWeb.Helpers.BlogHelper
@@ -15,7 +17,7 @@ defmodule ExJagaimoBlogWeb.AuthorController do
   plug :require_blog
 
   def show(conn, %{"id" => id}) do
-    user = Accounts.get_user!(id)
+    user = Blogs.get_author!(id, conn.assigns.blog)
 
     posts =
       Blogs.query_posts()

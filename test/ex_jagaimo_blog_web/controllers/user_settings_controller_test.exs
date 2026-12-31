@@ -22,4 +22,19 @@ defmodule ExJagaimoBlogWeb.UserSettingsControllerTest do
                "the page you were navigating to, \"Account settings\","
     end
   end
+
+  describe "PUT /users/settings (update_bio)" do
+    setup :register_and_log_in_user
+
+    test "updates the user's biography", %{conn: conn, user: user} do
+      conn =
+        put(conn, ~p"/users/settings", %{
+          "action" => "update_bio",
+          "user" => %{"bio" => "<p>About me</p>"}
+        })
+
+      assert redirected_to(conn) == ~p"/users/settings"
+      assert ExJagaimoBlog.Accounts.get_user!(user.id).bio == "<p>About me</p>"
+    end
+  end
 end

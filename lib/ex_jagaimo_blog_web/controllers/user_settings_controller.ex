@@ -60,6 +60,21 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
     end
   end
 
+  def update(conn, %{"action" => "update_bio"} = params) do
+    %{"user" => user_params} = params
+    user = conn.assigns.current_scope.user
+
+    case Accounts.update_user_bio(user, user_params) do
+      {:ok, _user} ->
+        conn
+        |> put_flash(:info, "Biography updated successfully.")
+        |> redirect(to: ~p"/users/settings")
+
+      {:error, changeset} ->
+        render(conn, "edit.html", bio_changeset: changeset)
+    end
+  end
+
   def confirm_email(conn, %{"token" => token}) do
     case Accounts.update_user_email(conn.assigns.current_scope.user, token) do
       {:ok, _user} ->
@@ -80,5 +95,6 @@ defmodule ExJagaimoBlogWeb.UserSettingsController do
     conn
     |> assign(:email_changeset, Accounts.change_user_email(user))
     |> assign(:password_changeset, Accounts.change_user_password(user))
+    |> assign(:bio_changeset, Accounts.change_user_bio(user))
   end
 end

@@ -293,6 +293,32 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
   end
 
+  describe "get_author!/2" do
+    test "returns the user when they have an authorship for the blog" do
+      blog = insert(:blog)
+      user = insert(:user)
+      insert(:authorship, user: user, blog: blog)
+
+      assert Blogs.get_author!(user.id, blog).id == user.id
+    end
+
+    test "raises when the user has no authorship for the blog" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      assert_raise Ecto.NoResultsError, fn -> Blogs.get_author!(user.id, blog) end
+    end
+
+    test "raises when the user has an authorship, but for a different blog" do
+      blog = insert(:blog)
+      other_blog = insert(:blog)
+      user = insert(:user)
+      insert(:authorship, user: user, blog: other_blog)
+
+      assert_raise Ecto.NoResultsError, fn -> Blogs.get_author!(user.id, blog) end
+    end
+  end
+
   describe "filter_posts_by_user/2" do
     test "returns only the given user's posts" do
       author = insert(:user)
