@@ -31,4 +31,17 @@ defmodule ExJagaimoBlogWeb.LandingControllerTest do
 
     assert redirected_to(conn) =~ ~p"/blogs"
   end
+
+  test "links to the Privacy Policy and Cookie Policy pages", %{conn: conn} do
+    insert(:blog, host: "foo.com")
+
+    html =
+      conn
+      |> Map.put(:host, "foo.com")
+      |> get("/")
+      |> html_response(200)
+
+    assert html =~ ~s(href="/privacy-policy")
+    assert html =~ ~s(href="/cookie-policy")
+  end
 end

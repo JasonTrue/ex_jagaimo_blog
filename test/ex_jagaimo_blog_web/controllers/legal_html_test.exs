@@ -90,6 +90,36 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
 
       assert redirected_to(conn) == ~p"/blogs"
     end
+
+    test "offers the cookie-consent form when cookie consent is required", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/privacy-policy") |> html_response(200)
+
+      assert html =~ ~s(action="/cookie-consent")
+    end
+
+    test "shows the current consent status alongside the form", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=accepted")
+        |> get(~p"/privacy-policy")
+        |> html_response(200)
+
+      assert html =~ "You have accepted"
+      assert html =~ ~s(action="/cookie-consent")
+    end
+
+    test "omits the cookie-consent form when cookie consent isn't required", %{conn: conn} do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
+
+      html = visit(conn, blog, ~p"/privacy-policy") |> html_response(200)
+
+      refute html =~ ~s(action="/cookie-consent")
+    end
   end
 
   describe "GET /cookie-policy" do
@@ -133,6 +163,53 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
 
       refute html =~ ~s(action="/cookie-consent")
+    end
+
+    test "shows that no choice has been made yet when there's no consent cookie", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      assert html =~ "haven&#39;t made a choice"
+    end
+
+    test "shows the accepted status when the consent cookie is \"accepted\"", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=accepted")
+        |> get(~p"/cookie-policy")
+        |> html_response(200)
+
+      assert html =~ "You have accepted"
+    end
+
+    test "shows the rejected status when the consent cookie is \"rejected\"", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=rejected")
+        |> get(~p"/cookie-policy")
+        |> html_response(200)
+
+      assert html =~ "You have rejected"
+    end
+
+    test "still offers the form to change a previously-recorded decision", %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html =
+        conn
+        |> Map.put(:host, blog.host)
+        |> Plug.Conn.put_req_header("cookie", "cookie_consent=accepted")
+        |> get(~p"/cookie-policy")
+        |> html_response(200)
+
+      assert html =~ ~s(action="/cookie-consent")
     end
 
     test "redirects to /blogs when no blog matches the current host", %{conn: conn} do

@@ -111,6 +111,19 @@
     </p>
   <% end %>
 
+  <%= if Blog.cookie_consent_required?(@blog) do %>
+    <h2>{dgettext("legal", "Your cookie choice")}</h2>
+    <p>
+      {dgettext(
+        "legal",
+        "You can accept or reject non-essential cookies below -- see our"
+      )}
+      <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
+    </p>
+    <p>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
+    <.cookie_consent_form return_to={~p"/privacy-policy"} />
+  <% end %>
+
   <h2>{dgettext("legal", "Changes to this policy")}</h2>
   <p>
     {dgettext("legal", "We may update this policy from time to time.")}

@@ -74,6 +74,7 @@
         "You can accept or reject non-essential cookies below. You can change your mind at any time by returning to this page."
       )}
     </p>
+    <p>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
     <.cookie_consent_form return_to={~p"/cookie-policy"} />
   <% end %>
 

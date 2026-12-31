@@ -14,4 +14,14 @@ defmodule ExJagaimoBlogWeb.LegalHTML do
 
   @doc "Today's date, formatted for the \"auto-generated on\" notice."
   def generated_on, do: Calendar.strftime(Date.utc_today(), "%B %-d, %Y")
+
+  @doc "Describes the visitor's current cookie-consent decision, if any."
+  def consent_status_text("accepted"),
+    do: dgettext("legal", "You have accepted non-essential cookies.")
+
+  def consent_status_text("rejected"),
+    do: dgettext("legal", "You have rejected non-essential cookies.")
+
+  def consent_status_text(_),
+    do: dgettext("legal", "You haven't made a choice about non-essential cookies yet.")
 end
