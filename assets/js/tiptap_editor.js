@@ -92,6 +92,14 @@ function buildToolbarButton({label, icon, command, isActive}, editor) {
 function buildAltTextEditor(editor, content) {
   const overlays = new Map() // imagePlus node's DOM -> {overlay, iconEl, textarea, pos}
 
+  // editor.on("transaction") alone misses a resize that isn't caused by an
+  // edit or a selection change -- notably the image's own layout settling
+  // once it finishes loading, right after insertion, which would otherwise
+  // leave the overlay stuck at the position of the pre-load (collapsed)
+  // box until something else happens to trigger a transaction (e.g.
+  // clicking the image to select it).
+  const resizeObserver = new ResizeObserver(() => syncOverlays())
+
   function eachImagePlusNode(fn) {
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name !== "imagePlus") return
@@ -103,11 +111,11 @@ function buildAltTextEditor(editor, content) {
   function buildOverlay() {
     const entry = {pos: null}
     const overlay = document.createElement("div")
-    overlay.className = "join absolute z-10"
+    overlay.className = "absolute z-10 flex flex-col items-end gap-1"
 
     const button = document.createElement("button")
     button.type = "button"
-    button.className = "btn btn-xs btn-ghost join-item bg-base-100 shadow"
+    button.className = "btn btn-xs btn-ghost bg-base-100 shadow"
     button.title = "Edit alt text"
     button.setAttribute("aria-label", "Edit alt text")
 
@@ -115,17 +123,32 @@ function buildAltTextEditor(editor, content) {
     iconEl.setAttribute("aria-hidden", "true")
     button.appendChild(iconEl)
 
+    const panel = document.createElement("div")
+    panel.className = "card bg-base-100 shadow p-2 gap-2 hidden w-56"
+
     const textarea = document.createElement("textarea")
     textarea.rows = 2
     textarea.placeholder = "Alt text"
-    textarea.className = "textarea textarea-xs join-item hidden"
+    textarea.className = "textarea textarea-xs w-full"
     textarea.setAttribute("aria-label", "Image alt text")
+
+    const footer = document.createElement("div")
+    footer.className = "flex items-center justify-between gap-2"
+
+    const hint = document.createElement("span")
+    hint.className = "text-xs opacity-60"
+    hint.textContent = "Ctrl/\u2318+Enter to save"
+
+    const saveButton = document.createElement("button")
+    saveButton.type = "button"
+    saveButton.className = "btn btn-xs btn-primary"
+    saveButton.textContent = "Save"
 
     let skipNextBlurCommit = false
 
     const commit = () => {
       editor.chain().focus().updateAttributes("imagePlus", {alt: textarea.value}).run()
-      textarea.classList.add("hidden")
+      panel.classList.add("hidden")
     }
 
     textarea.addEventListener("keydown", event => {
@@ -135,7 +158,7 @@ function buildAltTextEditor(editor, content) {
       } else if (event.key === "Escape") {
         event.preventDefault()
         skipNextBlurCommit = true
-        textarea.classList.add("hidden")
+        panel.classList.add("hidden")
         editor.commands.focus()
       }
     })
@@ -145,6 +168,16 @@ function buildAltTextEditor(editor, content) {
         skipNextBlurCommit = false
         return
       }
+      commit()
+    })
+
+    // mousedown (not click) so this fires before the textarea's blur,
+    // keeping skipNextBlurCommit's click-vs-blur distinction meaningful --
+    // otherwise blur's own commit would already have run by the time a
+    // "click" on this button lands, making it redundant instead of a
+    // second, more discoverable way to trigger the same commit.
+    saveButton.addEventListener("mousedown", event => {
+      event.preventDefault()
       commit()
     })
 
@@ -160,12 +193,16 @@ function buildAltTextEditor(editor, content) {
     button.addEventListener("click", () => {
       const current = editor.state.doc.nodeAt(entry.pos)
       textarea.value = (current && current.attrs.alt) || ""
-      textarea.classList.remove("hidden")
+      panel.classList.remove("hidden")
       textarea.focus()
     })
 
+    footer.appendChild(hint)
+    footer.appendChild(saveButton)
+    panel.appendChild(textarea)
+    panel.appendChild(footer)
+    overlay.appendChild(panel)
     overlay.appendChild(button)
-    overlay.appendChild(textarea)
     entry.overlay = overlay
     entry.iconEl = iconEl
     entry.textarea = textarea
@@ -194,19 +231,32 @@ function buildAltTextEditor(editor, content) {
         entry = buildOverlay()
         overlays.set(dom, entry)
         content.appendChild(entry.overlay)
+        resizeObserver.observe(dom)
       }
       entry.pos = pos
 
       updateIcon(entry.iconEl, node.attrs.alt)
 
-      const targetRect = dom.getBoundingClientRect()
-      entry.overlay.style.top = `${targetRect.bottom - contentRect.top + 4}px`
-      entry.overlay.style.right = `${contentRect.right - targetRect.right}px`
+      // Flush with the image's own bottom edge, overlapping the image
+      // (like tiptap-image-plus's own resize handles), rather than
+      // sitting below it -- so it reads as part of the image, not a
+      // separate, unrelated control floating near it. Measure the <img>
+      // itself, not the wrapper dom (which is what we observe/select by
+      // node position): tiptap-image-plus inflates its container to make
+      // room for the resize handles while the image is selected, which
+      // would otherwise make the icon track that larger box instead of
+      // the actual image.
+      const img = dom.querySelector("img.image-plus-img") || dom
+      const targetRect = img.getBoundingClientRect()
+      entry.overlay.style.top = "auto"
+      entry.overlay.style.bottom = `${contentRect.bottom - targetRect.bottom}px`
+      entry.overlay.style.right = `${contentRect.right - targetRect.right + 6}px`
     })
 
     for (const [dom, entry] of overlays) {
       if (seen.has(dom)) continue
       entry.overlay.remove()
+      resizeObserver.unobserve(dom)
       overlays.delete(dom)
     }
   }
