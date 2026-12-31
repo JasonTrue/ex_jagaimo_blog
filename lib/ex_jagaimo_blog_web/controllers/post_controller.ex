@@ -3,6 +3,8 @@ defmodule ExJagaimoBlogWeb.PostController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Images
+  alias ExJagaimoBlog.WebSub
+  alias ExJagaimoBlogWeb.CommonViewHelpers
   import ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
@@ -126,6 +128,7 @@ defmodule ExJagaimoBlogWeb.PostController do
     case Blogs.update_post(post, post_params) do
       {:ok, post} ->
         Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
+        ping_websub_hub(conn)
 
         conn
         |> put_flash(:info, "Post updated successfully.")
@@ -181,6 +184,18 @@ defmodule ExJagaimoBlogWeb.PostController do
       Blogs.list_draft_posts_for_user(conn.assigns.blog.id, conn.assigns.current_scope.user.id)
 
     render(conn, "drafts.html", posts: posts, title: gettext("My drafts"))
+  end
+
+  # Every successful save/publish (update/2) changes what's visible on the
+  # blog's own feed.atom/archive.atom -- notify the WebSub hub so
+  # subscribed readers get pushed the update instead of waiting for their
+  # next poll. Not called from autosave/2 (that only persists in-progress
+  # edits, not a real content change readers should be told about).
+  defp ping_websub_hub(conn) do
+    WebSub.ping_async([
+      CommonViewHelpers.absolute_url(conn, ~p"/feed.atom"),
+      CommonViewHelpers.absolute_url(conn, ~p"/archive.atom")
+    ])
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)

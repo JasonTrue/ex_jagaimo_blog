@@ -6,6 +6,7 @@
 <% end %>
   <link href="<%= absolute_url(@conn, ~p"/feed.atom") %>" rel="self" type="application/atom+xml"/>
   <link href="<%= absolute_url(@conn, ~p"/archive") %>" rel="alternate" type="text/html"/>
+  <link href="<%= ExJagaimoBlog.WebSub.hub_url() %>" rel="hub"/>
   <id><%= absolute_url(@conn, ~p"/feed.atom") %></id>
   <updated><%= (if post = List.first(@posts), do: DateTime.to_iso8601(post.publish_at), else: DateTime.to_iso8601(DateTime.utc_now())) %></updated>
 <%= for post <- @posts do %>

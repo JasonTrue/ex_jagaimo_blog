@@ -11,6 +11,7 @@ defmodule ExJagaimoBlog.Application do
       ExJagaimoBlog.Repo,
       {Oban, Application.fetch_env!(:ex_jagaimo_blog, Oban)},
       {Finch, name: ExJagaimoBlog.Search.Finch},
+      {Finch, name: ExJagaimoBlog.WebSub.Finch},
       # Start the Telemetry supervisor
       ExJagaimoBlogWeb.Telemetry,
       # Start the PubSub system

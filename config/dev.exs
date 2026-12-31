@@ -16,6 +16,10 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Search,
   # Meilisearch doesn't require a master key for local, non-production use.
   api_key: nil
 
+# Local dev feed urls (e.g. *.localtest.me) aren't real, publicly-fetchable
+# topics -- don't ping the real public WebSub hub about them.
+config :ex_jagaimo_blog, ExJagaimoBlog.WebSub, enabled: false
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #
