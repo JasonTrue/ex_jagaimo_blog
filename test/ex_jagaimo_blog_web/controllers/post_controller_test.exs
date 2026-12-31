@@ -404,6 +404,42 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
         args: %{image_id: kept.id}
       )
     end
+
+    test "saving a new post reassigns its draft-scoped images to the new post", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      draft_token = Ecto.UUID.generate()
+
+      {:ok, image} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "post_embed",
+          draft_token: draft_token
+        })
+
+      story = "<img src=\"#{ExJagaimoBlog.Images.public_url(image, blog)}\">"
+
+      create_conn =
+        post(conn, ~p"/posts", %{
+          "draft_token" => draft_token,
+          "post" => %{"title" => "A post with one image", "story" => story}
+        })
+
+      assert redirected_to(create_conn) =~ "/posts/"
+
+      post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with one image")
+
+      assert %{post_id: post_id, draft_token: nil} =
+               ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Images.Image, image.id)
+
+      assert post_id == post.id
+    end
   end
 
   describe "edit post" do
