@@ -170,18 +170,17 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     # generic "img") because tiptap-image-plus's custom NodeView marks the
     # *wrapper* div, not the <img> itself, as ProseMirror's selected node.
     |> assert_has("img.image-plus-img", timeout: 20_000)
-    # Clicking the image is what shows tiptap-image-plus's own resize/
-    # alignment controls (see its ImageNodeView) -- the "Edit alt text"
-    # control (floating at the image's lower-right, not a toolbar button
-    # -- see tiptap_editor.js's buildAltTextEditor) stays hidden until
-    # then, same as those. Clicking it reveals an inline input (not a
-    # native prompt(), so this and real end users can both drive it
-    # without a blocking dialog); Enter commits the new alt text onto the
-    # selected imagePlus node.
-    |> click("img.image-plus-img")
+    # The "Edit alt text" control (floating at the image's lower-right,
+    # not a toolbar button -- see tiptap_editor.js's buildAltTextEditor)
+    # is always shown, regardless of whether the image is selected.
+    # Clicking it reveals a multiline textarea (not a native prompt(), so
+    # this and real end users can both drive it without a blocking
+    # dialog); Control/Cmd+Enter commits the new alt text onto that
+    # imagePlus node (plain Enter inserts a newline instead, since it's
+    # multiline).
     |> click("button[aria-label='Edit alt text']")
     |> fill_in("Image alt text", with: "A lighthouse at sunset")
-    |> press("[aria-label='Image alt text']", "Enter")
+    |> press("[aria-label='Image alt text']", "ControlOrMeta+Enter")
 
     conn
     |> fill_in("Title", with: "A post with an embedded image")
