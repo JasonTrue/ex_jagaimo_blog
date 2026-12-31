@@ -294,19 +294,40 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert conn.status == 403
     end
 
-    test "a logged-in user with an authorship for the blog can create a post", %{
+    test "GET /posts/new creates a draft post and redirects to its edit page", %{
       conn: conn,
       blog: blog
     } do
       user = ExJagaimoBlog.AccountsFixtures.user_fixture()
       insert(:authorship, user: user, blog: blog)
-
       conn = conn |> log_in_user(user)
 
-      assert html_response(get(conn, ~p"/posts/new"), 200) =~ "data-tiptap-editor"
+      new_conn = get(conn, ~p"/posts/new")
 
-      create_conn =
-        post(conn, ~p"/posts", %{
+      assert %{status: "draft", title: nil, story: nil} =
+               post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, blog_id: blog.id)
+
+      assert post.user_id == user.id
+      assert redirected_to(new_conn) == ~p"/posts/#{post}/edit"
+
+      edit_html = conn |> get(redirected_to(new_conn)) |> html_response(200)
+      assert edit_html =~ "data-tiptap-editor"
+      assert edit_html =~ "image-upload"
+    end
+
+    test "a logged-in user with an authorship for the blog can draft and then publish a post", %{
+      conn: conn,
+      blog: blog
+    } do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      conn = conn |> log_in_user(user)
+
+      get(conn, ~p"/posts/new")
+      post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, blog_id: blog.id)
+
+      update_conn =
+        put(conn, ~p"/posts/#{post}", %{
           "post" => %{
             "title" => "A post",
             "story" => "<p>hello</p>",
@@ -316,14 +337,15 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
           }
         })
 
-      assert redirected_to(create_conn) =~ "/posts/"
+      assert redirected_to(update_conn) =~ "/posts/"
 
-      post = ExJagaimoBlog.Blogs.Post |> ExJagaimoBlog.Repo.get_by!(title: "A post")
-      assert post.user_id == user.id
-      assert post.blog_id == blog.id
+      published = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
+      assert published.user_id == user.id
+      assert published.blog_id == blog.id
+      assert published.status == "published"
     end
 
-    test "the new post page offers an image upload scoped by a draft token", %{
+    test "PATCH /posts/:id/autosave persists partial content without requiring title/story", %{
       conn: conn,
       blog: blog
     } do
@@ -331,14 +353,42 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       insert(:authorship, user: user, blog: blog)
       conn = conn |> log_in_user(user)
 
-      html = html_response(get(conn, ~p"/posts/new"), 200)
+      get(conn, ~p"/posts/new")
+      post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, blog_id: blog.id)
 
-      assert html =~ "image-upload"
-      assert [[_match, draft_token]] = Regex.scan(~r/name="draft_token" value="([^"]+)"/, html)
-      assert {:ok, _} = Ecto.UUID.cast(draft_token)
+      autosave_conn =
+        patch(conn, ~p"/posts/#{post}/autosave", %{
+          "post" => %{"title" => "A draft in progress", "story" => "<p>partial</p>"}
+        })
+
+      assert json_response(autosave_conn, 200) == %{"ok" => true}
+
+      saved = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
+      assert saved.title == "A draft in progress"
+      assert saved.status == "draft"
+
+      index_html = get(conn, ~p"/posts") |> html_response(200)
+      refute index_html =~ "A draft in progress"
     end
 
-    test "a failed post creation re-renders the new page with the same draft token", %{
+    test "a user without an authorship for the blog gets a 403 autosaving someone else's post", %{
+      conn: conn,
+      blog: blog
+    } do
+      owner = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: owner, blog: blog)
+      post = insert(:post, blog: blog, user: owner, status: "draft")
+
+      outsider = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      conn = conn |> log_in_user(outsider)
+
+      autosave_conn =
+        patch(conn, ~p"/posts/#{post}/autosave", %{"post" => %{"title" => "hijacked"}})
+
+      assert autosave_conn.status == 403
+    end
+
+    test "GET /posts/drafts lists only the current user's own drafts for their blog", %{
       conn: conn,
       blog: blog
     } do
@@ -346,99 +396,15 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       insert(:authorship, user: user, blog: blog)
       conn = conn |> log_in_user(user)
 
-      submitted_token = Ecto.UUID.generate()
+      mine = insert(:post, blog: blog, user: user, status: "draft", title: "My draft")
+      insert(:post, blog: blog, user: user, status: "published", title: "My published post")
+      insert(:post, blog: blog, user: insert(:user), status: "draft", title: "Someone else's")
 
-      create_conn =
-        post(conn, ~p"/posts", %{
-          "draft_token" => submitted_token,
-          "post" => %{"title" => "", "story" => ""}
-        })
+      html = get(conn, ~p"/posts/drafts") |> html_response(200)
 
-      html = html_response(create_conn, 200)
-      assert html =~ ~s(name="draft_token" value="#{submitted_token}")
-    end
-
-    test "saving a new post enqueues deleting draft-scoped images it never used", %{
-      conn: conn,
-      blog: blog
-    } do
-      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
-      insert(:authorship, user: user, blog: blog)
-      conn = conn |> log_in_user(user)
-
-      draft_token = Ecto.UUID.generate()
-
-      {:ok, kept} =
-        ExJagaimoBlog.Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      {:ok, removed} =
-        ExJagaimoBlog.Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      story = "<img src=\"#{ExJagaimoBlog.Images.public_url(kept, blog)}\">"
-
-      create_conn =
-        post(conn, ~p"/posts", %{
-          "draft_token" => draft_token,
-          "post" => %{"title" => "A post with one image", "story" => story}
-        })
-
-      assert redirected_to(create_conn) =~ "/posts/"
-
-      assert_enqueued(
-        worker: ExJagaimoBlog.Images.DeleteImageWorker,
-        args: %{image_id: removed.id}
-      )
-
-      refute_enqueued(
-        worker: ExJagaimoBlog.Images.DeleteImageWorker,
-        args: %{image_id: kept.id}
-      )
-    end
-
-    test "saving a new post reassigns its draft-scoped images to the new post", %{
-      conn: conn,
-      blog: blog
-    } do
-      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
-      insert(:authorship, user: user, blog: blog)
-      conn = conn |> log_in_user(user)
-
-      draft_token = Ecto.UUID.generate()
-
-      {:ok, image} =
-        ExJagaimoBlog.Images.create_image(%{
-          user_id: user.id,
-          blog_id: blog.id,
-          type: "post_embed",
-          draft_token: draft_token
-        })
-
-      story = "<img src=\"#{ExJagaimoBlog.Images.public_url(image, blog)}\">"
-
-      create_conn =
-        post(conn, ~p"/posts", %{
-          "draft_token" => draft_token,
-          "post" => %{"title" => "A post with one image", "story" => story}
-        })
-
-      assert redirected_to(create_conn) =~ "/posts/"
-
-      post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with one image")
-
-      assert %{post_id: post_id, draft_token: nil} =
-               ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Images.Image, image.id)
-
-      assert post_id == post.id
+      assert html =~ mine.title
+      refute html =~ "My published post"
+      refute html =~ "Someone else's"
     end
   end
 
@@ -522,20 +488,34 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       %{conn: Map.put(conn, :host, blog.host), blog: blog}
     end
 
-    test "rejects creating a post while readonly mode is active", %{conn: conn, blog: blog} do
+    test "rejects creating a new draft post while readonly mode is active", %{
+      conn: conn,
+      blog: blog
+    } do
       user = ExJagaimoBlog.AccountsFixtures.user_fixture()
       insert(:authorship, user: user, blog: blog)
       conn = conn |> log_in_user(user)
 
       ExJagaimoBlog.Readonly.enable()
 
-      conn =
-        post(conn, ~p"/posts", %{
-          "post" => %{"title" => "A readonly-blocked post", "story" => "<p>hello</p>"}
-        })
+      conn = get(conn, ~p"/posts/new")
 
       assert redirected_to(conn) == ~p"/posts"
-      refute ExJagaimoBlog.Repo.get_by(ExJagaimoBlog.Blogs.Post, title: "A readonly-blocked post")
+      refute ExJagaimoBlog.Repo.get_by(ExJagaimoBlog.Blogs.Post, blog_id: blog.id)
+    end
+
+    test "rejects autosaving while readonly mode is active", %{conn: conn, blog: blog} do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      post = insert(:post, blog: blog, user: user, status: "draft")
+      conn = conn |> log_in_user(user)
+
+      ExJagaimoBlog.Readonly.enable()
+
+      conn = patch(conn, ~p"/posts/#{post}/autosave", %{"post" => %{"title" => "blocked"}})
+
+      assert redirected_to(conn) == ~p"/posts"
+      refute ExJagaimoBlog.Repo.get_by(ExJagaimoBlog.Blogs.Post, title: "blocked")
     end
   end
 end

@@ -1,6 +1,4 @@
 <.form :let={f} for={@changeset} action={@action} class="space-y-4">
-  <input :if={@draft_token} type="hidden" name="draft_token" value={@draft_token} />
-
   <div :if={@changeset.action} class="alert alert-error">
     <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
@@ -14,7 +12,14 @@
   <div>
     <label for="post_story" class="label mb-1">Story</label>
     <%= hidden_input f, :story, id: "post_story" %>
-    <div data-tiptap-editor data-tiptap-target="#post_story" data-tiptap-image-upload="true"></div>
+    <div
+      data-tiptap-editor
+      data-tiptap-target="#post_story"
+      data-tiptap-image-upload="true"
+      data-tiptap-post-id={@post.id}
+      data-tiptap-autosave-url={~p"/posts/#{@post}/autosave"}
+    >
+    </div>
     <%= error_tag f, :story %>
   </div>
 
@@ -35,14 +40,13 @@
   assets/js/tiptap_editor.js.
 -->
 {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
-  id: "image-upload-post-embed-#{@post && @post.id}-#{@draft_token}",
+  id: "image-upload-post-embed-#{@post.id}",
   session: %{
     "user_id" => @conn.assigns.current_scope.user.id,
     "blog_id" => @conn.assigns.blog.id,
     "type" => "post_embed",
-    "slug" => @post && @post.slug,
-    "post_id" => @post && @post.id,
-    "draft_token" => @draft_token
+    "slug" => @post.slug,
+    "post_id" => @post.id
   }
 )}
 

@@ -23,11 +23,9 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     * `"blog_id"`
     * `"type"` -- one of `ExJagaimoBlog.Images.Image.types/0`
     * `"slug"` -- the owning Post/Gallery's slug, when one already exists
-    * `"post_id"` -- for `post_embed` uploads, once the post has been saved
-    * `"draft_token"` -- for `post_embed` uploads on a not-yet-saved post,
-      instead of `"post_id"` (there's no real post to point at yet). A
-      client-held id scoping the listing/creation of images to that one
-      in-progress draft. See `ExJagaimoBlogWeb.PostController.new/2`.
+    * `"post_id"` -- for `post_embed` uploads; always set, since
+      `ExJagaimoBlogWeb.PostController.new/2` creates a real draft post
+      before this LiveView is ever mounted.
 
   `post_embed` renders headless (visually hidden, `class="sr-only"`): the
   TipTap editor itself owns the "Insert image" affordance (a toolbar
@@ -68,9 +66,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
-          draft_token: session["draft_token"],
           gallery: gallery,
-          images: list_images(gallery, blog.id, type, session["post_id"], session["draft_token"]),
+          images: list_images(gallery, blog.id, type, session["post_id"]),
           alt_text_state: %{},
           delete_errors: %{},
           pending_delete_id: nil,
@@ -126,12 +123,12 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   defp default_gallery_for(_other_type, _blog, _user), do: nil
 
-  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type, _post_id, _draft_token) do
+  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type, _post_id) do
     Images.list_images_for_gallery(gallery.id)
   end
 
-  defp list_images(nil, blog_id, type, post_id, draft_token) do
-    Images.list_images_for(blog_id, type: type, post_id: post_id, draft_token: draft_token)
+  defp list_images(nil, blog_id, type, post_id) do
+    Images.list_images_for(blog_id, type: type, post_id: post_id)
   end
 
   defp single_active_gallery?(%Galleries.Gallery{single_active: true}), do: true
@@ -249,8 +246,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
             socket.assigns.gallery,
             socket.assigns.blog.id,
             socket.assigns.type,
-            socket.assigns.post_id,
-            socket.assigns.draft_token
+            socket.assigns.post_id
           )
 
         assign(socket, images: images)
@@ -356,7 +352,6 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         user_id: socket.assigns.user.id,
         blog_id: socket.assigns.blog.id,
         post_id: socket.assigns.post_id,
-        draft_token: socket.assigns.draft_token,
         gallery_id: socket.assigns.gallery && socket.assigns.gallery.id,
         type: socket.assigns.type,
         uuid: result.uuid,

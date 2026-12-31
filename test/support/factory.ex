@@ -18,6 +18,11 @@ defmodule ExJagaimoBlog.Factory do
     }
   end
 
+  # Built directly as a struct (not through Post.changeset/2), so status
+  # must be set explicitly -- the schema's "draft" default would otherwise
+  # apply, silently hiding every fixture post from the published-only
+  # listing/show/feed queries. A test that wants an actual draft overrides
+  # this: insert(:post, status: "draft").
   def post_factory do
     %ExJagaimoBlog.Blogs.Post{
       title: Faker.Lorem.sentence(),
@@ -27,7 +32,8 @@ defmodule ExJagaimoBlog.Factory do
       approved: true,
       slug: Faker.Lorem.words(1..4) |> Enum.join("-"),
       alternate_id: nil,
-      publish_at: DateTime.utc_now()
+      publish_at: DateTime.utc_now(),
+      status: "published"
     }
   end
 

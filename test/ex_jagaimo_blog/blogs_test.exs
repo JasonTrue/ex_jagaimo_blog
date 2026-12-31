@@ -352,4 +352,114 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert Blogs.list_authored_blogs(user) == []
     end
   end
+
+  describe "create_draft_post/2" do
+    test "creates a draft post without requiring title/story" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      assert {:ok, post} = Blogs.create_draft_post(blog.id, user.id)
+      assert post.status == "draft"
+      assert post.title == nil
+      assert post.story == nil
+      assert post.blog_id == blog.id
+      assert post.user_id == user.id
+    end
+  end
+
+  describe "autosave_post/2" do
+    test "updates a draft without requiring title/story" do
+      post = insert(:post, status: "draft", title: nil, story: nil)
+
+      assert {:ok, updated} = Blogs.autosave_post(post, %{"title" => "", "story" => "<p></p>"})
+      assert updated.status == "draft"
+      assert updated.story == "<p></p>"
+    end
+
+    test "persists partial title/story on an already-published post without touching status" do
+      post = insert(:post, status: "published")
+
+      assert {:ok, updated} =
+               Blogs.autosave_post(post, %{"title" => "Updated title", "story" => post.story})
+
+      assert updated.status == "published"
+      assert updated.title == "Updated title"
+    end
+  end
+
+  describe "update_post/2 (publish)" do
+    test "requires title/story" do
+      post = insert(:post, status: "draft", title: nil, story: nil)
+
+      assert {:error, changeset} = Blogs.update_post(post, %{"title" => "", "story" => ""})
+      assert "can't be blank" in errors_on(changeset).title
+      assert "can't be blank" in errors_on(changeset).story
+    end
+
+    test "flips a draft's status to published" do
+      post = insert(:post, status: "draft", title: nil, story: nil)
+
+      assert {:ok, updated} =
+               Blogs.update_post(post, %{"title" => "A title", "story" => "<p>hi</p>"})
+
+      assert updated.status == "published"
+      assert updated.publish_at != nil
+    end
+
+    test "leaves an already-published post's status and publish_at alone" do
+      post = insert(:post, status: "published")
+      original_publish_at = post.publish_at
+
+      assert {:ok, updated} = Blogs.update_post(post, %{"title" => "New title"})
+
+      assert updated.status == "published"
+      assert updated.publish_at == original_publish_at
+    end
+  end
+
+  describe "list_draft_posts_for_user/2" do
+    test "lists only the given user's drafts for the given blog" do
+      blog = insert(:blog)
+      user = insert(:user)
+      draft = insert(:post, blog: blog, user: user, status: "draft")
+      insert(:post, blog: blog, user: user, status: "published")
+      insert(:post, blog: blog, user: insert(:user), status: "draft")
+      insert(:post, blog: insert(:blog), user: user, status: "draft")
+
+      results = Blogs.list_draft_posts_for_user(blog.id, user.id)
+
+      assert Enum.map(results, & &1.id) == [draft.id]
+    end
+  end
+
+  describe "only_published/1" do
+    test "excludes draft posts from query_posts/0" do
+      published = insert(:post, status: "published")
+      insert(:post, status: "draft")
+
+      results = Blogs.query_posts() |> Blogs.only_published() |> ExJagaimoBlog.Repo.all()
+
+      assert Enum.map(results, & &1.id) == [published.id]
+    end
+
+    test "feed_posts_for_blog/2 excludes drafts" do
+      blog = insert(:blog)
+      published = insert(:post, blog: blog, status: "published")
+      insert(:post, blog: blog, status: "draft")
+
+      results = Blogs.feed_posts_for_blog(blog)
+
+      assert Enum.map(results, & &1.id) == [published.id]
+    end
+
+    test "list_latest_posts_for_blog/2 excludes drafts" do
+      blog = insert(:blog)
+      published = insert(:post, blog: blog, status: "published")
+      insert(:post, blog: blog, status: "draft")
+
+      results = Blogs.list_latest_posts_for_blog(blog)
+
+      assert Enum.map(results, & &1.id) == [published.id]
+    end
+  end
 end

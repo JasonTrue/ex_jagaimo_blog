@@ -7,7 +7,6 @@ defmodule ExJagaimoBlog.Images do
   import Ecto.Query
 
   alias ExJagaimoBlog.Blogs.Blog
-  alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Galleries.Gallery
   alias ExJagaimoBlog.Repo
@@ -147,8 +146,7 @@ defmodule ExJagaimoBlog.Images do
 
   @doc """
   Enqueues background deletion (see `ExJagaimoBlog.Images.DeleteImageWorker`)
-  of every `post_embed` image scoped by `opts` (`post_id: id` for an
-  existing post, `draft_token: token` for a not-yet-saved one) whose
+  of every `post_embed` image scoped by `opts` (`post_id: id`) whose
   `public_url/2` is no longer referenced anywhere in `story_html`.
 
   Meant to be called once a post is actually saved (`PostController`'s
@@ -185,36 +183,14 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Reassigns every `post_embed` image scoped by `draft_token` (uploaded
-  while `post` was still an unsaved draft) to `post`'s real id, and clears
-  their `draft_token` -- called once `PostController.create/2` succeeds.
-  No S3 key change is needed (`path_for/4` never embeds `post_id`), this
-  is purely a DB association fix.
-  """
-  def reassign_draft_post_embeds(%Post{id: post_id, blog_id: blog_id}, draft_token)
-      when is_binary(draft_token) do
-    Image
-    |> where(
-      [i],
-      i.blog_id == ^blog_id and i.type == "post_embed" and i.draft_token == ^draft_token
-    )
-    |> Repo.update_all(set: [post_id: post_id, draft_token: nil])
-
-    :ok
-  end
-
-  @doc """
-  Lists images for a blog, optionally filtered by `:type`, `:post_id`,
-  and/or `:draft_token` (for `post_embed` images uploaded before their
-  post was saved -- see `ExJagaimoBlog.Images.Image`), most recently
-  uploaded first.
+  Lists images for a blog, optionally filtered by `:type` and/or
+  `:post_id`, most recently uploaded first.
   """
   def list_images_for(blog_id, opts \\ []) do
     Image
     |> where([i], i.blog_id == ^blog_id)
     |> maybe_filter(:type, opts[:type])
     |> maybe_filter(:post_id, opts[:post_id])
-    |> maybe_filter(:draft_token, opts[:draft_token])
     |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
   end

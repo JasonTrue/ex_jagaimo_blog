@@ -1,0 +1,26 @@
+<main class="max-w-2xl mx-auto p-4">
+  <h1 class="text-3xl pb-4"><%= gettext("My drafts") %></h1>
+
+  <p class="pb-4"><%= link gettext("New Post"), to: ~p"/posts/new", class: "btn btn-primary" %></p>
+
+  <%= if @posts == [] do %>
+    <p class="text-base-content/70"><%= gettext("You don't have any drafts.") %></p>
+  <% else %>
+    <ul class="space-y-3">
+      <%= for post <- @posts do %>
+        <li class="border-b border-base-300 pb-3">
+          <%= link to: ~p"/posts/#{post}/edit", class: "link link-hover text-lg" do %>
+            <%= if post.title in [nil, ""], do: gettext("(untitled draft)"), else: post.title %>
+          <% end %>
+          <div class="text-sm text-base-content/70">
+            <%= gettext("Last saved %{time}", time: Calendar.strftime(post.updated_at, "%Y-%m-%d %H:%M")) %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <div class="pt-4">
+    <%= link gettext("Back"), to: ~p"/posts", class: "underline text-sm" %>
+  </div>
+</main>
