@@ -131,6 +131,16 @@ function buildAltTextEditor(editor, content) {
     textarea.placeholder = "Alt text"
     textarea.className = "textarea textarea-xs w-full"
     textarea.setAttribute("aria-label", "Image alt text")
+    // This textarea lives inside the post's own <form> (it's appended
+    // into the editor's content div). Chromium and Firefox both submit a
+    // textarea's enclosing form on Ctrl/Cmd+Enter as a native shortcut,
+    // which would otherwise submit the whole post (mid-edit, before
+    // Title is even filled in) the instant our own Ctrl/Cmd+Enter
+    // shortcut commits the alt text -- preventDefault() on keydown alone
+    // doesn't suppress it. Pointing `form` at a nonexistent id
+    // disassociates this element from any form, which also disables that
+    // native shortcut for it.
+    textarea.setAttribute("form", "tiptap-alt-text-has-no-form")
 
     const footer = document.createElement("div")
     footer.className = "flex items-center justify-between gap-2"
@@ -145,10 +155,34 @@ function buildAltTextEditor(editor, content) {
     saveButton.textContent = "Save"
 
     let skipNextBlurCommit = false
+    let committing = false
 
     const commit = () => {
-      editor.chain().focus().updateAttributes("imagePlus", {alt: textarea.value}).run()
+      if (committing) return
+      committing = true
+      // Address this image by the position recorded when its overlay was
+      // built, via a direct transaction, rather than
+      // chain().focus().updateAttributes("imagePlus", ...) (the previous
+      // approach): that relied on this image still being ProseMirror's
+      // *ambient selection* (not guaranteed -- selection can drift between
+      // opening this panel and saving it), and its leading focus() call
+      // synchronously fired the textarea's own blur handler before this
+      // call's own transaction had finished dispatching, intermittently
+      // corrupting the document (see the flaky "post.story =~ <img>"
+      // feature test failures). Committing is now a single, focus-free
+      // transaction addressed at a specific node, so neither race applies.
+      const node = editor.state.doc.nodeAt(entry.pos)
+      if (node) {
+        editor
+          .chain()
+          .command(({tr}) => {
+            tr.setNodeMarkup(entry.pos, undefined, {...node.attrs, alt: textarea.value})
+            return true
+          })
+          .run()
+      }
       panel.classList.add("hidden")
+      committing = false
     }
 
     textarea.addEventListener("keydown", event => {
