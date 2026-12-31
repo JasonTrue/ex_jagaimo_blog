@@ -33,6 +33,33 @@ defmodule ExJagaimoBlog.AccountsTest do
     end
   end
 
+  describe "change_user_bio/2 and update_user_bio/2" do
+    test "change_user_bio/2 returns a changeset with the given bio" do
+      user = unconfirmed_user_fixture()
+
+      changeset = Accounts.change_user_bio(user, %{"bio" => "<p>Hi there</p>"})
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :bio) == "<p>Hi there</p>"
+    end
+
+    test "update_user_bio/2 persists the bio" do
+      user = unconfirmed_user_fixture()
+
+      assert {:ok, updated} = Accounts.update_user_bio(user, %{"bio" => "<p>About me</p>"})
+      assert updated.bio == "<p>About me</p>"
+      assert Accounts.get_user!(user.id).bio == "<p>About me</p>"
+    end
+
+    test "update_user_bio/2 can clear the bio back to blank" do
+      user = unconfirmed_user_fixture()
+      {:ok, user} = Accounts.update_user_bio(user, %{"bio" => "<p>About me</p>"})
+
+      assert {:ok, updated} = Accounts.update_user_bio(user, %{"bio" => ""})
+      assert updated.bio == nil
+    end
+  end
+
   #  alias ExJagaimoBlog.Accounts
   #
   #  describe "users" do

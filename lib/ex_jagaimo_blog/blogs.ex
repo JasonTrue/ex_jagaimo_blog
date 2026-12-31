@@ -30,6 +30,19 @@ defmodule ExJagaimoBlog.Blogs do
 
   def author?(_user, _blog), do: false
 
+  @doc """
+  Gets the user with the given id, raising unless they have an
+  authorship for the given blog.
+  """
+  def get_author!(user_id, %Blog{id: blog_id}) do
+    from(u in User,
+      join: a in Authorship,
+      on: a.user_id == u.id,
+      where: u.id == ^user_id and a.blog_id == ^blog_id
+    )
+    |> Repo.one!()
+  end
+
   def get_blog_by_host(host, domain_opts \\ []) do
     query_blogs_by_host(host, domain_opts)
     |> Repo.one()
@@ -110,6 +123,10 @@ defmodule ExJagaimoBlog.Blogs do
 
   def filter_posts_by_blog(post_query, %Blog{} = blog) do
     from post in post_query, where: post.blog_id == ^blog.id
+  end
+
+  def filter_posts_by_user(post_query, %User{} = user) do
+    from post in post_query, where: post.user_id == ^user.id
   end
 
   def reverse_chronological(query) do

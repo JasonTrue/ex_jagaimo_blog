@@ -31,6 +31,7 @@ defmodule ExJagaimoBlogWeb.Router do
     post "/cookie-consent", CookieConsentController, :create
     get "/privacy-policy", LegalController, :privacy
     get "/cookie-policy", LegalController, :cookies
+    get "/authors/:id", AuthorController, :show
 
     # Plain "/archive.atom" has no dynamic segment to carry the suffix (a
     # route like "/:year.atom" isn't valid - Plug's router only allows

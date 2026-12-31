@@ -44,4 +44,18 @@ defmodule ExJagaimoBlogWeb.LandingControllerTest do
     assert html =~ ~s(href="/privacy-policy")
     assert html =~ ~s(href="/cookie-policy")
   end
+
+  test "links the top post's author name to the author's page", %{conn: conn} do
+    blog = insert(:blog, host: "foo.com")
+    post = insert(:post, blog: blog)
+
+    html =
+      conn
+      |> Map.put(:host, "foo.com")
+      |> get("/")
+      |> html_response(200)
+
+    assert html =~ ~s(href="/authors/#{post.user.id}")
+    assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
+  end
 end
