@@ -174,9 +174,12 @@ function buildAltTextEditor(editor, content) {
 
   function updateIcon(iconEl, alt) {
     const hasAlt = !!(alt && alt.trim() !== "")
-    iconEl.className = hasAlt
-      ? "hero-tag-solid size-4"
-      : "hero-tag size-4 text-error animate-pulse"
+    const className = hasAlt ? "hero-tag-solid size-4" : "hero-tag size-4 text-error alt-text-icon-missing"
+    // Only reassign when it actually changes -- editor.on("transaction")
+    // fires on every edit anywhere in the document, and re-setting the
+    // same className restarts the pulse's CSS animation from scratch,
+    // which would otherwise make it look like it never gets anywhere.
+    if (iconEl.className !== className) iconEl.className = className
   }
 
   function syncOverlays() {
