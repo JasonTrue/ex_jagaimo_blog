@@ -55,7 +55,7 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       refute html =~ ~s(aria-label="Log out")
     end
 
-    test "shows Settings and Log out icon links with accessible labels when logged in" do
+    test "shows a Log out icon link with an accessible label when logged in" do
       user = insert(:user)
 
       conn =
@@ -64,11 +64,10 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
 
       html = render_root(%{conn: conn})
 
-      assert html =~ "hero-cog-6-tooth"
-      assert html =~ ~s(aria-label="Settings")
       assert html =~ "hero-arrow-right-on-rectangle"
       assert html =~ ~s(aria-label="Log out")
       refute html =~ ~s(aria-label="Log in")
+      refute html =~ ~s(aria-label="Settings")
     end
 
     test "shows the logged-in user's name, not their email address" do
@@ -82,6 +81,61 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
 
       assert html =~ "Hiromi Example"
       refute html =~ "hiromi@example.com"
+    end
+
+    test "links the signed-in user's name to the user settings page, with a User icon in the same link" do
+      user = insert(:user, name: "Hiromi Example")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+      html = render_root(%{conn: conn})
+
+      [_, link_inner] = Regex.run(~r{<a [^>]*href="/users/settings"[^>]*>(.*?)</a>}s, html)
+
+      assert link_inner =~ "Hiromi Example"
+      assert link_inner =~ "hero-user"
+    end
+
+    test "shows no Blog Settings link when there's no active blog" do
+      user = insert(:user)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ "hero-cog-6-tooth"
+      refute html =~ ~s(aria-label="Blog Settings")
+    end
+
+    test "shows a Blog Settings icon link to the active blog's edit page when one is active" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+        |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "hero-cog-6-tooth"
+      assert html =~ ~s(aria-label="Blog Settings")
+      assert html =~ ~s(href="/blogs/#{blog.id}/edit")
+    end
+
+    test "shows no Blog Settings link when logged out, even with an active blog" do
+      blog = insert(:blog)
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ "hero-cog-6-tooth"
+      refute html =~ ~s(aria-label="Blog Settings")
     end
   end
 
