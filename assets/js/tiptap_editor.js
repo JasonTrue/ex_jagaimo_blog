@@ -1,4 +1,4 @@
-import { Editor, StarterKit, Image } from "../vendor/tiptap"
+import { Editor, StarterKit, ImagePlus } from "../vendor/tiptap"
 
 const TOOLBAR_GROUPS = [
   [
@@ -19,6 +19,45 @@ const TOOLBAR_GROUPS = [
     {label: "Redo", icon: "hero-arrow-uturn-right", command: editor => editor.chain().focus().redo().run()}
   ]
 ]
+
+// Only used when the mount element opts in via data-tiptap-image-upload --
+// see mountEditor. Finds the hidden file input ImageUploadLive renders for
+// a headless `post_embed` mount (see that module's render/1) so the
+// toolbar button, and direct paste/drop onto the editor, can all feed it
+// the same way a real file-picker selection would.
+function postEmbedFileInput() {
+  return document.querySelector("[data-post-embed-upload] input[type='file']")
+}
+
+function feedImageUpload(file) {
+  const input = postEmbedFileInput()
+  if (!input) return
+
+  const dataTransfer = new DataTransfer()
+  dataTransfer.items.add(file)
+  input.files = dataTransfer.files
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+}
+
+function imageFileFrom(dataTransfer) {
+  if (!dataTransfer) return null
+
+  const item = Array.from(dataTransfer.items || []).find(
+    item => item.kind === "file" && item.type.startsWith("image/")
+  )
+
+  return item ? item.getAsFile() : null
+}
+
+function insertImageToolbarGroup() {
+  return [
+    {
+      label: "Insert image",
+      icon: "hero-photo",
+      command: () => { const input = postEmbedFileInput(); if (input) input.click() }
+    }
+  ]
+}
 
 function buildToolbarButton({label, icon, command, isActive}, editor) {
   const button = document.createElement("button")
@@ -41,11 +80,84 @@ function buildToolbarButton({label, icon, command, isActive}, editor) {
   return button
 }
 
-function buildToolbar(editor) {
+// A one-off, not one of TOOLBAR_GROUPS's plain buttons: editing alt text
+// needs a text input, not just a command to run. The button is disabled
+// except when the selection is on an imagePlus node (ImagePlus's node
+// name -- see assets/vendor/tiptap.js's header comment); clicking it
+// reveals the input, pre-filled with that node's current alt text. Enter
+// or blurring away commits it via updateAttributes; Escape discards the
+// edit instead of committing it on the blur that follows.
+function buildAltTextEditor(editor) {
+  const wrapper = document.createElement("div")
+  wrapper.className = "join"
+
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "btn btn-sm btn-ghost join-item"
+  button.title = "Edit alt text"
+  button.setAttribute("aria-label", "Edit alt text")
+
+  const iconEl = document.createElement("span")
+  iconEl.className = "hero-tag size-4"
+  iconEl.setAttribute("aria-hidden", "true")
+  button.appendChild(iconEl)
+
+  const input = document.createElement("input")
+  input.type = "text"
+  input.placeholder = "Alt text"
+  input.className = "input input-sm join-item hidden"
+  input.setAttribute("aria-label", "Image alt text")
+
+  let skipNextBlurCommit = false
+
+  const commit = () => {
+    editor.chain().focus().updateAttributes("imagePlus", {alt: input.value}).run()
+    input.classList.add("hidden")
+  }
+
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault()
+      commit()
+    } else if (event.key === "Escape") {
+      event.preventDefault()
+      skipNextBlurCommit = true
+      input.classList.add("hidden")
+      editor.commands.focus()
+    }
+  })
+
+  input.addEventListener("blur", () => {
+    if (skipNextBlurCommit) {
+      skipNextBlurCommit = false
+      return
+    }
+    commit()
+  })
+
+  button.addEventListener("click", () => {
+    if (!editor.isActive("imagePlus")) return
+    input.value = editor.getAttributes("imagePlus").alt || ""
+    input.classList.remove("hidden")
+    input.focus()
+  })
+
+  editor.on("transaction", () => {
+    const active = editor.isActive("imagePlus")
+    button.disabled = !active
+    if (!active) input.classList.add("hidden")
+  })
+
+  wrapper.appendChild(button)
+  wrapper.appendChild(input)
+  return wrapper
+}
+
+function buildToolbar(editor, groups) {
   const toolbar = document.createElement("div")
   toolbar.className = "flex flex-wrap gap-2 bg-base-200 rounded-box p-2 mb-2"
 
-  TOOLBAR_GROUPS.forEach(actions => {
+  groups.forEach(actions => {
     const group = document.createElement("div")
     group.className = "join"
 
@@ -58,23 +170,48 @@ function buildToolbar(editor) {
 }
 
 export function mountEditor(mountEl) {
+  const imageUpload = mountEl.dataset.tiptapImageUpload === "true"
   const hiddenInput = document.querySelector(mountEl.dataset.tiptapTarget)
   const content = document.createElement("div")
   mountEl.appendChild(content)
 
   const editor = new Editor({
     element: content,
-    extensions: [StarterKit, Image],
+    extensions: [StarterKit, ImagePlus],
     content: hiddenInput.value,
     editorProps: {
       attributes: {
         class: "prose max-w-none dark:prose-invert whitespace-pre-wrap border border-base-300 rounded-box p-3 min-h-48 focus:outline-none"
+      },
+      handlePaste: !imageUpload ? undefined : (_view, event) => {
+        const file = imageFileFrom(event.clipboardData)
+        if (!file) return false
+        event.preventDefault()
+        feedImageUpload(file)
+        return true
+      },
+      handleDrop: !imageUpload ? undefined : (_view, event) => {
+        const file = imageFileFrom(event.dataTransfer)
+        if (!file) return false
+        event.preventDefault()
+        feedImageUpload(file)
+        return true
       }
     },
     onUpdate: ({editor}) => { hiddenInput.value = editor.getHTML() }
   })
 
-  mountEl.insertBefore(buildToolbar(editor), content)
+  const groups = imageUpload ? [...TOOLBAR_GROUPS, insertImageToolbarGroup()] : TOOLBAR_GROUPS
+  const toolbar = buildToolbar(editor, groups)
+  toolbar.appendChild(buildAltTextEditor(editor))
+  mountEl.insertBefore(toolbar, content)
+
+  if (imageUpload) {
+    const uploadContainer = document.querySelector("[data-post-embed-upload]")
+    uploadContainer?.addEventListener("image-ready", ({detail: {url, alt}}) => {
+      editor.chain().focus().setImage({src: url, alt: alt || ""}).run()
+    })
+  }
 
   const form = mountEl.closest("form")
   if (form) {

@@ -75,27 +75,8 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
   })
 }
 
-// Bridges ImageUploadLive's "Insert into post" button (a plain DOM button
-// with data attributes, not phx-click -- insertion is a pure client-side
-// action with no server round-trip, and ImageUploadLive is a separate
-// LiveView process from this vanilla-JS editor, so they can't call each
-// other's functions directly) into the Story editor's content.
-function setupImageInsertion(editor) {
-  document.addEventListener("click", event => {
-    const button = event.target.closest("[data-insert-image]")
-    if (!button) return
-
-    editor.chain().focus().setImage({
-      src: button.dataset.imageUrl,
-      alt: button.dataset.imageAlt || ""
-    }).run()
-  })
-}
-
 const editors = mountAllEditors()
 
 editors.forEach(({editor, hiddenInput, form}) => {
   if (form) setupUnsavedChangesGuard(form, editor, hiddenInput)
 })
-
-if (editors.length > 0) setupImageInsertion(editors[0].editor)

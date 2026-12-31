@@ -97,7 +97,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     blog =
       insert(:blog,
         host: "post-embed-test.example.com",
-        s3_bucket_name: "jagaimo-test-bucket",
+        s3_bucket_name: "jagaimo-test-bucket-post-embed",
         s3_auth_mode: "instance_profile",
         s3_region: "ap-northeast-1"
       )
@@ -107,16 +107,37 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     {:ok, _} =
       PlaywrightEx.BrowserContext.route(
         conn.context_id,
-        "https://s3.*.amazonaws.com/jagaimo-test-bucket/**",
-        fn route, _request ->
-          PlaywrightEx.Route.fulfill(route,
-            status: 200,
-            headers: %{
-              "access-control-allow-origin" => "*",
-              "access-control-allow-methods" => "PUT, OPTIONS",
-              "access-control-allow-headers" => "*"
-            }
-          )
+        # Path-style (ExAws' presigned PUT target) and virtual-hosted-style
+        # (Images.public_url/2's GET target, fetched when the browser
+        # loads the inserted <img>) use different URL shapes for the same
+        # bucket -- match both with one broad glob.
+        "https://*.amazonaws.com/**",
+        fn route, request ->
+          # GET is the browser fetching the <img src> to actually display
+          # it once inserted into the editor -- answering with a real PNG
+          # (not just a bare 200) matters here specifically because
+          # tiptap-image-plus's NodeView wraps the <img> in a
+          # `width: fit-content` container, which collapses to 0x0 (and
+          # so counts as not-visible to Playwright) for an image that
+          # fails to decode.
+          case request.method do
+            "GET" ->
+              PlaywrightEx.Route.fulfill(route,
+                status: 200,
+                content_type: "image/png",
+                body: File.read!(@one)
+              )
+
+            _ ->
+              PlaywrightEx.Route.fulfill(route,
+                status: 200,
+                headers: %{
+                  "access-control-allow-origin" => "*",
+                  "access-control-allow-methods" => "PUT, OPTIONS",
+                  "access-control-allow-headers" => "*"
+                }
+              )
+          end
         end,
         timeout: 10_000
       )
@@ -136,15 +157,27 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
 
     conn
     |> visit("http://#{blog_host}:4002/posts/new")
-    |> assert_has(".phx-connected", timeout: 10_000)
+    |> assert_has("button[aria-label='Insert image']")
+    # Driving the hidden file input directly, same as a real OS file picker
+    # resolving after a click on the editor's "Insert image" toolbar
+    # button would -- Playwright/headless Chromium can't interact with a
+    # real native file dialog, so this is the standard way to test a
+    # click-to-upload flow regardless of what opens the picker.
     |> upload("Upload post_embed", @one)
-    # The real upload (presign -> mocked S3 PUT -> progress over the
-    # LiveView socket) only shows up here once the Image row actually
-    # exists -- unlike an `<img>` count, which Tiptap/ProseMirror's own
-    # cursor-positioning "separator" image would satisfy even with zero
-    # uploads.
-    |> assert_has("button", text: "Insert into post", timeout: 20_000)
-    |> click("button", "Insert into post")
+    # No manual "insert" step anymore: handle_progress/3 pushes an
+    # "image-ready" event once the Image row actually exists, and
+    # tiptap_editor.js inserts it immediately. ".image-plus-img" (not a
+    # generic "img") because tiptap-image-plus's custom NodeView marks the
+    # *wrapper* div, not the <img> itself, as ProseMirror's selected node.
+    |> assert_has("img.image-plus-img", timeout: 20_000)
+    # Inserting an image selects it, enabling the "Edit alt text" button
+    # (disabled otherwise -- see tiptap_editor.js's buildAltTextEditor).
+    # Clicking it reveals an inline input (not a native prompt(), so this
+    # and real end users can both drive it without a blocking dialog);
+    # Enter commits the new alt text onto the selected imagePlus node.
+    |> click("button[aria-label='Edit alt text']")
+    |> fill_in("Image alt text", with: "A lighthouse at sunset")
+    |> press("[aria-label='Image alt text']", "Enter")
     |> fill_in("Title", with: "A post with an embedded image")
     |> click("button.btn-soft", "Save")
 
@@ -154,6 +187,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
       )
 
     assert post.story =~ "<img"
+    assert post.story =~ "A lighthouse at sunset"
 
     assert [image] = Images.list_images_for(blog.id, type: "post_embed")
     assert post.story =~ image.s3_key

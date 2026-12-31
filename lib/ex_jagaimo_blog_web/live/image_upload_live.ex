@@ -29,12 +29,15 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       client-held id scoping the listing/creation of images to that one
       in-progress draft. See `ExJagaimoBlogWeb.PostController.new/2`.
 
-  `post_embed` images also get a plain "Insert into post" button next to
-  each thumbnail (not `phx-click` -- insertion is a pure client-side
-  action with no server round-trip): `data-insert-image`/`data-image-url`/
-  `data-image-alt` attributes, picked up by a document-level click
-  listener in `assets/js/post_editor.js` that hands the image to the
-  TipTap editor mounted on the same page.
+  `post_embed` renders headless (visually hidden, `class="sr-only"`): the
+  TipTap editor itself owns the "Insert image" affordance (a toolbar
+  button that clicks this component's hidden file input, plus direct
+  paste/drop onto the editor -- see `assets/js/tiptap_editor.js`), so
+  there's no gallery, alt text, or active-toggle UI to show here for this
+  type, just the upload mechanics. When an upload completes,
+  `handle_progress/3` pushes an `"image-ready"` client event (relayed by
+  the `ImagePaste` hook into a plain `image-ready` DOM CustomEvent) so the
+  editor can insert the image immediately with no extra click.
   """
   use ExJagaimoBlogWeb, :live_view
 
@@ -366,6 +369,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
             socket
             |> assign(images: [image | socket.assigns.images], upload_error: nil)
             |> seed_alt_text_state()
+            |> maybe_push_image_ready(image)
 
           {:noreply, socket}
 
@@ -392,6 +396,29 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
   def render(%{authorized?: false} = assigns) do
     ~H"""
     <p class="text-error">You are not authorized to upload images here.</p>
+    """
+  end
+
+  def render(%{type: "post_embed"} = assigns) do
+    ~H"""
+    <div>
+      <div
+        id={"image-upload-#{@blog.id}-#{@type}"}
+        data-post-embed-upload
+        phx-hook="ImagePaste"
+        data-dirty={to_string(dirty?(assigns))}
+        class="sr-only"
+      >
+        <form id={"image-upload-form-#{@blog.id}-#{@type}"} phx-change="validate">
+          <.live_file_input upload={@uploads.image} aria-label={"Upload #{@type}"} />
+        </form>
+      </div>
+
+      <p :for={err <- upload_errors(@uploads.image)} class="text-error text-sm">
+        {error_to_string(err)}
+      </p>
+      <p :if={@upload_error} class="text-error text-sm">{@upload_error}</p>
+    </div>
     """
   end
 
@@ -483,17 +510,6 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
             </label>
           </div>
 
-          <button
-            :if={@type == "post_embed"}
-            type="button"
-            data-insert-image
-            data-image-url={Images.public_url(image, @blog)}
-            data-image-alt={image.alt_text || ""}
-            class="btn btn-xs btn-outline"
-          >
-            Insert into post
-          </button>
-
           <p :if={@delete_errors[to_string(image.id)]} class="text-error text-sm">
             {@delete_errors[to_string(image.id)]}
           </p>
@@ -527,6 +543,15 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     </div>
     """
   end
+
+  defp maybe_push_image_ready(%{assigns: %{type: "post_embed", blog: blog}} = socket, image) do
+    push_event(socket, "image-ready", %{
+      url: Images.public_url(image, blog),
+      alt: image.alt_text || ""
+    })
+  end
+
+  defp maybe_push_image_ready(socket, _image), do: socket
 
   defp alt_text_state_for_render(alt_text_state, image) do
     Map.get(alt_text_state, to_string(image.id), %{
