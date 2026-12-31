@@ -646,26 +646,36 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     ~H"""
     <.form for={%{}} as={:cookie_consent} action={~p"/cookie-consent"} method="post" class="flex items-center gap-2 flex-wrap">
       <input type="hidden" name="return_to" value={@return_to} />
-      <button type="submit" name="status" value="rejected" class="btn btn-sm btn-ghost">
+      <button
+        type="submit"
+        name="status"
+        value="rejected"
+        class="btn btn-sm btn-ghost inline-flex items-center gap-1"
+      >
         {dgettext("legal", "Reject non-essential cookies")}
+        <span
+          :if={@current_status == "rejected"}
+          role="img"
+          aria-label={dgettext("legal", "Currently selected")}
+          class="hero-check-circle-solid size-8 text-success"
+        >
+        </span>
       </button>
-      <span
-        :if={@current_status == "rejected"}
-        role="img"
-        aria-label={dgettext("legal", "Currently selected")}
-        class="hero-check-circle-solid size-8 text-success"
+      <button
+        type="submit"
+        name="status"
+        value="accepted"
+        class="btn btn-sm btn-primary inline-flex items-center gap-1"
       >
-      </span>
-      <button type="submit" name="status" value="accepted" class="btn btn-sm btn-primary">
         {dgettext("legal", "Accept non-essential cookies")}
+        <span
+          :if={@current_status == "accepted"}
+          role="img"
+          aria-label={dgettext("legal", "Currently selected")}
+          class="hero-check-circle-solid size-8 text-white"
+        >
+        </span>
       </button>
-      <span
-        :if={@current_status == "accepted"}
-        role="img"
-        aria-label={dgettext("legal", "Currently selected")}
-        class="hero-check-circle-solid size-8 text-success"
-      >
-      </span>
     </.form>
     """
   end
