@@ -80,20 +80,23 @@ function buildToolbarButton({label, icon, command, isActive}, editor) {
   return button
 }
 
-// A one-off, not one of TOOLBAR_GROUPS's plain buttons: editing alt text
-// needs a text input, not just a command to run. The button is disabled
-// except when the selection is on an imagePlus node (ImagePlus's node
-// name -- see assets/vendor/tiptap.js's header comment); clicking it
-// reveals the input, pre-filled with that node's current alt text. Enter
-// or blurring away commits it via updateAttributes; Escape discards the
-// edit instead of committing it on the blur that follows.
-function buildAltTextEditor(editor) {
-  const wrapper = document.createElement("div")
-  wrapper.className = "join"
+// A floating control anchored to the selected image itself (like
+// tiptap-image-plus's own resize handles and alignment icons), not a
+// toolbar button -- hidden entirely except when the selection is on an
+// imagePlus node (ImagePlus's node name -- see assets/vendor/tiptap.js's
+// header comment). Clicking it reveals an inline input, pre-filled with
+// that node's current alt text, positioned at the image's lower-right so
+// it doesn't collide with ImagePlus's own corner resize handles or its
+// above-image alignment icons. Enter or blurring away commits it via
+// updateAttributes; Escape discards the edit instead of committing it on
+// the blur that follows.
+function buildAltTextEditor(editor, content) {
+  const overlay = document.createElement("div")
+  overlay.className = "join absolute z-10 hidden"
 
   const button = document.createElement("button")
   button.type = "button"
-  button.className = "btn btn-sm btn-ghost join-item"
+  button.className = "btn btn-xs btn-ghost join-item bg-base-100 shadow"
   button.title = "Edit alt text"
   button.setAttribute("aria-label", "Edit alt text")
 
@@ -105,7 +108,7 @@ function buildAltTextEditor(editor) {
   const input = document.createElement("input")
   input.type = "text"
   input.placeholder = "Alt text"
-  input.className = "input input-sm join-item hidden"
+  input.className = "input input-xs join-item hidden"
   input.setAttribute("aria-label", "Image alt text")
 
   let skipNextBlurCommit = false
@@ -135,22 +138,61 @@ function buildAltTextEditor(editor) {
     commit()
   })
 
+  // This overlay lives outside .image-plus-container (it's positioned
+  // over the image via CSS, not nested inside it), so without this,
+  // ImagePlus's own document-level "click outside the image" listener
+  // (see ImageNodeView.setupContentClick) would treat any click here --
+  // opening this editor, or just clicking into the input to move the
+  // cursor -- as deselecting the image, clearing the border this
+  // control's own visibility depends on.
+  overlay.addEventListener("click", event => event.stopPropagation())
+
   button.addEventListener("click", () => {
-    if (!editor.isActive("imagePlus")) return
     input.value = editor.getAttributes("imagePlus").alt || ""
     input.classList.remove("hidden")
     input.focus()
   })
 
-  editor.on("transaction", () => {
-    const active = editor.isActive("imagePlus")
-    button.disabled = !active
-    if (!active) input.classList.add("hidden")
-  })
+  // tiptap-image-plus shows its own border + resize/alignment controls by
+  // toggling a plain inline style on a click listener it attaches itself
+  // (see its ImageNodeView.setupContainerClick/setupContentClick) --
+  // that's not a ProseMirror transaction, so there's nothing to subscribe
+  // to. Detecting that same inline style directly is what keeps this
+  // overlay in sync with whether ImagePlus's own controls are showing,
+  // rather than ProseMirror's more permissive "cursor is on this node"
+  // selection state (true right after a programmatic insert, before the
+  // user has clicked the image at all).
+  function selectedImageEl() {
+    if (!editor.isActive("imagePlus")) return null
+    const dom = editor.view.nodeDOM(editor.state.selection.from)
+    if (!(dom instanceof HTMLElement)) return null
+    const container = dom.querySelector(".image-plus-container")
+    return container && container.style.borderStyle === "dashed" ? dom : null
+  }
 
-  wrapper.appendChild(button)
-  wrapper.appendChild(input)
-  return wrapper
+  function reposition() {
+    const target = selectedImageEl()
+    if (!target) {
+      overlay.classList.add("hidden")
+      input.classList.add("hidden")
+      return
+    }
+
+    const contentRect = content.getBoundingClientRect()
+    const targetRect = target.getBoundingClientRect()
+    overlay.style.top = `${targetRect.bottom - contentRect.top + 4}px`
+    overlay.style.right = `${contentRect.right - targetRect.right}px`
+    overlay.classList.remove("hidden")
+  }
+
+  // Deferred a tick so this runs after ImagePlus's own click listeners
+  // (attached directly to the image container, and to document for
+  // detecting an outside click) have already toggled that inline style.
+  content.addEventListener("click", () => setTimeout(reposition, 0))
+
+  overlay.appendChild(button)
+  overlay.appendChild(input)
+  return overlay
 }
 
 function buildToolbar(editor, groups) {
@@ -173,6 +215,7 @@ export function mountEditor(mountEl) {
   const imageUpload = mountEl.dataset.tiptapImageUpload === "true"
   const hiddenInput = document.querySelector(mountEl.dataset.tiptapTarget)
   const content = document.createElement("div")
+  content.className = "relative"
   mountEl.appendChild(content)
 
   const editor = new Editor({
@@ -202,9 +245,8 @@ export function mountEditor(mountEl) {
   })
 
   const groups = imageUpload ? [...TOOLBAR_GROUPS, insertImageToolbarGroup()] : TOOLBAR_GROUPS
-  const toolbar = buildToolbar(editor, groups)
-  toolbar.appendChild(buildAltTextEditor(editor))
-  mountEl.insertBefore(toolbar, content)
+  mountEl.insertBefore(buildToolbar(editor, groups), content)
+  content.appendChild(buildAltTextEditor(editor, content))
 
   if (imageUpload) {
     const uploadContainer = document.querySelector("[data-post-embed-upload]")
