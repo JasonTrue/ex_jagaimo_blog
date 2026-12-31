@@ -10,6 +10,11 @@ defmodule ExJagaimoBlogWeb.Endpoint do
     signing_salt: "fHLMzLCu"
   ]
 
+  # Exposed so PhoenixTest.Playwright.add_session_cookie/3 can sign a
+  # session cookie for a real browser the same way plug Plug.Session below
+  # does for a normal request.
+  def session_options, do: @session_options
+
   socket "/socket", ExJagaimoBlogWeb.UserSocket,
     websocket: true,
     longpoll: false
@@ -18,7 +23,19 @@ defmodule ExJagaimoBlogWeb.Endpoint do
   # endpoint's own :check_origin config, which differs per environment (dev
   # disables it entirely for localhost convenience; prod points it at
   # BlogHelper.valid_origin?/1 -- see config/prod.exs).
-  socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  socket "/live", Phoenix.LiveView.Socket,
+    websocket: [connect_info: [:user_agent, session: @session_options]]
+
+  # Lets a real browser driven by PhoenixTest.Playwright (a separate OS
+  # process from the test) share the test's own Ecto sandbox transaction,
+  # via a User-Agent header the test case sets. Only compiled in when
+  # config :ex_jagaimo_blog, :sql_sandbox is true (test env only).
+  if Application.compile_env(:ex_jagaimo_blog, :sql_sandbox) do
+    plug Phoenix.Ecto.SQL.Sandbox,
+      at: "/sandbox",
+      repo: ExJagaimoBlog.Repo,
+      timeout: 15_000
+  end
 
   # Serve at "/" the static files from "priv/static" directory.
   #

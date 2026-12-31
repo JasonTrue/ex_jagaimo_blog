@@ -59,12 +59,17 @@ defmodule ExJagaimoBlog.MixProject do
       {:dialyxir, "~> 1.4", runtime: false},
       {:ecto_sql, "~> 3.10"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      {:configparser_ex, "~> 5.0", only: :dev},
+      {:ex_aws, "~> 2.8"},
+      {:ex_aws_s3, "~> 2.6"},
+      {:ex_aws_sts, "~> 2.3"},
       {:ex_machina, "~> 2.7", only: :test},
       {:faker, "~> 0.19.0", only: :test},
       {:finch, "~> 0.16"},
       {:floki, "~> 0.34"},
       {:gen_smtp, "~> 1.2"},
       {:gettext, "~> 1.1"},
+      {:hackney, "~> 4.15"},
       # Pinned: 0.1.17 (the latest otherwise resolved) breaks
       # Phoenix.LiveViewTest's duplicate-id/missing-form-id checks against
       # our phoenix_live_view 1.2.18 (Enumerable not implemented for
@@ -85,8 +90,12 @@ defmodule ExJagaimoBlog.MixProject do
       {:phoenix_html_helpers, "~> 1.0"},
       {:phoenix_live_dashboard, "~> 0.6"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
+      {:phoenix_live_view, "~> 1.2"},
+      {:phoenix_test, "~> 0.14.0", only: :test},
+      {:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false},
       {:plug_cowboy, "~> 2.0"},
       {:postgrex, ">= 0.0.0"},
+      {:sweet_xml, "~> 0.7.5"},
       {:swoosh, "~> 1.17"},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
       {:telemetry_metrics, "~> 1.0"},
@@ -112,12 +121,14 @@ defmodule ExJagaimoBlog.MixProject do
         "esbuild default",
         "esbuild post_editor",
         "esbuild cookie_consent",
+        "esbuild blog_editor",
         "tailwind default"
       ],
       "assets.deploy": [
         "esbuild default --minify",
         "esbuild post_editor --minify",
         "esbuild cookie_consent --minify",
+        "esbuild blog_editor --minify",
         "tailwind default --minify",
         "phx.digest"
       ],

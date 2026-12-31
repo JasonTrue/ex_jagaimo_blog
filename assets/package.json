@@ -1,0 +1,8 @@
+{
+  "name": "ex_jagaimo_blog_assets",
+  "private": true,
+  "description": "Playwright's Node driver, for PhoenixTest.Playwright feature tests (test/ex_jagaimo_blog_web/features). Not part of the app's own JS build.",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

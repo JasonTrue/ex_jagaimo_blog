@@ -38,6 +38,22 @@
 
     <.button>Save biography</.button>
   </.form>
+
+  <div :if={@authored_blogs != []} class="pt-6 space-y-4">
+    <h2 class="text-xl pb-2"><%= gettext("Author bio image") %></h2>
+
+    <div :for={blog <- @authored_blogs}>
+      <p class="text-sm pb-1"><%= blog.name %></p>
+      {live_render(@conn, ExJagaimoBlogWeb.ImageUploadLive,
+        id: "image-upload-author-bio-#{blog.id}",
+        session: %{
+          "user_id" => @current_scope.user.id,
+          "blog_id" => blog.id,
+          "type" => "author_bio"
+        }
+      )}
+    </div>
+  </div>
 </div>
 
-<script type="module" defer src={~p"/js/post_editor.js"}></script>
+<script type="module" defer src={~p"/js/blog_editor.js"}></script>

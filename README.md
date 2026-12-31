@@ -146,5 +146,29 @@ The system-wide `image_upload_provider` setting (`"none"` or `"s3"`) is admin-ed
 this page. Each `Blog` can separately configure its S3 connection (bucket name, region, auth
 mode — `instance_profile` or `explicit_keys` — and, for `explicit_keys`, an access key id and
 secret) from its own edit form, reusing the existing `image_cdn_url_pattern` field as the
-canonical URL for serving uploaded images. This only configures the provider; the upload
-feature itself is not yet implemented.
+canonical URL for serving uploaded images.
+
+### Uploading
+
+`ExJagaimoBlogWeb.ImageUploadLive` is the shared upload component (file picker, drag-and-drop,
+or clipboard paste, plus an alt text field), embedded via `live_render/3` into the blog edit
+page (favicon/hero) and the account settings page (one per blog a user is an author of,
+for their `author_bio` image). It uploads directly to S3 from the browser using short-lived
+credentials vended by `ExJagaimoBlog.Images.Sts`:
+
+- `instance_profile` blogs get `sts:AssumeRole` against a purpose-built IAM role
+  (`IMAGES_UPLOAD_ROLE_ARN`) with a session policy scoping the credentials to exactly the
+  computed upload key.
+- `explicit_keys` blogs get `sts:GetSessionToken` using that blog's own keys instead, since an
+  arbitrary external IAM user can't be added to that role's trust policy. Those credentials
+  carry whatever permissions that IAM user's own policy already grants -- there's no way to
+  narrow them further. This is a known, accepted limitation of `explicit_keys` mode.
+
+Images are recorded in `images` (`ExJagaimoBlog.Images`) and stored at
+`uploads/${user_id}/${blog_id}/${type}/${slug_or_uuid}` -- the owning Post/Gallery's slug when
+one already exists, otherwise a generated uuid (renaming once a slug exists later is a
+follow-up, not yet implemented). Gallery multi-upload and TipTap post-embedding are follow-up
+phases, not yet implemented. Blog-wide theming (`theme`) isn't a supported upload type yet
+either -- it's likely to need gallery-like multi-image handling rather than the single-image
+flow the other types use, so it's deferred to be designed alongside galleries instead of being
+wired up as single-image now.

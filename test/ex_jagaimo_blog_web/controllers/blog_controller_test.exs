@@ -131,6 +131,22 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> post(~p"/blogs", blog: attrs)
       assert html_response(conn, 200) =~ "New blog"
     end
+
+    test "flags the erroring tab with a warning icon, and no other tab", %{conn: conn} do
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: @invalid_attrs)
+      document = conn |> html_response(200) |> Floki.parse_document!()
+
+      tab_labels = Floki.find(document, "label.tab")
+
+      basic_settings_tab = Enum.find(tab_labels, &(Floki.text(&1) =~ "Basic Settings"))
+      analytics_tab = Enum.find(tab_labels, &(Floki.text(&1) =~ "Analytics"))
+
+      assert basic_settings_tab
+      assert analytics_tab
+
+      assert Floki.find([basic_settings_tab], ".hero-exclamation-triangle") != []
+      assert Floki.find([analytics_tab], ".hero-exclamation-triangle") == []
+    end
   end
 
   describe "edit blog" do
@@ -145,18 +161,54 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
       assert html_response(conn, 200) =~ "<title>Edit blog: #{blog.name}</title>"
     end
+
+    test "the Save button is actually associated with the blog form", %{conn: conn, blog: blog} do
+      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
+      html = html_response(conn, 200)
+      document = Floki.parse_document!(html)
+
+      [form_id] = Floki.attribute(document, "form", "id")
+      assert form_id != nil and form_id != ""
+
+      save_button = Floki.find(document, "button") |> Enum.find(&(Floki.text(&1) =~ "Save"))
+      assert save_button
+
+      assert Floki.attribute([save_button], "form") == [form_id]
+    end
+
+    test "mounts a TipTap editor on the Description field", %{conn: conn, blog: blog} do
+      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
+      document = conn |> html_response(200) |> Floki.parse_document!()
+
+      [hidden] = Floki.find(document, ~s(input#blog_description[type="hidden"]))
+      assert Floki.attribute([hidden], "name") == ["blog[description]"]
+
+      mount_points = Floki.find(document, "[data-tiptap-editor]")
+
+      assert Enum.any?(
+               mount_points,
+               &(Floki.attribute(&1, "data-tiptap-target") == ["#blog_description"])
+             )
+
+      assert Floki.find(document, ~s(script[src="/js/blog_editor.js"])) != []
+    end
   end
 
   describe "update blog" do
     setup [:create_blog]
 
-    test "redirects when data is valid", %{conn: conn, blog: blog} do
+    test "stays in edit mode and flashes a confirmation when data is valid", %{
+      conn: conn,
+      blog: blog
+    } do
       conn = conn |> as_admin()
       conn = put(conn, ~p"/blogs/#{blog}", blog: @valid_attrs)
-      assert redirected_to(conn) == ~p"/blogs/#{blog}"
 
-      conn = build_conn() |> as_admin() |> get(~p"/blogs/#{blog}")
-      assert html_response(conn, 200)
+      assert redirected_to(conn) == ~p"/blogs/#{blog}/edit"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Blog updated successfully."
+
+      conn = conn |> recycle() |> get(~p"/blogs/#{blog}/edit")
+      assert html_response(conn, 200) =~ "Blog updated successfully."
     end
 
     test "renders errors when data is invalid", %{conn: conn, blog: blog} do

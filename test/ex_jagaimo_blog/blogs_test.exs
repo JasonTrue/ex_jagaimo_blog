@@ -334,4 +334,22 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert Enum.map(results, & &1.id) == [post.id]
     end
   end
+
+  describe "list_authored_blogs/1" do
+    test "lists only blogs the given user has an authorship for" do
+      user = insert(:user)
+      authored_blog = insert(:blog)
+      insert(:authorship, user: user, blog: authored_blog)
+      _other_blog = insert(:blog)
+
+      assert Blogs.list_authored_blogs(user) == [authored_blog]
+    end
+
+    test "returns an empty list for a user with no authorships" do
+      user = insert(:user)
+      insert(:blog)
+
+      assert Blogs.list_authored_blogs(user) == []
+    end
+  end
 end

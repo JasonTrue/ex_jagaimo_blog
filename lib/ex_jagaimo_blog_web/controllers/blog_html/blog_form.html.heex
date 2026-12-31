@@ -1,48 +1,124 @@
-<.form :let={f} for={@changeset} action={@action} class="space-y-3">
+<.form :let={f} for={@changeset} action={@action} id="blog-form" class="space-y-3">
   <div :if={@changeset.action} class="alert alert-error">
     <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
 
-  <.input field={f[:name]} label="Name" />
-  <.input field={f[:subheading]} label="Subheading" />
-  <.input field={f[:description]} type="textarea" label="Description" />
-  <.input field={f[:host]} label="Host" />
-  <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />
-  <.input field={f[:google_analytics]} label="Google Analytics" />
-  <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
+  <% default_tab = default_settings_tab(@changeset) %>
 
-  <h2 class="text-xl pt-3">Privacy & legal</h2>
-  <p class="text-sm opacity-70">
-    Used to generate this blog's Privacy Policy and Cookie Policy, shown to
-    visitors on this blog's own host. Leave any of these blank to omit that
-    part of the generated text.
-  </p>
-  <.input field={f[:company_name]} label="Company or entity name" />
-  <.input field={f[:company_address]} type="textarea" label="Company address" />
-  <.input field={f[:privacy_contact_email]} label="Privacy contact email" />
-  <.input field={f[:jurisdiction]} label="Jurisdiction (governing law)" />
-  <.input
-    field={f[:cookie_consent_enabled]}
-    type="checkbox"
-    label="Show the cookie consent banner even without Google Analytics"
-  />
+  <div role="tablist" class="tabs tabs-lift mb-4">
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Basic Settings"} />
+      Basic Settings
+      <.icon
+        :if={tab_has_error?(@changeset, "Basic Settings")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:name]} label="Name" />
+      <.input field={f[:subheading]} label="Subheading" />
+      <div>
+        <label for="blog_description" class="label mb-1">Description</label>
+        <%= hidden_input f, :description, id: "blog_description" %>
+        <div data-tiptap-editor data-tiptap-target="#blog_description"></div>
+        <%= error_tag f, :description %>
+      </div>
+    </div>
 
-  <h2 class="text-xl pt-3">Image upload (S3)</h2>
-  <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
-  <.input field={f[:s3_region]} label="S3 region" />
-  <.input
-    field={f[:s3_auth_mode]}
-    type="select"
-    label="S3 authentication mode"
-    options={Enum.map(ExJagaimoBlog.Blogs.Blog.s3_auth_modes(), &{&1, &1})}
-  />
-  <.input field={f[:s3_access_key_id]} label="S3 access key ID" />
-  <.input
-    field={f[:s3_secret_access_key]}
-    type="password"
-    label="S3 secret access key"
-    placeholder="Leave blank to keep the current value"
-  />
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Analytics"} />
+      Analytics
+      <.icon
+        :if={tab_has_error?(@changeset, "Analytics")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:google_analytics]} label="Google Analytics" />
+    </div>
 
-  <.button>Save</.button>
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Privacy & Legal"} />
+      Privacy & Legal
+      <.icon
+        :if={tab_has_error?(@changeset, "Privacy & Legal")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <p class="text-sm opacity-70">
+        Used to generate this blog's Privacy Policy and Cookie Policy, shown to
+        visitors on this blog's own host. Leave any of these blank to omit that
+        part of the generated text.
+      </p>
+      <.input field={f[:company_name]} label="Company or entity name" />
+      <.input field={f[:company_address]} type="textarea" label="Company address" />
+      <.input field={f[:privacy_contact_email]} label="Privacy contact email" />
+      <.input field={f[:jurisdiction]} label="Jurisdiction (governing law)" />
+      <.input
+        field={f[:cookie_consent_enabled]}
+        type="checkbox"
+        label="Show the cookie consent banner even without Google Analytics"
+      />
+    </div>
+
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Image Upload"} />
+      Image Upload
+      <.icon
+        :if={tab_has_error?(@changeset, "Image Upload")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
+      <.input field={f[:s3_region]} label="S3 region" />
+      <.input
+        field={f[:s3_auth_mode]}
+        type="select"
+        label="S3 authentication mode"
+        options={Enum.map(ExJagaimoBlog.Blogs.Blog.s3_auth_modes(), &{&1, &1})}
+      />
+      <.input field={f[:s3_access_key_id]} label="S3 access key ID" />
+      <.input
+        field={f[:s3_secret_access_key]}
+        type="password"
+        label="S3 secret access key"
+        placeholder="Leave blank to keep the current value"
+      />
+    </div>
+
+    <%= if @appearance_tab != [] do %>
+      <label class="tab gap-1">
+        <input type="radio" name="blog-form-tabs" class="hidden" />
+        Appearance
+      </label>
+      <div class="tab-content border-base-300 bg-base-100 p-4 space-y-4">
+        {render_slot(@appearance_tab)}
+      </div>
+    <% end %>
+
+    <label class="tab gap-1">
+      <input type="radio" name="blog-form-tabs" class="hidden" checked={default_tab == "Advanced Settings"} />
+      Advanced Settings
+      <.icon
+        :if={tab_has_error?(@changeset, "Advanced Settings")}
+        name="hero-exclamation-triangle"
+        class="text-error size-4"
+      />
+    </label>
+    <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
+      <.input field={f[:host]} label="Host" />
+      <.input field={f[:image_cdn_url_pattern]} label="Image CDN URL pattern" />
+      <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
+    </div>
+  </div>
+
+  <.button form="blog-form">Save</.button>
 </.form>
+
+<script type="module" defer src={~p"/js/blog_editor.js"}></script>
