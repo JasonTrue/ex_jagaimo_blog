@@ -11,6 +11,7 @@ defmodule ExJagaimoBlogWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :fetch_current_scope_for_user
+    plug ExJagaimoBlogWeb.Plugs.CookieConsent
   end
 
   pipeline :api do
@@ -27,6 +28,9 @@ defmodule ExJagaimoBlogWeb.Router do
     resources "/blogs", BlogController
     get "/admin/settings", SiteSettingsController, :edit
     put "/admin/settings", SiteSettingsController, :update
+    post "/cookie-consent", CookieConsentController, :create
+    get "/privacy-policy", LegalController, :privacy
+    get "/cookie-policy", LegalController, :cookies
 
     # Plain "/archive.atom" has no dynamic segment to carry the suffix (a
     # route like "/:year.atom" isn't valid - Plug's router only allows

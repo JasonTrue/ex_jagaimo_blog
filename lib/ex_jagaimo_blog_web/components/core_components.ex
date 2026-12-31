@@ -28,6 +28,7 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   """
   use Phoenix.Component
   use Gettext, backend: ExJagaimoBlogWeb.Gettext
+  use ExJagaimoBlogWeb, :verified_routes
 
   alias Phoenix.LiveView.JS
 
@@ -626,5 +627,81 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   """
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
+  end
+
+  @doc """
+  The cookie-consent accept/reject form: posts to `CookieConsentController`,
+  which sets the `cookie_consent` cookie and redirects back to
+  `:return_to`. Shared by the banner in root.html.heex and the Cookie
+  Policy page (the latter is how a visitor who dismissed the banner can
+  still change their mind later).
+
+  The `js-cookie-consent-form` class and `data-*` attributes are read by
+  assets/js/cookie_consent.js, which progressively enhances this form to
+  submit via fetch and update the page in place -- the plain form
+  post/redirect above is the fallback for when that JS hasn't run.
+  """
+  attr :return_to, :string, required: true
+
+  attr :current_status, :string,
+    default: nil,
+    doc: "the visitor's current cookie_consent cookie value (\"accepted\", \"rejected\", or nil)"
+
+  attr :google_analytics, :string,
+    default: nil,
+    doc:
+      "this blog's Google Analytics id, if set -- lets the JS enhancement start/stop gtag.js immediately on consent change"
+
+  def cookie_consent_form(assigns) do
+    ~H"""
+    <.form
+      for={%{}}
+      as={:cookie_consent}
+      action={~p"/cookie-consent"}
+      method="post"
+      class="js-cookie-consent-form flex items-center gap-2 flex-wrap"
+      data-google-analytics={@google_analytics}
+      data-check-label={dgettext("legal", "Currently selected")}
+      data-status-accepted-text={dgettext("legal", "You have accepted non-essential cookies.")}
+      data-status-rejected-text={dgettext("legal", "You have rejected non-essential cookies.")}
+      data-status-pending-text={
+        dgettext("legal", "You haven't made a choice about non-essential cookies yet.")
+      }
+    >
+      <input type="hidden" name="return_to" value={@return_to} />
+      <button
+        type="submit"
+        name="status"
+        value="rejected"
+        class="btn btn-sm btn-ghost inline-flex items-center gap-1"
+      >
+        {dgettext("legal", "Reject non-essential cookies")}
+        <span
+          :if={@current_status == "rejected"}
+          role="img"
+          aria-label={dgettext("legal", "Currently selected")}
+          class="hero-check-circle-solid size-8 text-success"
+          data-cookie-consent-check
+        >
+        </span>
+      </button>
+      <button
+        type="submit"
+        name="status"
+        value="accepted"
+        class="btn btn-sm btn-primary inline-flex items-center gap-1"
+      >
+        {dgettext("legal", "Accept non-essential cookies")}
+        <span
+          :if={@current_status == "accepted"}
+          role="img"
+          aria-label={dgettext("legal", "Currently selected")}
+          class="hero-check-circle-solid size-8 text-white"
+          data-cookie-consent-check
+        >
+        </span>
+      </button>
+    </.form>
+    """
   end
 end

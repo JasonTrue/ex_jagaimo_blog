@@ -1,0 +1,103 @@
+<div class="prose max-w-3xl mx-auto p-4">
+  <h1>{dgettext("legal", "Cookie Policy for %{blog_name}", blog_name: @blog.name)}</h1>
+
+  <p>
+    {dgettext(
+      "legal",
+      "Cookies are small text files a site stores in your browser. This page explains which ones %{blog_name} uses and why.",
+      blog_name: @blog.name
+    )}
+    {dgettext("legal", "For how we handle personal data more broadly, see our")}
+    <.link navigate={~p"/privacy-policy"}>{dgettext("legal", "Privacy Policy")}</.link>.
+  </p>
+
+  <h2>{dgettext("legal", "Necessary cookies")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "These cookies are required for the site to function, and can't be switched off."
+    )}
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>{dgettext("legal", "Name")}</th>
+        <th>{dgettext("legal", "Purpose")}</th>
+        <th>{dgettext("legal", "Duration")}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>_ex_jagaimo_blog_key</td>
+        <td>
+          {dgettext(
+            "legal",
+            "Keeps you signed in and protects against cross-site request forgery."
+          )}
+        </td>
+        <td>{dgettext("legal", "Until you log out, or after a period of inactivity")}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <%= if present?(@blog.google_analytics) do %>
+    <h2>{dgettext("legal", "Analytics cookies")}</h2>
+    <p>
+      {dgettext(
+        "legal",
+        "These cookies are only set if you accept them below. They help us understand how visitors use this site."
+      )}
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>{dgettext("legal", "Name")}</th>
+          <th>{dgettext("legal", "Purpose")}</th>
+          <th>{dgettext("legal", "Duration")}</th>
+          <th>{dgettext("legal", "Set by")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>_ga, _ga_*</td>
+          <td>{dgettext("legal", "Distinguishes visitors for Google Analytics.")}</td>
+          <td>{dgettext("legal", "Up to 2 years")}</td>
+          <td>Google LLC</td>
+        </tr>
+      </tbody>
+    </table>
+  <% end %>
+
+  <div :if={Blog.cookie_consent_required?(@blog)} data-cookie-consent-section>
+    <h2>{dgettext("legal", "Your choice")}</h2>
+    <p>
+      {dgettext(
+        "legal",
+        "You can accept or reject non-essential cookies below. You can change your mind at any time by returning to this page."
+      )}
+    </p>
+    <p data-cookie-consent-status>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
+    <.cookie_consent_form
+      return_to={~p"/cookie-policy"}
+      current_status={@conn.assigns[:cookie_consent]}
+      google_analytics={@blog.google_analytics}
+    />
+  </div>
+
+  <h2>{dgettext("legal", "How to control cookies")}</h2>
+  <p>
+    {dgettext(
+      "legal",
+      "Besides the choice above, most browsers let you block or delete cookies through their own settings."
+    )}
+  </p>
+
+  <h2>{dgettext("legal", "Changes to this policy")}</h2>
+  <p>
+    {dgettext("legal", "We may update this policy from time to time.")}
+    {dgettext("legal", "This policy was auto-generated on %{date}.", date: generated_on())}
+    <%= if present?(@blog.privacy_contact_email) do %>
+      {dgettext("legal", "Questions? Contact us at %{email}.", email: @blog.privacy_contact_email)}
+    <% end %>
+  </p>
+</div>

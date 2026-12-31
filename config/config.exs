@@ -68,6 +68,12 @@ config :esbuild,
       ~w(js/post_editor.js --bundle --target=es2017 --outfile=../priv/static/js/post_editor.js),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
+  ],
+  cookie_consent: [
+    args:
+      ~w(js/cookie_consent.js --bundle --target=es2017 --outfile=../priv/static/js/cookie_consent.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
 
 # Configure tailwind (the version is required)

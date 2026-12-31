@@ -140,10 +140,13 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
   end
 
   describe "Google Analytics" do
-    test "injects the gtag.js snippet when the current blog has a tracking id set" do
+    test "injects the gtag.js snippet when the current blog has a tracking id set and consent was accepted" do
       blog = insert(:blog, google_analytics: "G-ABC123")
 
-      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, "accepted")
 
       html = render_root(%{conn: conn})
 
@@ -154,7 +157,10 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     test "escapes a tracking id so it can't break out of the inline script" do
       blog = insert(:blog, google_analytics: ~s[")); alert(1); //])
 
-      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, "accepted")
 
       html = render_root(%{conn: conn})
 
@@ -168,7 +174,10 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     test "omits the snippet when the current blog has no tracking id set" do
       blog = insert(:blog, google_analytics: nil)
 
-      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, "accepted")
 
       html = render_root(%{conn: conn})
 
@@ -179,6 +188,108 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       html = render_root(%{})
 
       refute html =~ "googletagmanager.com"
+    end
+
+    test "omits the snippet when consent hasn't been accepted yet, even with a tracking id set" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      refute render_root(%{conn: conn}) =~ "googletagmanager.com"
+    end
+
+    test "omits the snippet when consent was rejected, even with a tracking id set" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, "rejected")
+
+      refute render_root(%{conn: conn}) =~ "googletagmanager.com"
+    end
+  end
+
+  describe "cookie consent banner" do
+    test "shows the banner when the current blog has a tracking id set and no consent decision yet" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(action="/cookie-consent")
+    end
+
+    test "shows the banner when cookie_consent_enabled is set, even without a tracking id" do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: true)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(action="/cookie-consent")
+    end
+
+    test "omits the banner once a consent decision has been recorded" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, "accepted")
+
+      refute render_root(%{conn: conn}) =~ ~s(action="/cookie-consent")
+    end
+
+    test "omits the banner when neither a tracking id nor cookie_consent_enabled is set" do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      refute render_root(%{conn: conn}) =~ ~s(action="/cookie-consent")
+    end
+
+    test "omits the banner when there's no current blog at all" do
+      refute render_root(%{}) =~ ~s(action="/cookie-consent")
+    end
+
+    test "marks itself so the JS enhancement knows to remove it on decision, instead of updating it in place" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "data-cookie-consent-banner"
+    end
+
+    test "carries the blog's Google Analytics id for the JS enhancement to start/stop tracking immediately" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(data-google-analytics="G-ABC123")
     end
   end
 end

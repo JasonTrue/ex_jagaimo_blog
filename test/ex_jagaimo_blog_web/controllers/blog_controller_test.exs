@@ -90,6 +90,47 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       conn = conn |> as_admin() |> post(~p"/blogs", blog: @invalid_attrs)
       assert html_response(conn, 200) =~ "New blog"
     end
+
+    test "persists the new privacy/legal fields", %{conn: conn} do
+      attrs =
+        Map.merge(@valid_attrs, %{
+          company_name: "Example Press K.K.",
+          company_address: "1-1 Example, Shibuya-ku, Tokyo",
+          privacy_contact_email: "privacy@example.com",
+          jurisdiction: "Japan"
+        })
+
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: attrs)
+      assert %{id: id} = redirected_params(conn)
+
+      blog = ExJagaimoBlog.Blogs.get_blog!(id)
+      assert blog.company_name == "Example Press K.K."
+      assert blog.company_address == "1-1 Example, Shibuya-ku, Tokyo"
+      assert blog.privacy_contact_email == "privacy@example.com"
+      assert blog.jurisdiction == "Japan"
+    end
+
+    test "persists cookie_consent_enabled", %{conn: conn} do
+      attrs =
+        Map.merge(@valid_attrs, %{
+          cookie_consent_enabled: true,
+          company_address: "1-1 Example, Shibuya-ku, Tokyo",
+          privacy_contact_email: "privacy@example.com",
+          jurisdiction: "Japan"
+        })
+
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: attrs)
+      assert %{id: id} = redirected_params(conn)
+
+      assert ExJagaimoBlog.Blogs.get_blog!(id).cookie_consent_enabled == true
+    end
+
+    test "rejects enabling cookie consent without the required contact fields", %{conn: conn} do
+      attrs = Map.merge(@valid_attrs, %{cookie_consent_enabled: true})
+
+      conn = conn |> as_admin() |> post(~p"/blogs", blog: attrs)
+      assert html_response(conn, 200) =~ "New blog"
+    end
   end
 
   describe "edit blog" do

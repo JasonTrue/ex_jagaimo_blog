@@ -11,6 +11,22 @@
   <.input field={f[:google_analytics]} label="Google Analytics" />
   <.input field={f[:supports_ssl]} type="checkbox" label="Supports SSL" />
 
+  <h2 class="text-xl pt-3">Privacy & legal</h2>
+  <p class="text-sm opacity-70">
+    Used to generate this blog's Privacy Policy and Cookie Policy, shown to
+    visitors on this blog's own host. Leave any of these blank to omit that
+    part of the generated text.
+  </p>
+  <.input field={f[:company_name]} label="Company or entity name" />
+  <.input field={f[:company_address]} type="textarea" label="Company address" />
+  <.input field={f[:privacy_contact_email]} label="Privacy contact email" />
+  <.input field={f[:jurisdiction]} label="Jurisdiction (governing law)" />
+  <.input
+    field={f[:cookie_consent_enabled]}
+    type="checkbox"
+    label="Show the cookie consent banner even without Google Analytics"
+  />
+
   <h2 class="text-xl pt-3">Image upload (S3)</h2>
   <.input field={f[:s3_bucket_name]} label="S3 bucket name" />
   <.input field={f[:s3_region]} label="S3 region" />
