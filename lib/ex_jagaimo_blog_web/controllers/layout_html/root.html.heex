@@ -11,6 +11,7 @@
   />
   <link phx-track-static rel="stylesheet" href={~p"/css/app.css"} />
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>
+  <script type="module" defer src={~p"/js/cookie_consent.js"}></script>
   <%= if (blog = @conn.assigns[:blog]) && blog.google_analytics not in [nil, ""] && @conn.assigns[:cookie_consent] == "accepted" do %>
     <script async src={"https://www.googletagmanager.com/gtag/js?id=#{blog.google_analytics}"}>
     </script>
@@ -66,7 +67,11 @@
 </nav>
 <%= if (blog = @conn.assigns[:blog]) && ExJagaimoBlog.Blogs.Blog.cookie_consent_required?(blog) &&
       is_nil(@conn.assigns[:cookie_consent]) do %>
-  <div class="bg-base-200 border-t border-base-300 px-4 py-3 flex items-center gap-4 flex-wrap text-sm">
+  <div
+    class="bg-base-200 border-t border-base-300 px-4 py-3 flex items-center gap-4 flex-wrap text-sm"
+    data-cookie-consent-section
+    data-cookie-consent-banner
+  >
     <p class="flex-1 min-w-0">
       {dgettext(
         "legal",
@@ -79,6 +84,7 @@
     <.cookie_consent_form
       return_to={@conn.request_path}
       current_status={@conn.assigns[:cookie_consent]}
+      google_analytics={blog.google_analytics}
     />
   </div>
 <% end %>

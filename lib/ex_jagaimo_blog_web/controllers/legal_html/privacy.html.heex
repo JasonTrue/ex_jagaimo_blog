@@ -111,7 +111,7 @@
     </p>
   <% end %>
 
-  <%= if Blog.cookie_consent_required?(@blog) do %>
+  <div :if={Blog.cookie_consent_required?(@blog)} data-cookie-consent-section>
     <h2>{dgettext("legal", "Your cookie choice")}</h2>
     <p>
       {dgettext(
@@ -120,12 +120,13 @@
       )}
       <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
     </p>
-    <p>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
+    <p data-cookie-consent-status>{consent_status_text(@conn.assigns[:cookie_consent])}</p>
     <.cookie_consent_form
       return_to={~p"/privacy-policy"}
       current_status={@conn.assigns[:cookie_consent]}
+      google_analytics={@blog.google_analytics}
     />
-  <% end %>
+  </div>
 
   <h2>{dgettext("legal", "Changes to this policy")}</h2>
   <p>

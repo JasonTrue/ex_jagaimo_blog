@@ -126,6 +126,18 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       assert html =~ ~r{value="accepted".*?hero-check-circle-solid}s
     end
 
+    test "marks the status text and form so the JS enhancement can update them in place", %{
+      conn: conn
+    } do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/privacy-policy") |> html_response(200)
+
+      assert html =~ "data-cookie-consent-section"
+      assert html =~ "data-cookie-consent-status"
+      assert html =~ ~s(data-google-analytics="G-ABC1234567")
+    end
+
     test "omits the cookie-consent form when cookie consent isn't required", %{conn: conn} do
       blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: false)
 
@@ -176,6 +188,34 @@ defmodule ExJagaimoBlogWeb.LegalHTMLTest do
       html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
 
       refute html =~ ~s(action="/cookie-consent")
+    end
+
+    test "marks the status text and form so the JS enhancement can update them in place", %{
+      conn: conn
+    } do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      assert html =~ "data-cookie-consent-section"
+      assert html =~ "data-cookie-consent-status"
+    end
+
+    test "carries the blog's Google Analytics id for the JS enhancement to start/stop tracking immediately",
+         %{conn: conn} do
+      blog = insert(:blog, google_analytics: "G-ABC1234567")
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      assert html =~ ~s(data-google-analytics="G-ABC1234567")
+    end
+
+    test "omits the Google Analytics data attribute when it isn't set", %{conn: conn} do
+      blog = insert(:blog, google_analytics: nil, cookie_consent_enabled: true)
+
+      html = visit(conn, blog, ~p"/cookie-policy") |> html_response(200)
+
+      refute html =~ "data-google-analytics"
     end
 
     test "shows that no choice has been made yet when there's no consent cookie", %{conn: conn} do

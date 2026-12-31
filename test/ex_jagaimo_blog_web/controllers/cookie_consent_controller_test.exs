@@ -36,5 +36,16 @@ defmodule ExJagaimoBlogWeb.CookieConsentControllerTest do
       assert conn.status == 400
       refute Map.has_key?(conn.resp_cookies, CookieConsent.cookie_name())
     end
+
+    test "responds 204 with no redirect for an XHR/fetch request", %{conn: conn} do
+      conn =
+        conn
+        |> put_req_header("x-requested-with", "XMLHttpRequest")
+        |> post(~p"/cookie-consent", status: "accepted", return_to: "/archive")
+
+      assert conn.status == 204
+      assert conn.resp_body == ""
+      assert conn.resp_cookies[CookieConsent.cookie_name()].value == "accepted"
+    end
   end
 end

@@ -265,5 +265,31 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     test "omits the banner when there's no current blog at all" do
       refute render_root(%{}) =~ ~s(action="/cookie-consent")
     end
+
+    test "marks itself so the JS enhancement knows to remove it on decision, instead of updating it in place" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ "data-cookie-consent-banner"
+    end
+
+    test "carries the blog's Google Analytics id for the JS enhancement to start/stop tracking immediately" do
+      blog = insert(:blog, google_analytics: "G-ABC123")
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:blog, blog)
+        |> Plug.Conn.assign(:cookie_consent, nil)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(data-google-analytics="G-ABC123")
+    end
   end
 end
