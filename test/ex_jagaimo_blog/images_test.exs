@@ -195,6 +195,34 @@ defmodule ExJagaimoBlog.ImagesTest do
       assert [%Image{id: id}] = Images.list_images_for(post.blog_id, post_id: post.id)
       assert id == embedded.id
     end
+
+    test "lists images for a not-yet-saved post, scoped by draft_token" do
+      user = insert(:user)
+      blog = insert(:blog)
+      draft_token = Ecto.UUID.generate()
+      other_draft_token = Ecto.UUID.generate()
+
+      {:ok, drafted} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: draft_token,
+          type: "post_embed"
+        })
+
+      {:ok, _other_draft} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: other_draft_token,
+          type: "post_embed"
+        })
+
+      assert [%Image{id: id}] =
+               Images.list_images_for(blog.id, draft_token: draft_token)
+
+      assert id == drafted.id
+    end
   end
 
   describe "create_image/1 auto-activation" do

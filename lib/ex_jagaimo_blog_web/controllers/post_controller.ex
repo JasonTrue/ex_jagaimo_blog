@@ -79,10 +79,14 @@ defmodule ExJagaimoBlogWeb.PostController do
   def new(conn, _params) do
     changeset = Blogs.change_post(%Post{})
 
-    render(conn, "new.html", changeset: changeset, title: gettext("New post"))
+    render(conn, "new.html",
+      changeset: changeset,
+      draft_token: Ecto.UUID.generate(),
+      title: gettext("New post")
+    )
   end
 
-  def create(conn, %{"post" => post_params}) do
+  def create(conn, %{"post" => post_params} = params) do
     post_params =
       post_params
       |> Map.put("blog_id", conn.assigns.blog.id)
@@ -98,6 +102,7 @@ defmodule ExJagaimoBlogWeb.PostController do
         render(conn, "new.html",
           changeset: changeset,
           tags_input: Map.get(post_params, "tags", ""),
+          draft_token: params["draft_token"] || Ecto.UUID.generate(),
           title: gettext("New post")
         )
     end

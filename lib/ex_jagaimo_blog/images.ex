@@ -144,14 +144,17 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Lists images for a blog, optionally filtered by `:type` and/or `:post_id`,
-  most recently uploaded first.
+  Lists images for a blog, optionally filtered by `:type`, `:post_id`,
+  and/or `:draft_token` (for `post_embed` images uploaded before their
+  post was saved -- see `ExJagaimoBlog.Images.Image`), most recently
+  uploaded first.
   """
   def list_images_for(blog_id, opts \\ []) do
     Image
     |> where([i], i.blog_id == ^blog_id)
     |> maybe_filter(:type, opts[:type])
     |> maybe_filter(:post_id, opts[:post_id])
+    |> maybe_filter(:draft_token, opts[:draft_token])
     |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
   end

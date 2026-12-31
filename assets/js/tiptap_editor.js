@@ -1,4 +1,4 @@
-import { Editor, StarterKit } from "../vendor/tiptap"
+import { Editor, StarterKit, Image } from "../vendor/tiptap"
 
 const TOOLBAR_GROUPS = [
   [
@@ -64,7 +64,7 @@ export function mountEditor(mountEl) {
 
   const editor = new Editor({
     element: content,
-    extensions: [StarterKit],
+    extensions: [StarterKit, Image],
     content: hiddenInput.value,
     editorProps: {
       attributes: {

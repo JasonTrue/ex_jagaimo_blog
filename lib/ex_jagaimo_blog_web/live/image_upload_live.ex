@@ -24,6 +24,17 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     * `"type"` -- one of `ExJagaimoBlog.Images.Image.types/0`
     * `"slug"` -- the owning Post/Gallery's slug, when one already exists
     * `"post_id"` -- for `post_embed` uploads, once the post has been saved
+    * `"draft_token"` -- for `post_embed` uploads on a not-yet-saved post,
+      instead of `"post_id"` (there's no real post to point at yet). A
+      client-held id scoping the listing/creation of images to that one
+      in-progress draft. See `ExJagaimoBlogWeb.PostController.new/2`.
+
+  `post_embed` images also get a plain "Insert into post" button next to
+  each thumbnail (not `phx-click` -- insertion is a pure client-side
+  action with no server round-trip): `data-insert-image`/`data-image-url`/
+  `data-image-alt` attributes, picked up by a document-level click
+  listener in `assets/js/post_editor.js` that hands the image to the
+  TipTap editor mounted on the same page.
   """
   use ExJagaimoBlogWeb, :live_view
 
@@ -54,8 +65,9 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           type: type,
           slug: session["slug"],
           post_id: session["post_id"],
+          draft_token: session["draft_token"],
           gallery: gallery,
-          images: list_images(gallery, blog.id, type),
+          images: list_images(gallery, blog.id, type, session["post_id"], session["draft_token"]),
           alt_text_state: %{},
           delete_errors: %{},
           pending_delete_id: nil,
@@ -111,12 +123,12 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
   defp default_gallery_for(_other_type, _blog, _user), do: nil
 
-  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type) do
+  defp list_images(%Galleries.Gallery{} = gallery, _blog_id, _type, _post_id, _draft_token) do
     Images.list_images_for_gallery(gallery.id)
   end
 
-  defp list_images(nil, blog_id, type) do
-    Images.list_images_for(blog_id, type: type)
+  defp list_images(nil, blog_id, type, post_id, draft_token) do
+    Images.list_images_for(blog_id, type: type, post_id: post_id, draft_token: draft_token)
   end
 
   defp single_active_gallery?(%Galleries.Gallery{single_active: true}), do: true
@@ -229,7 +241,15 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       image ->
         {:ok, _image} = activation_fn.(image)
 
-        images = list_images(socket.assigns.gallery, socket.assigns.blog.id, socket.assigns.type)
+        images =
+          list_images(
+            socket.assigns.gallery,
+            socket.assigns.blog.id,
+            socket.assigns.type,
+            socket.assigns.post_id,
+            socket.assigns.draft_token
+          )
+
         assign(socket, images: images)
     end
   end
@@ -333,6 +353,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         user_id: socket.assigns.user.id,
         blog_id: socket.assigns.blog.id,
         post_id: socket.assigns.post_id,
+        draft_token: socket.assigns.draft_token,
         gallery_id: socket.assigns.gallery && socket.assigns.gallery.id,
         type: socket.assigns.type,
         uuid: result.uuid,
@@ -461,6 +482,17 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
               /> Active
             </label>
           </div>
+
+          <button
+            :if={@type == "post_embed"}
+            type="button"
+            data-insert-image
+            data-image-url={Images.public_url(image, @blog)}
+            data-image-alt={image.alt_text || ""}
+            class="btn btn-xs btn-outline"
+          >
+            Insert into post
+          </button>
 
           <p :if={@delete_errors[to_string(image.id)]} class="text-error text-sm">
             {@delete_errors[to_string(image.id)]}

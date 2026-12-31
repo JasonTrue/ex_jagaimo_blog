@@ -653,6 +653,167 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
     end
   end
 
+  describe "post_embed draft/post scoping" do
+    test "mounting with post_id lists only that post's embedded images", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+      post = insert(:post, blog: blog, user: user)
+      other_post = insert(:post, blog: blog, user: user)
+
+      {:ok, _mine} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          post_id: post.id,
+          type: "post_embed",
+          alt_text: "mine"
+        })
+
+      {:ok, _other} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          post_id: other_post.id,
+          type: "post_embed",
+          uuid: Ecto.UUID.generate(),
+          alt_text: "not mine"
+        })
+
+      {:ok, _view, html} =
+        mount_live(conn, %{
+          "user_id" => user.id,
+          "blog_id" => blog.id,
+          "type" => "post_embed",
+          "post_id" => post.id
+        })
+
+      assert html =~ "mine"
+      refute html =~ "not mine"
+    end
+
+    test "mounting with draft_token (no post yet) lists only that draft's images", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+      draft_token = Ecto.UUID.generate()
+      other_draft_token = Ecto.UUID.generate()
+
+      {:ok, _mine} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: draft_token,
+          type: "post_embed",
+          alt_text: "mine"
+        })
+
+      {:ok, _other} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: other_draft_token,
+          type: "post_embed",
+          uuid: Ecto.UUID.generate(),
+          alt_text: "not mine"
+        })
+
+      {:ok, _view, html} =
+        mount_live(conn, %{
+          "user_id" => user.id,
+          "blog_id" => blog.id,
+          "type" => "post_embed",
+          "draft_token" => draft_token
+        })
+
+      assert html =~ "mine"
+      refute html =~ "not mine"
+    end
+
+    test "an upload while drafting is tagged with draft_token, not post_id", %{conn: conn} do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      insert(:authorship, user: user, blog: blog)
+      draft_token = Ecto.UUID.generate()
+
+      {:ok, view, _html} =
+        mount_live(conn, %{
+          "user_id" => user.id,
+          "blog_id" => blog.id,
+          "type" => "post_embed",
+          "draft_token" => draft_token
+        })
+
+      upload =
+        file_input(view, "#image-upload-form-#{blog.id}-post_embed", :image, [
+          %{
+            name: "one.png",
+            content: File.read!(Path.expand("../../support/fixtures/images/one.png", __DIR__)),
+            size: 68,
+            type: "image/png"
+          }
+        ])
+
+      render_upload(upload, "one.png")
+
+      assert [image] =
+               Images.list_images_for(blog.id, type: "post_embed", draft_token: draft_token)
+
+      refute image.post_id
+      assert image.draft_token == draft_token
+    end
+  end
+
+  describe "\"Insert into post\" button" do
+    test "renders with the image's url and alt text for post_embed uploads", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      insert(:authorship, user: user, blog: blog)
+      draft_token = Ecto.UUID.generate()
+
+      {:ok, image} =
+        Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          draft_token: draft_token,
+          type: "post_embed",
+          alt_text: "a lighthouse"
+        })
+
+      {:ok, _view, html} =
+        mount_live(conn, %{
+          "user_id" => user.id,
+          "blog_id" => blog.id,
+          "type" => "post_embed",
+          "draft_token" => draft_token
+        })
+
+      assert html =~ "data-insert-image"
+      assert html =~ ~s(data-image-url="https://cdn.example.com/#{image.s3_key}")
+      assert html =~ ~s(data-image-alt="a lighthouse")
+    end
+
+    test "does not render for other upload types", %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, _image} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, _view, html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      refute html =~ "data-insert-image"
+    end
+  end
+
   describe "error_to_string/1" do
     test "has a human-readable message for every built-in upload error" do
       for error <- [:too_large, :too_many_files, :not_accepted, :external_client_failure] do
