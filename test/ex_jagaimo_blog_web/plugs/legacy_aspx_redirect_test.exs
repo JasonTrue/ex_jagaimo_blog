@@ -1,4 +1,4 @@
-defmodule ExJagaimoBlogWeb.LegacyRedirectControllerTest do
+defmodule ExJagaimoBlogWeb.Plugs.LegacyAspxRedirectTest do
   use ExJagaimoBlogWeb.ConnCase
 
   test "GET /*.aspx redirects permanently to the same path without the extension", %{
@@ -31,5 +31,16 @@ defmodule ExJagaimoBlogWeb.LegacyRedirectControllerTest do
     conn = get(conn, "/totally/bogus/path")
 
     assert html_response(conn, 404) =~ "Page not found"
+  end
+
+  test "GET on a .aspx path that collides with a more specific route still redirects", %{
+    conn: conn
+  } do
+    # /archive/:year/:month/:day/:id structurally matches this path too
+    # (with id bound to "2697.aspx"), so the redirect has to win before
+    # the router ever gets a chance to dispatch to that route.
+    conn = get(conn, "/archive/2006/10/03/2697.aspx")
+
+    assert redirected_to(conn, 301) == "/archive/2006/10/03/2697"
   end
 end
