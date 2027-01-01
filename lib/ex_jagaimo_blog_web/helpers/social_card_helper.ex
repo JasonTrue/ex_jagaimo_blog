@@ -43,9 +43,9 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
     %Card{
       type: "article",
       title: post.title,
-      description: post.summary || SocialCards.generate_summary(post),
+      description: non_blank(post.summary) || SocialCards.generate_summary(post),
       image_url:
-        post.social_image_url || SocialCards.pick_representative_image_url(post) ||
+        non_blank(post.social_image_url) || SocialCards.pick_representative_image_url(post) ||
           fallback_image_url(conn),
       url: permalink_url(conn, post),
       site_name: blog_name(conn),

@@ -536,6 +536,30 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       refute html =~ "draft_token"
     end
 
+    test "shows the post's current manual summary in the edit form", %{conn: conn, post: post} do
+      {:ok, post} = ExJagaimoBlog.Blogs.update_post(post, %{"summary" => "A manual summary"})
+
+      html = html_response(get(conn, ~p"/posts/#{post}/edit"), 200)
+
+      assert html =~ "A manual summary"
+    end
+
+    test "updates the post's summary", %{conn: conn, post: post} do
+      conn = put(conn, ~p"/posts/#{post}", post: %{"summary" => "A new manual summary"})
+      assert redirected_to(conn) == ~p"/posts/#{post}"
+
+      assert ExJagaimoBlog.Blogs.get_post!(post.id).summary == "A new manual summary"
+    end
+
+    test "clearing the summary field removes the manual override", %{conn: conn, post: post} do
+      {:ok, post} = ExJagaimoBlog.Blogs.update_post(post, %{"summary" => "A manual summary"})
+
+      conn = put(conn, ~p"/posts/#{post}", post: %{"summary" => ""})
+      assert redirected_to(conn) == ~p"/posts/#{post}"
+
+      assert ExJagaimoBlog.Blogs.get_post!(post.id).summary in [nil, ""]
+    end
+
     test "saving a post pings the WebSub hub for the blog's feed and archive atom urls", %{
       conn: conn,
       blog: blog,

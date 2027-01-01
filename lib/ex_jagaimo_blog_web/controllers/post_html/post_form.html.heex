@@ -25,6 +25,21 @@
   <.input field={f[:title]} label="Title" />
 
   <div>
+    <.input
+      type="textarea"
+      field={f[:summary]}
+      label="Summary"
+      rows="3"
+      maxlength="160"
+      placeholder="Auto-generated from the story if left blank"
+    />
+    <p class="text-xs opacity-70">
+      Used as the description on social media cards (OpenGraph/Twitter/Pinterest). Leave blank
+      to auto-generate one from the story instead.
+    </p>
+  </div>
+
+  <div>
     <label for="post_story" class="label mb-1">Story</label>
     <%= hidden_input f, :story, id: "post_story" %>
     <div
