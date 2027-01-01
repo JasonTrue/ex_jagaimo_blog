@@ -564,6 +564,78 @@ defmodule ExJagaimoBlog.ImagesTest do
     end
   end
 
+  describe "variant_key/2" do
+    test "derives a sized png key from the image's own s3_key" do
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.variant_key(image, 32) == "uploads/1/2/favicon/abc-32.png"
+      assert Images.variant_key(image, 512) == "uploads/1/2/favicon/abc-512.png"
+    end
+  end
+
+  describe "variant_url/3" do
+    test "builds the public url for a generated variant, using the blog's CDN pattern" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+
+      image = %Image{
+        s3_key: "uploads/1/2/favicon/abc",
+        variants: %{"32" => "uploads/1/2/favicon/abc-32.png"}
+      }
+
+      assert Images.variant_url(image, blog, 32) ==
+               "https://cdn.example.com/uploads/1/2/favicon/abc-32.png"
+    end
+
+    test "returns nil when that size hasn't been generated yet" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      image = %Image{s3_key: "uploads/1/2/favicon/abc", variants: %{}}
+
+      assert Images.variant_url(image, blog, 32) == nil
+    end
+  end
+
+  describe "put_variants/2" do
+    test "persists the generated variant keys" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      variants = %{"32" => "#{image.s3_key}-32.png", "512" => "#{image.s3_key}-512.png"}
+
+      assert {:ok, updated} = Images.put_variants(image, variants)
+      assert updated.variants == variants
+      assert Repo.get!(Image, image.id).variants == variants
+    end
+  end
+
+  describe "enqueue_favicon_variants/1" do
+    test "enqueues a FaviconVariantsWorker job for a favicon image" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      Images.enqueue_favicon_variants(image)
+
+      assert_enqueued(worker: Images.FaviconVariantsWorker, args: %{image_id: image.id})
+    end
+
+    test "is a no-op for every other image type" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
+
+      Images.enqueue_favicon_variants(image)
+
+      refute_enqueued(worker: Images.FaviconVariantsWorker)
+    end
+  end
+
   describe "enqueue_removed_post_embeds/3" do
     test "enqueues deletion of a post's embedded images no longer referenced in its story" do
       user = insert(:user)

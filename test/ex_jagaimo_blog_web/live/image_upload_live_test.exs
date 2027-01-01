@@ -651,6 +651,71 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
 
       assert length(Images.list_images_for(blog.id, type: "author_bio")) == 2
     end
+
+    test "uploading a favicon enqueues background variant generation", %{conn: conn} do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "favicon"})
+
+      upload =
+        file_input(view, "#image-upload-form-#{blog.id}-favicon", :image, [
+          %{
+            name: "one.png",
+            content: File.read!(Path.expand("../../support/fixtures/images/one.png", __DIR__)),
+            size: 68,
+            type: "image/png"
+          }
+        ])
+
+      render_upload(upload, "one.png")
+
+      [image] = Images.list_images_for(blog.id, type: "favicon")
+
+      assert_enqueued(
+        worker: ExJagaimoBlog.Images.FaviconVariantsWorker,
+        args: %{image_id: image.id}
+      )
+    end
+
+    test "uploading a non-favicon type does not enqueue variant generation", %{conn: conn} do
+      user = insert(:user)
+
+      blog =
+        insert(:blog,
+          s3_bucket_name: "my-bucket",
+          s3_auth_mode: "instance_profile",
+          s3_region: "ap-northeast-1"
+        )
+
+      insert(:authorship, user: user, blog: blog)
+
+      {:ok, view, _html} =
+        mount_live(conn, %{"user_id" => user.id, "blog_id" => blog.id, "type" => "hero"})
+
+      upload =
+        file_input(view, "#image-upload-form-#{blog.id}-hero", :image, [
+          %{
+            name: "one.png",
+            content: File.read!(Path.expand("../../support/fixtures/images/one.png", __DIR__)),
+            size: 68,
+            type: "image/png"
+          }
+        ])
+
+      render_upload(upload, "one.png")
+
+      refute_enqueued(worker: ExJagaimoBlog.Images.FaviconVariantsWorker)
+    end
   end
 
   describe "post_embed draft/post scoping" do

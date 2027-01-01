@@ -41,6 +41,13 @@ defmodule ExJagaimoBlog.Images.Image do
     field :byte_size, :integer
     field :active, :boolean, default: false
 
+    # Resized favicon variants -- %{"32" => s3_key, "180" => s3_key, ...},
+    # keyed by edge length in pixels. Populated asynchronously by
+    # ExJagaimoBlog.Images.FaviconVariantsWorker after upload; empty for
+    # every non-favicon type and briefly empty for a just-uploaded
+    # favicon too.
+    field :variants, :map, default: %{}
+
     # Not a column -- the owning Post/Gallery's own slug, used only to
     # compute s3_key at creation time. See ExJagaimoBlog.Images.path_for/4.
     field :slug, :string, virtual: true
@@ -64,6 +71,7 @@ defmodule ExJagaimoBlog.Images.Image do
       :content_type,
       :byte_size,
       :active,
+      :variants,
       :slug
     ])
     |> validate_required([:user_id, :blog_id, :type])

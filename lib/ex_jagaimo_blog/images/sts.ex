@@ -141,17 +141,48 @@ defmodule ExJagaimoBlog.Images.Sts do
   """
   def delete_object(%Blog{} = blog, key, request_fn \\ &ExAws.request/2) do
     with {:ok, creds} <- credentials_for(blog, key, request_fn, ["s3:DeleteObject"]) do
-      config_overrides = [
-        access_key_id: creds.access_key_id,
-        secret_access_key: creds.secret_access_key,
-        security_token: creds.session_token,
-        region: creds.region
-      ]
-
       creds.bucket
       |> ExAws.S3.delete_object(creds.key)
-      |> request_fn.(config_overrides)
+      |> request_fn.(config_overrides_for(creds))
     end
+  end
+
+  @doc """
+  Fetches the S3 object at `key` on `blog`'s bucket, using credentials
+  scoped to exactly `s3:GetObject` on that key -- used by
+  `ExJagaimoBlog.Images.FaviconVariantsWorker` to download the original
+  upload before resizing it.
+  """
+  def get_object(%Blog{} = blog, key, request_fn \\ &ExAws.request/2) do
+    with {:ok, creds} <- credentials_for(blog, key, request_fn, ["s3:GetObject"]) do
+      creds.bucket
+      |> ExAws.S3.get_object(creds.key)
+      |> request_fn.(config_overrides_for(creds))
+    end
+  end
+
+  @doc """
+  Uploads `body` to the S3 object at `key` on `blog`'s bucket, using
+  credentials scoped to exactly `s3:PutObject` on that key -- used by
+  `ExJagaimoBlog.Images.FaviconVariantsWorker` to store each resized
+  favicon variant (unlike the original upload, this is a server-side
+  AWS call, not a browser-signed `presigned_upload_url/3`).
+  """
+  def put_object(%Blog{} = blog, key, body, request_fn \\ &ExAws.request/2) do
+    with {:ok, creds} <- credentials_for(blog, key, request_fn, ["s3:PutObject"]) do
+      creds.bucket
+      |> ExAws.S3.put_object(creds.key, body)
+      |> request_fn.(config_overrides_for(creds))
+    end
+  end
+
+  defp config_overrides_for(creds) do
+    [
+      access_key_id: creds.access_key_id,
+      secret_access_key: creds.secret_access_key,
+      security_token: creds.session_token,
+      region: creds.region
+    ]
   end
 
   defp role_arn! do

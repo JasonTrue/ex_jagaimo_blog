@@ -83,6 +83,8 @@ defmodule ExJagaimoBlog.MixProject do
        app: false,
        compile: false,
        depth: 1},
+      # Favicon variant resizing (FaviconVariantsWorker) -- wraps Vix/libvips.
+      {:image, "~> 0.54"},
       {:jason, "~> 1.4"},
       {:oban, "~> 2.24"},
       {:phoenix, "~> 1.7"},

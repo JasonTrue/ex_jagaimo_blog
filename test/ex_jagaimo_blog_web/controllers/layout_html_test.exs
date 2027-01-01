@@ -418,6 +418,74 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
 
       assert html =~ ~s(<link rel="icon" href="https://cdn.example.com/#{favicon.s3_key}">)
     end
+
+    test "uses the 32x32 variant, sized, once it's been generated, instead of the plain link" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, favicon} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon"
+        })
+
+      {:ok, favicon} =
+        ExJagaimoBlog.Images.put_variants(favicon, %{
+          "32" => ExJagaimoBlog.Images.variant_key(favicon, 32)
+        })
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      html = render_root(%{conn: conn})
+
+      variant_url = ExJagaimoBlog.Images.variant_url(favicon, blog, 32)
+      assert html =~ ~s(<link rel="icon" sizes="32x32" href="#{variant_url}">)
+      refute html =~ ~s(<link rel="icon" href="https://cdn.example.com/#{favicon.s3_key}">)
+    end
+
+    test "renders an apple-touch-icon link once the 180 variant has been generated" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, favicon} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon"
+        })
+
+      {:ok, favicon} =
+        ExJagaimoBlog.Images.put_variants(favicon, %{
+          "180" => ExJagaimoBlog.Images.variant_key(favicon, 180)
+        })
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      html = render_root(%{conn: conn})
+
+      variant_url = ExJagaimoBlog.Images.variant_url(favicon, blog, 180)
+      assert html =~ ~s(<link rel="apple-touch-icon" sizes="180x180" href="#{variant_url}">)
+    end
+
+    test "renders no apple-touch-icon link when the 180 variant hasn't been generated" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, _favicon} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon"
+        })
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      refute render_root(%{conn: conn}) =~ "apple-touch-icon"
+    end
+  end
+
+  describe "web app manifest" do
+    test "always links to the manifest, even with no active blog for this request" do
+      assert render_root(%{}) =~ ~s(<link rel="manifest" href="/manifest.webmanifest">)
+    end
   end
 
   describe "flash" do
