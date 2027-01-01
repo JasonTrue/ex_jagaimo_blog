@@ -48,6 +48,33 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
       assert html =~ post.title
     end
 
+    test "omits this author's own draft posts (they have no publish_at to link to)", %{
+      conn: conn
+    } do
+      blog = insert(:blog, host: "foo.com")
+      author = insert(:user)
+      insert(:authorship, user: author, blog: blog)
+
+      published = insert(:post, blog: blog, user: author, title: "A published post")
+
+      insert(:post,
+        blog: blog,
+        user: author,
+        status: "draft",
+        publish_at: nil,
+        title: "A draft post"
+      )
+
+      html =
+        conn
+        |> Map.put(:host, "foo.com")
+        |> get(~p"/authors/#{author}")
+        |> html_response(200)
+
+      assert html =~ published.title
+      refute html =~ "A draft post"
+    end
+
     test "omits posts by other authors", %{conn: conn} do
       blog = insert(:blog, host: "foo.com")
       author = insert(:user)
