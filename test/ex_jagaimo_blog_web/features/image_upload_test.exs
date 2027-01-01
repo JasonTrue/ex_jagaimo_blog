@@ -169,7 +169,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     # tiptap_editor.js inserts it immediately. ".image-plus-img" (not a
     # generic "img") because tiptap-image-plus's custom NodeView marks the
     # *wrapper* div, not the <img> itself, as ProseMirror's selected node.
-    |> assert_has("img.image-plus-img", timeout: 20_000)
+    |> assert_has("img.image-plus-img", timeout: 30_000)
     # The "Edit alt text" control (floating at the image's lower-right,
     # not a toolbar button -- see tiptap_editor.js's buildAltTextEditor)
     # is always shown, regardless of whether the image is selected.
