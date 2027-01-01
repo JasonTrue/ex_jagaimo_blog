@@ -21,6 +21,12 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     |> IO.iodata_to_binary()
   end
 
+  test "includes a viewport meta tag so pages render correctly on mobile" do
+    html = render_root(%{})
+
+    assert html =~ ~s(<meta name="viewport" content="width=device-width, initial-scale=1.0")
+  end
+
   test "includes an atom feed discovery link using the page title" do
     html = render_root(%{title: "My Page"})
 
