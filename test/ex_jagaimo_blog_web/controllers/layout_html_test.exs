@@ -145,6 +145,65 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     end
   end
 
+  describe "post management links" do
+    test "shows no New Post/My Drafts links when there's no active blog" do
+      user = insert(:user)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ ~s(aria-label="New Post")
+      refute html =~ ~s(aria-label="My Drafts")
+    end
+
+    test "shows no New Post/My Drafts links when logged out, even with an active blog" do
+      blog = insert(:blog)
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ ~s(aria-label="New Post")
+      refute html =~ ~s(aria-label="My Drafts")
+    end
+
+    test "shows no New Post/My Drafts links when logged in but not an author of the active blog" do
+      user = insert(:user)
+      blog = insert(:blog)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+        |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      refute html =~ ~s(aria-label="New Post")
+      refute html =~ ~s(aria-label="My Drafts")
+    end
+
+    test "shows New Post and My Drafts icon links when the user is an author of the active blog" do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      conn =
+        conn_with_endpoint_context()
+        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+        |> Plug.Conn.assign(:blog, blog)
+
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(aria-label="New Post")
+      assert html =~ ~s(href="/posts/new")
+      assert html =~ ~s(aria-label="My Drafts")
+      assert html =~ ~s(href="/posts/drafts")
+    end
+  end
+
   describe "Google Analytics" do
     test "injects the gtag.js snippet when the current blog has a tracking id set and consent was accepted" do
       blog = insert(:blog, google_analytics: "G-ABC123")
