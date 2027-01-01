@@ -1,7 +1,8 @@
 <%= if @page_count > 1 do %>
   <div class="join pt-4">
     <%= for page <- 1..@page_count do %>
-      <%= link page, to: "?page=#{page}", class: "join-item btn btn-sm #{if page == @page, do: "btn-active"}" %>
+      <% href = "#{@conn.request_path}?#{URI.encode_query(Map.put(@conn.query_params, "page", page))}" %>
+      <%= link page, to: href, class: "join-item btn btn-sm #{if page == @page, do: "btn-active"}" %>
     <% end %>
   </div>
 <% end %>
