@@ -1,4 +1,4 @@
-import { Editor, StarterKit, ImagePlus as BaseImagePlus, Table, TableRow, TableHeader, TableCell } from "../vendor/tiptap"
+import { Editor, StarterKit, ImagePlus as BaseImagePlus, TableKit } from "../vendor/tiptap"
 
 // tiptap-image-plus's image node is block-level, and ProseMirror's mark
 // commands (addMark/setMark, which the "link" mark's setLink/toggleLink
@@ -689,10 +689,7 @@ export function mountEditor(mountEl) {
     extensions: [
       StarterKit.configure({link: {openOnClick: false}}),
       ImagePlus,
-      Table.configure({resizable: false}),
-      TableRow,
-      TableHeader,
-      TableCell
+      TableKit.configure({table: {resizable: false}})
     ],
     content: hiddenInput.value,
     editorProps: {
