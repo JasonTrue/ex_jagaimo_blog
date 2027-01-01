@@ -1,4 +1,4 @@
-import { Editor, StarterKit, ImagePlus as BaseImagePlus } from "../vendor/tiptap"
+import { Editor, StarterKit, ImagePlus as BaseImagePlus, Table, TableRow, TableHeader, TableCell } from "../vendor/tiptap"
 
 // tiptap-image-plus's image node is block-level, and ProseMirror's mark
 // commands (addMark/setMark, which the "link" mark's setLink/toggleLink
@@ -63,6 +63,14 @@ const TOOLBAR_GROUPS = [
     {label: "Bullet list", icon: "hero-list-bullet", command: editor => editor.chain().focus().toggleBulletList().run(), isActive: editor => editor.isActive("bulletList")},
     {label: "Numbered list", icon: "hero-numbered-list", command: editor => editor.chain().focus().toggleOrderedList().run(), isActive: editor => editor.isActive("orderedList")},
     {label: "Quote", icon: "hero-chat-bubble-left-right", command: editor => editor.chain().focus().toggleBlockquote().run(), isActive: editor => editor.isActive("blockquote")}
+  ],
+  [
+    {label: "Insert table", icon: "hero-table-cells", command: editor => editor.chain().focus().insertTable({rows: 2, cols: 2, withHeaderRow: true}).run()},
+    {label: "Add column after", icon: "hero-plus", command: editor => editor.chain().focus().addColumnAfter().run()},
+    {label: "Delete column", icon: "hero-minus", command: editor => editor.chain().focus().deleteColumn().run()},
+    {label: "Add row after", icon: "hero-plus", command: editor => editor.chain().focus().addRowAfter().run()},
+    {label: "Delete row", icon: "hero-minus", command: editor => editor.chain().focus().deleteRow().run()},
+    {label: "Delete table", icon: "hero-trash", command: editor => editor.chain().focus().deleteTable().run()}
   ],
   [
     {label: "Undo", icon: "hero-arrow-uturn-left", command: editor => editor.chain().focus().undo().run()},
@@ -629,7 +637,14 @@ export function mountEditor(mountEl) {
 
   const editor = new Editor({
     element: content,
-    extensions: [StarterKit.configure({link: {openOnClick: false}}), ImagePlus],
+    extensions: [
+      StarterKit.configure({link: {openOnClick: false}}),
+      ImagePlus,
+      Table.configure({resizable: false}),
+      TableRow,
+      TableHeader,
+      TableCell
+    ],
     content: hiddenInput.value,
     editorProps: {
       attributes: {
