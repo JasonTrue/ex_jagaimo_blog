@@ -60,6 +60,14 @@
         <span class="hero-cog-6-tooth size-5" aria-hidden="true"></span>
       <% end %>
     <% end %>
+    <%= if can_manage_posts?(@conn) do %>
+      <%= link to: ~p"/posts/new", class: "hover:text-gray-300", aria_label: gettext("New Post") do %>
+        <span class="hero-pencil-square size-5" aria-hidden="true"></span>
+      <% end %>
+      <%= link to: ~p"/posts/drafts", class: "hover:text-gray-300", aria_label: gettext("My Drafts") do %>
+        <span class="hero-document-text size-5" aria-hidden="true"></span>
+      <% end %>
+    <% end %>
     <%= link to: ~p"/users/log-out", method: :delete, class: "hover:text-gray-300", aria_label: gettext("Log out") do %>
       <span class="hero-arrow-right-on-rectangle size-5" aria-hidden="true"></span>
     <% end %>
