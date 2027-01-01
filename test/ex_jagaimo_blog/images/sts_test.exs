@@ -198,4 +198,109 @@ defmodule ExJagaimoBlog.Images.StsTest do
                Sts.delete_object(blog, "uploads/1/2/favicon/abc", failing_request)
     end
   end
+
+  describe "get_object/3" do
+    test "fetches using credentials scoped to s3:GetObject" do
+      blog =
+        insert(:blog,
+          s3_auth_mode: "instance_profile",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      test_pid = self()
+
+      fake_request = fn operation, config_overrides ->
+        send(test_pid, {:request, operation, config_overrides})
+
+        case operation do
+          %{action: :assume_role} ->
+            {:ok,
+             %{
+               body: %{
+                 access_key_id: "ASIAFAKE",
+                 secret_access_key: "fakesecret",
+                 session_token: "faketoken",
+                 expiration: "2026-01-01T00:00:00Z"
+               }
+             }}
+
+          _get_object ->
+            {:ok, %{body: "fake-png-bytes"}}
+        end
+      end
+
+      assert {:ok, %{body: "fake-png-bytes"}} =
+               Sts.get_object(blog, "uploads/1/2/favicon/abc", fake_request)
+
+      assert_received {:request, %{action: :assume_role} = assume_op, []}
+      assert assume_op.params["Policy"] =~ "s3:GetObject"
+    end
+
+    test "passes through an error from assuming the scoped role" do
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+
+      failing_request = fn
+        %{action: :assume_role}, _config_overrides -> {:error, {:http_error, 403, "denied"}}
+      end
+
+      assert {:error, {:http_error, 403, "denied"}} =
+               Sts.get_object(blog, "uploads/1/2/favicon/abc", failing_request)
+    end
+  end
+
+  describe "put_object/4" do
+    test "uploads using credentials scoped to s3:PutObject" do
+      blog =
+        insert(:blog,
+          s3_auth_mode: "instance_profile",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      test_pid = self()
+
+      fake_request = fn operation, config_overrides ->
+        send(test_pid, {:request, operation, config_overrides})
+
+        case operation do
+          %{action: :assume_role} ->
+            {:ok,
+             %{
+               body: %{
+                 access_key_id: "ASIAFAKE",
+                 secret_access_key: "fakesecret",
+                 session_token: "faketoken",
+                 expiration: "2026-01-01T00:00:00Z"
+               }
+             }}
+
+          _put_object ->
+            {:ok, %{body: ""}}
+        end
+      end
+
+      assert {:ok, _result} =
+               Sts.put_object(blog, "uploads/1/2/favicon/abc-32.png", "png-bytes", fake_request)
+
+      assert_received {:request, %{action: :assume_role} = assume_op, []}
+      assert assume_op.params["Policy"] =~ "s3:PutObject"
+    end
+
+    test "passes through an error from assuming the scoped role" do
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+
+      failing_request = fn
+        %{action: :assume_role}, _config_overrides -> {:error, {:http_error, 403, "denied"}}
+      end
+
+      assert {:error, {:http_error, 403, "denied"}} =
+               Sts.put_object(
+                 blog,
+                 "uploads/1/2/favicon/abc-32.png",
+                 "png-bytes",
+                 failing_request
+               )
+    end
+  end
 end

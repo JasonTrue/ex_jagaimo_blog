@@ -10,9 +10,19 @@
     title={assigns[:title] || "JagaimoBlog"}
     href={assigns[:feed_url] || ~p"/feed.atom"}
   />
+  <link rel="manifest" href={~p"/manifest.webmanifest"} />
   <% favicon_image = active_favicon_image(@conn) %>
   <%= if favicon_image do %>
-    <link rel="icon" href={favicon_url(@conn, favicon_image)} />
+    <% icon_32 = favicon_variant_url(@conn, favicon_image, 32) %>
+    <%= if icon_32 do %>
+      <link rel="icon" sizes="32x32" href={icon_32} />
+    <% else %>
+      <link rel="icon" href={favicon_url(@conn, favicon_image)} />
+    <% end %>
+    <% icon_180 = favicon_variant_url(@conn, favicon_image, 180) %>
+    <%= if icon_180 do %>
+      <link rel="apple-touch-icon" sizes="180x180" href={icon_180} />
+    <% end %>
   <% end %>
   <link phx-track-static rel="stylesheet" href={~p"/css/app.css"} />
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>

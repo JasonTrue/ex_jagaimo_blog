@@ -58,6 +58,15 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     Images.public_url(image, conn.assigns.blog)
   end
 
+  @doc """
+  The public url for `image`'s resized favicon variant at `size`, on
+  `conn.assigns[:blog]`'s bucket/CDN pattern -- `nil` if that variant
+  hasn't been generated yet (see `ExJagaimoBlog.Images.FaviconVariantsWorker`).
+  """
+  def favicon_variant_url(conn, %Image{} = image, size) when is_integer(size) do
+    Images.variant_url(image, conn.assigns.blog, size)
+  end
+
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"
   end

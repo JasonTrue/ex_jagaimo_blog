@@ -4,7 +4,7 @@ defmodule ExJagaimoBlogWeb.Router do
   import ExJagaimoBlogWeb.UserAuth
 
   pipeline :browser do
-    plug :accepts, ["html", "atom"]
+    plug :accepts, ["html", "atom", "webmanifest"]
     plug :put_root_layout, html: {ExJagaimoBlogWeb.Layouts, :root}
     plug :fetch_session
     plug :fetch_live_flash
@@ -23,6 +23,7 @@ defmodule ExJagaimoBlogWeb.Router do
 
     get "/", LandingController, :index
     get "/feed.atom", PostController, :feed, as: :atom_feed
+    get "/manifest.webmanifest", ManifestController, :show
     get "/search", SearchController, :index
     # Must come before resources "/posts" below -- otherwise GET
     # /posts/:id (:show) would swallow "drafts" as the :id param.
