@@ -239,19 +239,23 @@ defmodule ExJagaimoBlog.Images do
   @doc """
   The public url an uploaded image is reachable at: `blog`'s
   `image_cdn_url_pattern` with `{key}` substituted for the image's
-  `s3_key`, or a plain virtual-hosted-style S3 url when no pattern is
-  configured.
+  `s3_key` when the pattern has a `{key}` placeholder, that same pattern
+  used as a bare CDN hostname (`<scheme>://<pattern>/<key>`) when it
+  doesn't, or a plain virtual-hosted-style S3 url when no pattern is
+  configured at all.
   """
   def public_url(%Image{s3_key: key} = image, %{image_cdn_url_pattern: pattern} = blog)
       when is_binary(pattern) do
-    # A pattern without a {key} placeholder (e.g. a bare bucket hostname)
-    # can never produce a valid per-image url, and using it as-is renders as
-    # a broken same-origin-relative <img src> -- treat that the same as
-    # "not configured" rather than returning it unchanged.
-    if String.contains?(pattern, "{key}") do
-      String.replace(pattern, "{key}", key)
-    else
-      s3_url(image, blog)
+    case String.trim(pattern) do
+      "" ->
+        s3_url(image, blog)
+
+      trimmed ->
+        if String.contains?(trimmed, "{key}") do
+          String.replace(trimmed, "{key}", key)
+        else
+          cdn_host_url(trimmed, key)
+        end
     end
   end
 
@@ -259,6 +263,20 @@ defmodule ExJagaimoBlog.Images do
 
   defp s3_url(%Image{s3_key: key}, %{s3_bucket_name: bucket, s3_region: region}) do
     "https://#{bucket}.s3.#{region}.amazonaws.com/#{key}"
+  end
+
+  # The common case for `image_cdn_url_pattern`: a bare hostname (e.g. a
+  # CloudFront alias) with no {key} placeholder at all -- still a real CDN
+  # host to use, not a misconfiguration.
+  defp cdn_host_url(host, key) do
+    host =
+      if String.starts_with?(host, "http://") or String.starts_with?(host, "https://") do
+        host
+      else
+        "https://#{host}"
+      end
+
+    String.trim_trailing(host, "/") <> "/" <> key
   end
 
   defp maybe_filter(query, _field, nil), do: query

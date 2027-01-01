@@ -517,14 +517,42 @@ defmodule ExJagaimoBlog.ImagesTest do
                "https://my-bucket.s3.ap-northeast-1.amazonaws.com/uploads/1/2/favicon/abc"
     end
 
-    test "falls back to a plain S3 url when the pattern has no {key} placeholder" do
-      # A pattern without {key} (e.g. someone pasted in a bare bucket
-      # hostname) can never produce a valid per-image url, and a schemeless
-      # string like that renders as a broken same-origin-relative <img src>
-      # -- treat it the same as "not configured" rather than using it as-is.
+    test "uses a {key}-less pattern as a bare CDN hostname, not the S3 url" do
+      # The common case: an admin just pastes in a hostname (e.g. a
+      # CloudFront alias) with no {key} placeholder at all. That's still a
+      # real CDN host to use, not a misconfiguration -- build <scheme>://
+      # <pattern>/<key> from it rather than falling back to the S3 url.
       blog =
         insert(:blog,
-          image_cdn_url_pattern: "my-bucket.s3.ap-northeast-1.amazonaws.com",
+          image_cdn_url_pattern: "s.blog.jagaimo.com",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.public_url(image, blog) ==
+               "https://s.blog.jagaimo.com/uploads/1/2/favicon/abc"
+    end
+
+    test "a bare hostname pattern that already has a scheme and/or trailing slash is normalized" do
+      blog =
+        insert(:blog,
+          image_cdn_url_pattern: "http://s.blog.jagaimo.com/",
+          s3_bucket_name: "my-bucket",
+          s3_region: "ap-northeast-1"
+        )
+
+      image = %Image{s3_key: "uploads/1/2/favicon/abc"}
+
+      assert Images.public_url(image, blog) ==
+               "http://s.blog.jagaimo.com/uploads/1/2/favicon/abc"
+    end
+
+    test "falls back to a plain S3 url when the pattern is blank" do
+      blog =
+        insert(:blog,
+          image_cdn_url_pattern: "   ",
           s3_bucket_name: "my-bucket",
           s3_region: "ap-northeast-1"
         )
