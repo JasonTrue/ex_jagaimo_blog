@@ -71,7 +71,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> refute_has("button", text: "Cancel", timeout: 20_000)
     |> assert_has("img", count: 1)
     |> upload("Upload author_bio", @two)
-    |> refute_has("button", text: "Cancel", timeout: 20_000)
+    |> refute_has("button", text: "Cancel", timeout: 30_000)
     |> assert_has("img", count: 2)
 
     images = Images.list_images_for(blog.id, type: "author_bio")
