@@ -16,9 +16,19 @@ defmodule ExJagaimoBlog.WebSub do
   Fire-and-forget: pings the hub once per url in `topic_urls`, in an
   unlinked task so a slow/unreachable hub never blocks or fails a post
   save. No-ops when disabled (see config/test.exs, config/dev.exs).
+
+  `request_fn` is resolved once, synchronously, in the caller -- not
+  lazily re-read from `config :ex_jagaimo_blog, :websub_request_fn`
+  inside the spawned task each time `ping/2` runs. A late-scheduled
+  task from a previous test reading that *global* config at execution
+  time, after a later test has already overwritten it, was a real
+  cross-test race (a slow task delivering its completion message into
+  a different test's mailbox); capturing it up front in the task's
+  closure instead means a stray leftover task keeps using its own
+  test's (now-dead) callback, never another test's.
   """
-  def ping_async(topic_urls) when is_list(topic_urls) do
-    if enabled?(), do: Task.start(fn -> Enum.each(topic_urls, &ping/1) end)
+  def ping_async(topic_urls, request_fn \\ default_request_fn()) when is_list(topic_urls) do
+    if enabled?(), do: Task.start(fn -> Enum.each(topic_urls, &ping(&1, request_fn)) end)
     :ok
   end
 
@@ -28,10 +38,7 @@ defmodule ExJagaimoBlog.WebSub do
   defaulting to `Finch.request/2`), so tests can inject a fake responder
   instead of making a real HTTP call.
   """
-  def ping(
-        topic_url,
-        request_fn \\ Application.get_env(:ex_jagaimo_blog, :websub_request_fn, &Finch.request/2)
-      ) do
+  def ping(topic_url, request_fn \\ default_request_fn()) do
     body = URI.encode_query(%{"hub.mode" => "publish", "hub.topic" => topic_url})
 
     :post
@@ -50,5 +57,9 @@ defmodule ExJagaimoBlog.WebSub do
 
   defp enabled? do
     Application.get_env(:ex_jagaimo_blog, __MODULE__, []) |> Keyword.get(:enabled, true)
+  end
+
+  defp default_request_fn do
+    Application.get_env(:ex_jagaimo_blog, :websub_request_fn, &Finch.request/2)
   end
 end
