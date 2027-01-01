@@ -33,13 +33,19 @@ defmodule ExJagaimoBlog.Images.FaviconVariantsWorker do
     end
   end
 
-  # Defaults to `config :ex_jagaimo_blog, :aws_request_fn` (itself
-  # defaulting to `ExAws.request/2`), same rationale/convention as
-  # `ExJagaimoBlog.Images.delete_image/2`'s own `default_request_fn/0` --
-  # keeps this overridable in tests without a real AWS call, without
-  # Oban.Testing's `perform_job/2` needing to know about the parameter.
+  # Checks the current process's `:aws_request_fn` dictionary entry
+  # first, then falls back to `config :ex_jagaimo_blog, :aws_request_fn`
+  # (itself defaulting to `ExAws.request/2`) -- same rationale/convention
+  # as `ExJagaimoBlog.Images.delete_image/2`'s own `default_request_fn/0`.
+  # `perform/1` runs synchronously in the calling process under
+  # `Oban.Testing.perform_job/2`, so an `async: true` test can scope its
+  # fake to just its own process via `Process.put/2` instead of racing
+  # other concurrently-running `async: true` tests over one global
+  # `Application.env` key (confirmed: that race was real, and flaky --
+  # see this PR).
   defp default_request_fn do
-    Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
+    Process.get(:aws_request_fn) ||
+      Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
   end
 
   defp generate_variants(%Images.Image{} = image, request_fn) do

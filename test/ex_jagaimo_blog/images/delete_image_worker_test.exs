@@ -5,8 +5,16 @@ defmodule ExJagaimoBlog.Images.DeleteImageWorkerTest do
   alias ExJagaimoBlog.Images.DeleteImageWorker
   alias ExJagaimoBlog.Images.Image
 
+  # Process-scoped (not `Application.put_env/3`): `perform_job/2` runs
+  # `DeleteImageWorker.perform/1` synchronously in this test's own
+  # process, and under `async: true` a global config key races with
+  # every other async test doing the same -- confirmed this actually
+  # happened (this test's fake getting called from
+  # FaviconVariantsWorkerTest, and vice versa). Process dictionary
+  # entries are private to this process and vanish with it, so no
+  # `on_exit` cleanup is needed either.
   setup do
-    Application.put_env(:ex_jagaimo_blog, :aws_request_fn, fn _operation, _config_overrides ->
+    Process.put(:aws_request_fn, fn _operation, _config_overrides ->
       {:ok,
        %{
          body: %{
@@ -17,8 +25,6 @@ defmodule ExJagaimoBlog.Images.DeleteImageWorkerTest do
          }
        }}
     end)
-
-    on_exit(fn -> Application.delete_env(:ex_jagaimo_blog, :aws_request_fn) end)
 
     :ok
   end
