@@ -40,6 +40,24 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     Images.public_url(image, conn.assigns.blog)
   end
 
+  @doc """
+  `conn.assigns[:blog]`'s active favicon image -- `nil` when there's no
+  active blog for this request, or it has no active favicon (`favicon` is
+  a single-active-image type, so there's 0 or 1).
+  """
+  def active_favicon_image(conn) do
+    with %Blogs.Blog{} = blog <- conn.assigns[:blog] do
+      Images.active_images_for(blog.id, "favicon") |> List.first()
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The public url for `image`, on `conn.assigns[:blog]`'s bucket/CDN pattern."
+  def favicon_url(conn, %Image{} = image) do
+    Images.public_url(image, conn.assigns.blog)
+  end
+
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"
   end

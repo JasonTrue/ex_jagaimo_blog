@@ -10,6 +10,10 @@
     title={assigns[:title] || "JagaimoBlog"}
     href={assigns[:feed_url] || ~p"/feed.atom"}
   />
+  <% favicon_image = active_favicon_image(@conn) %>
+  <%= if favicon_image do %>
+    <link rel="icon" href={favicon_url(@conn, favicon_image)} />
+  <% end %>
   <link phx-track-static rel="stylesheet" href={~p"/css/app.css"} />
   <script phx-track-static defer type="text/javascript" src={~p"/js/app.js"}/>
   <script type="module" defer src={~p"/js/cookie_consent.js"}></script>
