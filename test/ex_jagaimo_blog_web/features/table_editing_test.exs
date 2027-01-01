@@ -60,7 +60,21 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> refute_has(".ProseMirror table")
   end
 
-  test "row handles appear for every row and stay visible regardless of cursor position", %{
+  test "opening a handle's menu highlights its row or column, and closing it removes the highlight",
+       %{conn: conn} do
+    conn
+    |> start()
+    |> click("button[aria-label='Insert table']")
+    |> refute_has("[data-role='table-highlight']:not(.hidden)")
+    |> click("button[aria-label='Row 1 handle']")
+    |> assert_has("[data-role='table-highlight']:not(.hidden)")
+    |> click("button[aria-label='Row 1 handle']")
+    |> refute_has("[data-role='table-highlight']:not(.hidden)")
+    |> click("button[aria-label='Column 1 handle']")
+    |> assert_has("[data-role='table-highlight']:not(.hidden)")
+  end
+
+  test "row/column handles only appear while the table is being actively edited", %{
     conn: conn
   } do
     conn
@@ -71,9 +85,12 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> assert_has("button[aria-label='Row 2 handle']")
     |> assert_has("button[aria-label='Column 1 handle']")
     |> assert_has("button[aria-label='Column 2 handle']")
-    # Handles are not gated on the cursor being inside the table, unlike
-    # the "Delete table" control.
+    # Moving the cursor out of the table hides the handles, same gating
+    # as the "Delete table" control.
     |> click(".ProseMirror > p")
+    |> refute_has("button[aria-label='Row 1 handle']")
+    |> refute_has("button[aria-label='Column 1 handle']")
+    |> click(".ProseMirror table td:first-child")
     |> assert_has("button[aria-label='Row 1 handle']")
     |> assert_has("button[aria-label='Column 1 handle']")
   end

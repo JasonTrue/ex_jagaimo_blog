@@ -481,6 +481,19 @@ const HANDLE_GRIP_THICKNESS = 12
 const HANDLE_GRIP_LENGTH = 24
 const HANDLE_GAP = 4
 
+// The position of the table node containing the current selection, if
+// any -- used to gate both buildTableMenu's "Delete table" control and
+// buildTableHandles' grips on the cursor actually being inside a table,
+// rather than showing them for every table in the document regardless
+// of where the cursor is.
+function enclosingTablePos(state) {
+  const {$from} = state.selection
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "table") return $from.before(depth)
+  }
+  return null
+}
+
 // Position right before the cell at (rowIndex, colIndex) in the table
 // starting at tablePos -- i.e. what a doc.descendants callback's own
 // `pos` argument would report for that cell, which is what
@@ -523,9 +536,57 @@ function buildTableHandles(editor, content) {
   content.appendChild(popup)
   let openHandle = null
 
+  // Shows which row/column a just-opened menu would act on. Tracked as
+  // {kind, tablePos, index} (rather than just repositioning once at
+  // open time) so it can be kept in sync -- or closed, if it's no
+  // longer valid -- across a resize or an unrelated edit while the
+  // menu stays open.
+  const highlight = document.createElement("div")
+  highlight.className = "absolute z-0 bg-primary/10 pointer-events-none hidden"
+  highlight.dataset.role = "table-highlight"
+  content.appendChild(highlight)
+  let activeSelection = null
+
+  function tableDomAt(tablePos) {
+    const wrapperDom = editor.view.nodeDOM(tablePos)
+    return wrapperDom instanceof HTMLElement ? wrapperDom.querySelector("table") : null
+  }
+
+  function highlightRow(tablePos, rowIndex) {
+    const tableDom = tableDomAt(tablePos)
+    if (!tableDom || !tableDom.rows[rowIndex]) return false
+
+    const contentRect = content.getBoundingClientRect()
+    const tableRect = tableDom.getBoundingClientRect()
+    const rowRect = tableDom.rows[rowIndex].getBoundingClientRect()
+    highlight.style.left = `${tableRect.left - contentRect.left}px`
+    highlight.style.width = `${tableRect.width}px`
+    highlight.style.top = `${rowRect.top - contentRect.top}px`
+    highlight.style.height = `${rowRect.height}px`
+    highlight.classList.remove("hidden")
+    return true
+  }
+
+  function highlightColumn(tablePos, colIndex) {
+    const tableDom = tableDomAt(tablePos)
+    if (!tableDom || !tableDom.rows[0] || !tableDom.rows[0].cells[colIndex]) return false
+
+    const contentRect = content.getBoundingClientRect()
+    const tableRect = tableDom.getBoundingClientRect()
+    const cellRect = tableDom.rows[0].cells[colIndex].getBoundingClientRect()
+    highlight.style.top = `${tableRect.top - contentRect.top}px`
+    highlight.style.height = `${tableRect.height}px`
+    highlight.style.left = `${cellRect.left - contentRect.left}px`
+    highlight.style.width = `${cellRect.width}px`
+    highlight.classList.remove("hidden")
+    return true
+  }
+
   function closePopup() {
     popup.classList.add("hidden")
+    highlight.classList.add("hidden")
     openHandle = null
+    activeSelection = null
   }
 
   // Closes the popup on any click outside it or its own trigger handle
@@ -619,6 +680,8 @@ function buildTableHandles(editor, content) {
     positionPopupNear(handle, "row")
     popup.classList.remove("hidden")
     openHandle = handle
+    activeSelection = {kind: "row", tablePos, index: rowIndex}
+    highlightRow(tablePos, rowIndex)
   }
 
   function openColumnMenu(handle, tablePos, colIndex) {
@@ -668,6 +731,8 @@ function buildTableHandles(editor, content) {
     positionPopupNear(handle, "column")
     popup.classList.remove("hidden")
     openHandle = handle
+    activeSelection = {kind: "column", tablePos, index: colIndex}
+    highlightColumn(tablePos, colIndex)
   }
 
   // The handle itself is a thin hit area spanning the whole row/column --
@@ -687,8 +752,8 @@ function buildTableHandles(editor, content) {
     line.setAttribute("aria-hidden", "true")
     line.className =
       kind === "row"
-        ? "absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-base-content/20 group-hover:bg-primary transition-colors"
-        : "absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-base-content/20 group-hover:bg-primary transition-colors"
+        ? "absolute inset-y-0.5 left-1/2 -translate-x-1/2 w-px bg-base-content/20 group-hover:bg-primary transition-colors"
+        : "absolute inset-x-0.5 top-1/2 -translate-y-1/2 h-px bg-base-content/20 group-hover:bg-primary transition-colors"
     handle.appendChild(line)
 
     const grip = document.createElement("span")
@@ -781,16 +846,19 @@ function buildTableHandles(editor, content) {
   }
 
   function sync() {
+    // Only the table the cursor is actually inside gets handles -- same
+    // gating as buildTableMenu's "Delete table" control -- rather than
+    // every table in the document at all times.
+    const activeTablePos = enclosingTablePos(editor.state)
     const seen = new Set()
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name !== "table") return
-      const wrapperDom = editor.view.nodeDOM(pos)
-      if (!(wrapperDom instanceof HTMLElement)) return
-      const tableDom = wrapperDom.querySelector("table")
-      if (!tableDom) return
-      seen.add(tableDom)
-      syncHandlesFor(wrapperDom, pos)
-    })
+    if (activeTablePos != null) {
+      const wrapperDom = editor.view.nodeDOM(activeTablePos)
+      const tableDom = wrapperDom instanceof HTMLElement ? wrapperDom.querySelector("table") : null
+      if (tableDom) {
+        seen.add(tableDom)
+        syncHandlesFor(wrapperDom, activeTablePos)
+      }
+    }
 
     for (const [tableDom, entry] of tables) {
       if (seen.has(tableDom)) continue
@@ -800,10 +868,18 @@ function buildTableHandles(editor, content) {
     }
 
     // If the handle the open popup belongs to got removed (its row/
-    // column was deleted, or its whole table was), just close it --
-    // reopening is one click away, and there's no row/column index
-    // left for it to safely keep acting on.
-    if (openHandle && !document.contains(openHandle)) closePopup()
+    // column was deleted, its whole table was, or the cursor just left
+    // the table), just close it -- reopening is one click away, and
+    // there's no row/column index left for it to safely keep acting on.
+    if (openHandle && !document.contains(openHandle)) {
+      closePopup()
+    } else if (activeSelection) {
+      const ok =
+        activeSelection.kind === "row"
+          ? highlightRow(activeSelection.tablePos, activeSelection.index)
+          : highlightColumn(activeSelection.tablePos, activeSelection.index)
+      if (!ok) closePopup()
+    }
   }
 
   editor.on("transaction", sync)
@@ -835,14 +911,6 @@ function buildTableMenu(editor, content) {
   // Keep focus (and the table selection the menu's own buttons act on)
   // inside the editor instead of moving it to the menu itself.
   menu.addEventListener("mousedown", event => event.preventDefault())
-
-  function enclosingTablePos(state) {
-    const {$from} = state.selection
-    for (let depth = $from.depth; depth > 0; depth--) {
-      if ($from.node(depth).type.name === "table") return $from.before(depth)
-    }
-    return null
-  }
 
   function syncPosition() {
     const tablePos = enclosingTablePos(editor.state)
