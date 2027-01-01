@@ -5,6 +5,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
+  alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
   import ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
@@ -59,7 +60,9 @@ defmodule ExJagaimoBlogWeb.PostController do
             feed_url: ExJagaimoBlogWeb.PostHTML.archive_atom_self_url(conn)
           })
 
-        render(conn, "index.html", assigns)
+        conn
+        |> assign(:social_card, SocialCardHelper.for_website(conn, conn.assigns[:title]))
+        |> render("index.html", assigns)
     end
   end
 
@@ -74,7 +77,9 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
       |> Blogs.select_post!(id)
 
-    render(conn, "show.html", post: post, title: post.title)
+    conn
+    |> assign(:social_card, SocialCardHelper.for_post(conn, post))
+    |> render("show.html", post: post, title: post.title)
   end
 
   def feed(conn, _params) do

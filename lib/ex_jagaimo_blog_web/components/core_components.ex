@@ -471,6 +471,41 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
   end
 
   @doc """
+  Renders the OpenGraph/Twitter card `<meta>` tags for `@card` (an
+  `ExJagaimoBlogWeb.Helpers.SocialCardHelper.Card{}`) -- renders nothing
+  when `@card` is `nil`. Pinterest Rich Pins read these same OpenGraph/
+  article tags, so no separate Pinterest-specific tags are needed.
+  """
+  attr :card, :any, default: nil
+
+  def social_card_meta_tags(%{card: nil} = assigns) do
+    ~H""
+  end
+
+  def social_card_meta_tags(assigns) do
+    ~H"""
+    <meta property="og:type" content={@card.type} />
+    <meta property="og:title" content={@card.title} />
+    <meta property="og:url" content={@card.url} />
+    <meta :if={@card.site_name} property="og:site_name" content={@card.site_name} />
+    <meta :if={@card.description} property="og:description" content={@card.description} />
+    <meta :if={@card.image_url} property="og:image" content={@card.image_url} />
+
+    <%= if @card.type == "article" do %>
+      <meta :if={@card.published_time} property="article:published_time" content={DateTime.to_iso8601(@card.published_time)} />
+      <meta :if={@card.modified_time} property="article:modified_time" content={DateTime.to_iso8601(@card.modified_time)} />
+      <meta :if={@card.author_url} property="article:author" content={@card.author_url} />
+      <meta :for={tag_name <- @card.tag_names} property="article:tag" content={tag_name} />
+    <% end %>
+
+    <meta name="twitter:card" content={if @card.image_url, do: "summary_large_image", else: "summary"} />
+    <meta name="twitter:title" content={@card.title} />
+    <meta :if={@card.description} name="twitter:description" content={@card.description} />
+    <meta :if={@card.image_url} name="twitter:image" content={@card.image_url} />
+    """
+  end
+
+  @doc """
   Renders a tag cloud as a set of linked badges, sized by weight, wrapped
   in its own card with a "Tags" header. Used on both the landing page and
   the post archive page.

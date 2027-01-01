@@ -11,6 +11,7 @@
     href={assigns[:feed_url] || ~p"/feed.atom"}
   />
   <link rel="manifest" href={~p"/manifest.webmanifest"} />
+  <.social_card_meta_tags card={@conn.assigns[:social_card]} />
   <% favicon_image = active_favicon_image(@conn) %>
   <%= if favicon_image do %>
     <% icon_32 = favicon_variant_url(@conn, favicon_image, 32) %>

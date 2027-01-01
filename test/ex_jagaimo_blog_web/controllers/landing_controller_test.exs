@@ -58,4 +58,17 @@ defmodule ExJagaimoBlogWeb.LandingControllerTest do
     assert html =~ ~s(href="/authors/#{post.user.id}")
     assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
   end
+
+  test "renders an og:type=website social card", %{conn: conn} do
+    blog = insert(:blog, host: "foo.com", name: "My Blog")
+
+    html =
+      conn
+      |> Map.put(:host, "foo.com")
+      |> get("/")
+      |> html_response(200)
+
+    assert html =~ ~s(<meta property="og:type" content="website">)
+    assert html =~ ~s(<meta property="og:title" content="#{blog.name}">)
+  end
 end
