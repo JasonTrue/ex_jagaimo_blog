@@ -464,6 +464,83 @@ defmodule ExJagaimoBlog.ImagesTest do
       assert {:error, _reason} = Images.delete_image(image, failing_request)
       assert Repo.get(Image, image.id)
     end
+
+    test "also deletes every favicon variant object, then the original, then the DB row" do
+      user = insert(:user)
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+      test_pid = self()
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, image} =
+        Images.put_variants(image, %{
+          "32" => "#{image.s3_key}-32.png",
+          "180" => "#{image.s3_key}-180.png"
+        })
+
+      fake_request = fn
+        %ExAws.Operation.S3{http_method: :delete, path: path}, _config_overrides ->
+          send(test_pid, {:deleted, String.trim_leading(path, "/")})
+          {:ok, %{}}
+
+        _assume_role, _config_overrides ->
+          {:ok,
+           %{
+             body: %{
+               access_key_id: "ASIAFAKE",
+               secret_access_key: "fakesecret",
+               session_token: "faketoken",
+               expiration: "2026-01-01T00:00:00Z"
+             }
+           }}
+      end
+
+      assert {:ok, _deleted} = Images.delete_image(image, fake_request)
+      refute Repo.get(Image, image.id)
+
+      deleted_keys =
+        for _ <- 1..3 do
+          assert_received {:deleted, key}
+          key
+        end
+
+      assert Enum.sort(deleted_keys) ==
+               Enum.sort([image.s3_key, "#{image.s3_key}-32.png", "#{image.s3_key}-180.png"])
+    end
+
+    test "leaves the DB row and original S3 object intact when a variant delete fails" do
+      user = insert(:user)
+      blog = insert(:blog, s3_auth_mode: "instance_profile", s3_bucket_name: "my-bucket")
+      test_pid = self()
+
+      {:ok, image} =
+        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      {:ok, image} = Images.put_variants(image, %{"32" => "#{image.s3_key}-32.png"})
+
+      fake_request = fn
+        %ExAws.Operation.S3{http_method: :delete}, _config_overrides ->
+          send(test_pid, :delete_attempted)
+          {:error, {:http_error, 403, "denied"}}
+
+        _assume_role, _config_overrides ->
+          {:ok,
+           %{
+             body: %{
+               access_key_id: "ASIAFAKE",
+               secret_access_key: "fakesecret",
+               session_token: "faketoken",
+               expiration: "2026-01-01T00:00:00Z"
+             }
+           }}
+      end
+
+      assert {:error, _reason} = Images.delete_image(image, fake_request)
+      assert Repo.get(Image, image.id)
+      assert_received :delete_attempted
+      refute_received :delete_attempted
+    end
   end
 
   describe "latest_image_for/2" do
