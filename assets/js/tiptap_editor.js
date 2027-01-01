@@ -671,17 +671,25 @@ function buildTableHandles(editor, content) {
   }
 
   // The handle itself is a thin hit area spanning the whole row/column --
-  // easy to click anywhere along its length -- but only its own visible
-  // "grip", a thicker nub centered within it (sized in syncHandlesFor,
-  // below), shows the faint-by-default/active-on-hover coloring. That
-  // centering works via the handle's own box as a positioned ancestor
-  // (it's already `absolute`), so the grip's `absolute` + translate(-50%)
-  // centers it without needing to know the handle's exact size.
-  function buildHandle() {
+  // easy to click anywhere along its length -- showing a roughly 1px
+  // line its full length, plus a thicker "grip" nub centered within it
+  // (sized in syncHandlesFor, below), both faint by default and brought
+  // to the active color together on hover. Both are centered via the
+  // handle's own box as a positioned ancestor (it's already `absolute`),
+  // so neither needs to know the handle's exact size to center itself.
+  function buildHandle(kind) {
     const handle = document.createElement("button")
     handle.type = "button"
     handle.className = "absolute z-10 group"
     handle.addEventListener("mousedown", event => event.preventDefault())
+
+    const line = document.createElement("span")
+    line.setAttribute("aria-hidden", "true")
+    line.className =
+      kind === "row"
+        ? "absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-base-content/20 group-hover:bg-primary transition-colors"
+        : "absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-base-content/20 group-hover:bg-primary transition-colors"
+    handle.appendChild(line)
 
     const grip = document.createElement("span")
     grip.setAttribute("aria-hidden", "true")
@@ -713,7 +721,7 @@ function buildTableHandles(editor, content) {
 
     const rowCount = tableNode.childCount
     while (entry.rowHandles.length < rowCount) {
-      const handle = buildHandle()
+      const handle = buildHandle("row")
       content.appendChild(handle)
       entry.rowHandles.push(handle)
     }
@@ -726,7 +734,7 @@ function buildTableHandles(editor, content) {
       handle.style.left = `${tableRect.left - contentRect.left - HANDLE_THICKNESS - HANDLE_GAP}px`
       handle.style.width = `${HANDLE_THICKNESS}px`
       handle.style.height = `${rowRect.height}px`
-      const grip = handle.firstElementChild
+      const grip = handle.lastElementChild
       grip.style.width = `${HANDLE_GRIP_THICKNESS}px`
       grip.style.height = `${Math.min(HANDLE_GRIP_LENGTH, rowRect.height)}px`
       const label = `Row ${r + 1} handle`
@@ -743,7 +751,7 @@ function buildTableHandles(editor, content) {
 
     const colCount = tableNode.firstChild ? tableNode.firstChild.childCount : 0
     while (entry.colHandles.length < colCount) {
-      const handle = buildHandle()
+      const handle = buildHandle("column")
       content.appendChild(handle)
       entry.colHandles.push(handle)
     }
@@ -756,7 +764,7 @@ function buildTableHandles(editor, content) {
       handle.style.top = `${tableRect.top - contentRect.top - HANDLE_THICKNESS - HANDLE_GAP}px`
       handle.style.width = `${cellRect.width}px`
       handle.style.height = `${HANDLE_THICKNESS}px`
-      const grip = handle.firstElementChild
+      const grip = handle.lastElementChild
       grip.style.height = `${HANDLE_GRIP_THICKNESS}px`
       grip.style.width = `${Math.min(HANDLE_GRIP_LENGTH, cellRect.width)}px`
       const label = `Column ${c + 1} handle`
