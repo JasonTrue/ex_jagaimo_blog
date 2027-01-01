@@ -476,7 +476,9 @@ function buildAltTextEditor(editor, content) {
   syncOverlays()
 }
 
-const HANDLE_THICKNESS = 10
+const HANDLE_THICKNESS = 6
+const HANDLE_GRIP_THICKNESS = 12
+const HANDLE_GRIP_LENGTH = 24
 const HANDLE_GAP = 4
 
 // Position right before the cell at (rowIndex, colIndex) in the table
@@ -668,11 +670,25 @@ function buildTableHandles(editor, content) {
     openHandle = handle
   }
 
+  // The handle itself is a thin hit area spanning the whole row/column --
+  // easy to click anywhere along its length -- but only its own visible
+  // "grip", a thicker nub centered within it (sized in syncHandlesFor,
+  // below), shows the faint-by-default/active-on-hover coloring. That
+  // centering works via the handle's own box as a positioned ancestor
+  // (it's already `absolute`), so the grip's `absolute` + translate(-50%)
+  // centers it without needing to know the handle's exact size.
   function buildHandle() {
     const handle = document.createElement("button")
     handle.type = "button"
-    handle.className = "absolute z-10 rounded-sm bg-base-content/15 hover:bg-primary transition-colors"
+    handle.className = "absolute z-10 group"
     handle.addEventListener("mousedown", event => event.preventDefault())
+
+    const grip = document.createElement("span")
+    grip.setAttribute("aria-hidden", "true")
+    grip.className =
+      "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-base-content/20 group-hover:bg-primary transition-colors"
+    handle.appendChild(grip)
+
     return handle
   }
 
@@ -710,6 +726,9 @@ function buildTableHandles(editor, content) {
       handle.style.left = `${tableRect.left - contentRect.left - HANDLE_THICKNESS - HANDLE_GAP}px`
       handle.style.width = `${HANDLE_THICKNESS}px`
       handle.style.height = `${rowRect.height}px`
+      const grip = handle.firstElementChild
+      grip.style.width = `${HANDLE_GRIP_THICKNESS}px`
+      grip.style.height = `${Math.min(HANDLE_GRIP_LENGTH, rowRect.height)}px`
       const label = `Row ${r + 1} handle`
       handle.setAttribute("aria-label", label)
       handle.title = label
@@ -737,6 +756,9 @@ function buildTableHandles(editor, content) {
       handle.style.top = `${tableRect.top - contentRect.top - HANDLE_THICKNESS - HANDLE_GAP}px`
       handle.style.width = `${cellRect.width}px`
       handle.style.height = `${HANDLE_THICKNESS}px`
+      const grip = handle.firstElementChild
+      grip.style.height = `${HANDLE_GRIP_THICKNESS}px`
+      grip.style.width = `${Math.min(HANDLE_GRIP_LENGTH, cellRect.width)}px`
       const label = `Column ${c + 1} handle`
       handle.setAttribute("aria-label", label)
       handle.title = label
