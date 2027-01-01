@@ -22,6 +22,7 @@ defmodule ExJagaimoBlogWeb.AuthorController do
 
     posts =
       Blogs.query_posts()
+      |> Blogs.only_published()
       |> Blogs.preload_post_associations()
       |> Blogs.reverse_chronological()
       |> Blogs.filter_posts_by_blog(conn.assigns.blog)
