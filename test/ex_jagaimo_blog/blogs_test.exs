@@ -385,6 +385,26 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert updated.status == "published"
       assert updated.title == "Updated title"
     end
+
+    test "leaves existing tags alone when attrs has no tags key -- the autosave request from tiptap_editor.js never includes one" do
+      post = insert(:post, status: "published")
+      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food, Travel"})
+
+      assert {:ok, updated} =
+               Blogs.autosave_post(post, %{"title" => "Updated title", "story" => post.story})
+
+      assert updated |> Ecto.assoc(:tags) |> Repo.all() |> Enum.map(& &1.name) |> Enum.sort() ==
+               ["Food", "Travel"]
+    end
+
+    test "still replaces tags when attrs explicitly includes a tags key" do
+      post = insert(:post, status: "published")
+      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food"})
+
+      assert {:ok, updated} = Blogs.autosave_post(post, %{"tags" => "Travel"})
+
+      assert updated |> Ecto.assoc(:tags) |> Repo.all() |> Enum.map(& &1.name) == ["Travel"]
+    end
   end
 
   describe "update_post/2 (publish)" do
@@ -431,6 +451,24 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert {:ok, unset} = Blogs.update_post(updated, %{"title" => "Still fine without them"})
       assert unset.summary == "A manual summary"
       assert unset.social_image_url == "https://cdn.example.com/card.jpg"
+    end
+
+    test "leaves existing tags alone when attrs has no tags key" do
+      post = insert(:post, status: "published")
+      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food"})
+
+      assert {:ok, updated} = Blogs.update_post(post, %{"title" => "New title"})
+
+      assert updated |> Ecto.assoc(:tags) |> Repo.all() |> Enum.map(& &1.name) == ["Food"]
+    end
+
+    test "clears tags when attrs explicitly includes a blank tags key" do
+      post = insert(:post, status: "published")
+      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food"})
+
+      assert {:ok, updated} = Blogs.update_post(post, %{"tags" => ""})
+
+      assert updated |> Ecto.assoc(:tags) |> Repo.all() == []
     end
   end
 

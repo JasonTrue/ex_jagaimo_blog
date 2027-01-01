@@ -1,13 +1,28 @@
-<.form :let={f} for={@changeset} action={@action} class="space-y-4">
+<!--
+  TagEditorLive is rendered here, above the form it feeds, rather than
+  nested inside it: it renders its own <form phx-submit="add_tag"> for
+  the suggest/add interaction, and (same reason as ImageUploadLive's
+  post_embed mount below) HTML doesn't allow a nested form. It feeds
+  this form's `post[tags]` value via the hidden input's `form="post-form"`
+  attribute instead of DOM nesting, so the one-tag-at-a-time editor below
+  still submits together with Title/Story on Save.
+-->
+{live_render(@conn, ExJagaimoBlogWeb.TagEditorLive,
+  id: "tag-editor-#{@post.id}",
+  session: %{
+    "user_id" => @conn.assigns.current_scope.user.id,
+    "blog_id" => @conn.assigns.blog.id,
+    "form_id" => "post-form",
+    "pending_tags" => @tags_input
+  }
+)}
+
+<.form :let={f} for={@changeset} action={@action} id="post-form" class="space-y-4">
   <div :if={@changeset.action} class="alert alert-error">
     <p>Oops, something went wrong! Please check the errors below.</p>
   </div>
 
   <.input field={f[:title]} label="Title" />
-
-  <div class="bg-warning/10 rounded-box p-3">
-    <.input type="text" name="post[tags]" id="post_tags" value={@tags_input} label="Tags (comma-separated)" />
-  </div>
 
   <div>
     <label for="post_story" class="label mb-1">Story</label>

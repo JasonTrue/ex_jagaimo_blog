@@ -315,7 +315,7 @@ defmodule ExJagaimoBlog.Blogs do
     post
     |> Repo.preload(:tags)
     |> Post.draft_changeset(attrs)
-    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
+    |> maybe_put_tags_assoc(tag_names)
     |> Repo.update()
   end
 
@@ -339,7 +339,7 @@ defmodule ExJagaimoBlog.Blogs do
     post
     |> Repo.preload(:tags)
     |> Post.publish_changeset(attrs)
-    |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
+    |> maybe_put_tags_assoc(tag_names)
     |> Repo.update()
     |> index_post_for_search()
   end
@@ -395,9 +395,31 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
+  # Distinguishes "attrs never mentioned tags at all" (:not_present --
+  # e.g. tiptap_editor.js's autosave request, which only ever sends
+  # title/story) from "attrs explicitly set tags to blank" (a real
+  # request, via maybe_put_tags_assoc/2 below, to clear every tag) --
+  # autosave must never silently wipe a post's tags just because the
+  # request that triggered it had nothing to do with tags.
   defp pop_tag_names(attrs) do
-    {tags_param, attrs} = Map.pop(attrs, "tags", Map.get(attrs, :tags))
-    {Tags.parse_tag_names(tags_param), attrs}
+    cond do
+      Map.has_key?(attrs, "tags") ->
+        {tags_param, attrs} = Map.pop(attrs, "tags")
+        {Tags.parse_tag_names(tags_param), attrs}
+
+      Map.has_key?(attrs, :tags) ->
+        {tags_param, attrs} = Map.pop(attrs, :tags)
+        {Tags.parse_tag_names(tags_param), attrs}
+
+      true ->
+        {:not_present, attrs}
+    end
+  end
+
+  defp maybe_put_tags_assoc(changeset, :not_present), do: changeset
+
+  defp maybe_put_tags_assoc(changeset, tag_names) do
+    Ecto.Changeset.put_assoc(changeset, :tags, Tags.find_or_create_tags(tag_names))
   end
 
   defp index_post_for_search({:ok, %Post{} = post}) do
