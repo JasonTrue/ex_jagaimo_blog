@@ -129,11 +129,18 @@ defmodule ExJagaimoBlog.Images do
   delete is safely retriable, and never leaves an orphaned S3 object
   pointing at nothing).
 
-  `request_fn` defaults to `config :ex_jagaimo_blog, :aws_request_fn`
+  `request_fn` defaults to the current process's `:aws_request_fn`
+  dictionary entry, then `config :ex_jagaimo_blog, :aws_request_fn`
   (itself defaulting to `ExAws.request/2`) rather than a literal default,
   so callers that can't pass it explicitly -- namely `ImageUploadLive`'s
-  delete-confirmation click handler -- stay overridable in tests without
-  making a real AWS call.
+  delete-confirmation click handler, and `DeleteImageWorker`/
+  `FaviconVariantsWorker`'s `perform/1` -- stay overridable in tests
+  without making a real AWS call. The process-dictionary entry exists
+  specifically so `async: true` Oban worker tests (which run `perform/1`
+  synchronously in their own test process, per `Oban.Testing.perform_job/2`)
+  can scope their fake per-test via `Process.put/2` instead of racing each
+  other over the single global `Application.env` key -- see
+  `FaviconVariantsWorker`'s identically-patterned `default_request_fn/0`.
   """
   def delete_image(%Image{} = image, request_fn \\ default_request_fn()) do
     blog = Repo.get!(Blog, image.blog_id)
@@ -144,7 +151,8 @@ defmodule ExJagaimoBlog.Images do
   end
 
   defp default_request_fn do
-    Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
+    Process.get(:aws_request_fn) ||
+      Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
   end
 
   @doc """

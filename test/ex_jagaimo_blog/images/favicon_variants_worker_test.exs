@@ -35,9 +35,16 @@ defmodule ExJagaimoBlog.Images.FaviconVariantsWorkerTest do
     end
   end
 
+  # Process-scoped (not `Application.put_env/3`): `perform_job/2` runs
+  # `FaviconVariantsWorker.perform/1` synchronously in this test's own
+  # process, and under `async: true` a global config key races with
+  # every other async test doing the same -- confirmed this actually
+  # happened (this test's fake getting called from
+  # DeleteImageWorkerTest, and vice versa). Process dictionary entries
+  # are private to this process and vanish with it, so no `on_exit`
+  # cleanup is needed either.
   setup do
-    Application.put_env(:ex_jagaimo_blog, :aws_request_fn, fake_s3())
-    on_exit(fn -> Application.delete_env(:ex_jagaimo_blog, :aws_request_fn) end)
+    Process.put(:aws_request_fn, fake_s3())
     :ok
   end
 
@@ -68,11 +75,7 @@ defmodule ExJagaimoBlog.Images.FaviconVariantsWorkerTest do
     {:ok, image} =
       Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
 
-    Application.put_env(
-      :ex_jagaimo_blog,
-      :aws_request_fn,
-      fake_s3({:error, {:http_error, 404, "not found"}})
-    )
+    Process.put(:aws_request_fn, fake_s3({:error, {:http_error, 404, "not found"}}))
 
     assert {:error, _reason} = perform_job(FaviconVariantsWorker, %{"image_id" => image.id})
     assert Repo.get!(Image, image.id).variants == %{}
