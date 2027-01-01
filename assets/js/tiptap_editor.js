@@ -1,4 +1,4 @@
-import { Editor, StarterKit, ImagePlus as BaseImagePlus, TableKit } from "../vendor/tiptap"
+import { Editor, StarterKit, ImagePlus as BaseImagePlus, TableKit, moveTableRow, moveTableColumn } from "../vendor/tiptap"
 
 // tiptap-image-plus's image node is block-level, and ProseMirror's mark
 // commands (addMark/setMark, which the "link" mark's setLink/toggleLink
@@ -476,21 +476,324 @@ function buildAltTextEditor(editor, content) {
   syncOverlays()
 }
 
+const HANDLE_THICKNESS = 10
+const HANDLE_GAP = 4
+
+// Position right before the cell at (rowIndex, colIndex) in the table
+// starting at tablePos -- i.e. what a doc.descendants callback's own
+// `pos` argument would report for that cell, which is what
+// setCellSelection's anchorCell/headCell expect. Always recomputed
+// fresh from the current doc right before use, never cached, since
+// every table-editing command shifts every position after the edit.
+function cellPosInRow(doc, tablePos, rowIndex, colIndex = 0) {
+  const tableNode = doc.nodeAt(tablePos)
+  let pos = tablePos + 1
+  for (let r = 0; r < tableNode.childCount; r++) {
+    const rowNode = tableNode.child(r)
+    if (r === rowIndex) {
+      let cellPos = pos + 1
+      for (let c = 0; c < colIndex; c++) cellPos += rowNode.child(c).nodeSize
+      return cellPos
+    }
+    pos += rowNode.nodeSize
+  }
+  return null
+}
+
+// Row/column "grip" handles -- faint, brightening on hover -- shown on
+// every table in the document at all times while the editor is
+// editable, unlike buildTableMenu's "Delete table" control, which only
+// appears once the cursor is inside that specific table. Clicking a
+// handle opens a small menu of actions scoped to that one row/column;
+// the menu's contents (which move direction is offered, whether the
+// header-row toggle appears) are rebuilt from scratch every time it
+// opens, based on that row/column's position *at that moment* -- never
+// stale, since rows/columns can be added, removed, or reordered
+// between one open and the next.
+function buildTableHandles(editor, content) {
+  const tables = new Map() // table DOM -> {rowHandles: [], colHandles: []}
+
+  const popup = document.createElement("div")
+  popup.className = "absolute z-20 card bg-base-100 shadow p-1 gap-0.5 hidden flex flex-col"
+  // Keep focus (and the selection a menu item's own command acts on)
+  // inside the editor instead of moving it to the popup.
+  popup.addEventListener("mousedown", event => event.preventDefault())
+  content.appendChild(popup)
+  let openHandle = null
+
+  function closePopup() {
+    popup.classList.add("hidden")
+    openHandle = null
+  }
+
+  // Closes the popup on any click outside it or its own trigger handle
+  // -- e.g. clicking elsewhere in the editor, or a different handle
+  // (whose own click handler opens its menu right after this runs).
+  document.addEventListener("mousedown", event => {
+    if (popup.contains(event.target)) return
+    if (openHandle && openHandle.contains(event.target)) return
+    closePopup()
+  })
+
+  function menuButton(label, onClick) {
+    const button = document.createElement("button")
+    button.type = "button"
+    button.className = "btn btn-xs btn-ghost justify-start"
+    button.textContent = label
+    button.setAttribute("aria-label", label)
+    button.addEventListener("mousedown", event => event.preventDefault())
+    button.addEventListener("click", () => {
+      onClick()
+      closePopup()
+    })
+    return button
+  }
+
+  function positionPopupNear(handle, kind) {
+    const contentRect = content.getBoundingClientRect()
+    const handleRect = handle.getBoundingClientRect()
+    if (kind === "row") {
+      popup.style.top = `${handleRect.top - contentRect.top}px`
+      popup.style.left = `${handleRect.right - contentRect.left + HANDLE_GAP}px`
+    } else {
+      popup.style.top = `${handleRect.bottom - contentRect.top + HANDLE_GAP}px`
+      popup.style.left = `${handleRect.left - contentRect.left}px`
+    }
+  }
+
+  function openRowMenu(handle, tablePos, rowIndex) {
+    const tableNode = editor.state.doc.nodeAt(tablePos)
+    const rowCount = tableNode.childCount
+
+    function withRowCell(fn) {
+      const pos = cellPosInRow(editor.state.doc, tablePos, rowIndex, 0)
+      if (pos == null) return
+      fn(pos)
+    }
+
+    popup.replaceChildren(
+      menuButton("Add row above", () =>
+        withRowCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).addRowBefore().run()
+        )
+      ),
+      menuButton("Add row below", () =>
+        withRowCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).addRowAfter().run()
+        )
+      )
+    )
+    if (rowIndex > 0) {
+      popup.appendChild(
+        menuButton("Move row up", () =>
+          moveTableRow({from: rowIndex, to: rowIndex - 1, pos: tablePos + 1})(editor.state, editor.view.dispatch)
+        )
+      )
+    }
+    if (rowIndex < rowCount - 1) {
+      popup.appendChild(
+        menuButton("Move row down", () =>
+          moveTableRow({from: rowIndex, to: rowIndex + 1, pos: tablePos + 1})(editor.state, editor.view.dispatch)
+        )
+      )
+    }
+    if (rowIndex === 0) {
+      popup.appendChild(
+        menuButton("Header row", () =>
+          withRowCell(pos =>
+            editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).toggleHeaderRow().run()
+          )
+        )
+      )
+    }
+    popup.appendChild(
+      menuButton("Delete row", () =>
+        withRowCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).deleteRow().run()
+        )
+      )
+    )
+
+    positionPopupNear(handle, "row")
+    popup.classList.remove("hidden")
+    openHandle = handle
+  }
+
+  function openColumnMenu(handle, tablePos, colIndex) {
+    const tableNode = editor.state.doc.nodeAt(tablePos)
+    const colCount = tableNode.firstChild.childCount
+
+    function withColumnCell(fn) {
+      const pos = cellPosInRow(editor.state.doc, tablePos, 0, colIndex)
+      if (pos == null) return
+      fn(pos)
+    }
+
+    popup.replaceChildren(
+      menuButton("Add column left", () =>
+        withColumnCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).addColumnBefore().run()
+        )
+      ),
+      menuButton("Add column right", () =>
+        withColumnCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).addColumnAfter().run()
+        )
+      )
+    )
+    if (colIndex > 0) {
+      popup.appendChild(
+        menuButton("Move column left", () =>
+          moveTableColumn({from: colIndex, to: colIndex - 1, pos: tablePos + 1})(editor.state, editor.view.dispatch)
+        )
+      )
+    }
+    if (colIndex < colCount - 1) {
+      popup.appendChild(
+        menuButton("Move column right", () =>
+          moveTableColumn({from: colIndex, to: colIndex + 1, pos: tablePos + 1})(editor.state, editor.view.dispatch)
+        )
+      )
+    }
+    popup.appendChild(
+      menuButton("Delete column", () =>
+        withColumnCell(pos =>
+          editor.chain().focus().setCellSelection({anchorCell: pos, headCell: pos}).deleteColumn().run()
+        )
+      )
+    )
+
+    positionPopupNear(handle, "column")
+    popup.classList.remove("hidden")
+    openHandle = handle
+  }
+
+  function buildHandle() {
+    const handle = document.createElement("button")
+    handle.type = "button"
+    handle.className = "absolute z-10 rounded-sm bg-base-content/15 hover:bg-primary transition-colors"
+    handle.addEventListener("mousedown", event => event.preventDefault())
+    return handle
+  }
+
+  function ensureEntry(tableDom) {
+    let entry = tables.get(tableDom)
+    if (!entry) {
+      entry = {rowHandles: [], colHandles: []}
+      tables.set(tableDom, entry)
+    }
+    return entry
+  }
+
+  function syncHandlesFor(wrapperDom, tablePos) {
+    const tableDom = wrapperDom.querySelector("table")
+    if (!tableDom) return
+    const tableNode = editor.state.doc.nodeAt(tablePos)
+    if (!tableNode) return
+
+    const entry = ensureEntry(tableDom)
+    const contentRect = content.getBoundingClientRect()
+    const tableRect = tableDom.getBoundingClientRect()
+
+    const rowCount = tableNode.childCount
+    while (entry.rowHandles.length < rowCount) {
+      const handle = buildHandle()
+      content.appendChild(handle)
+      entry.rowHandles.push(handle)
+    }
+    while (entry.rowHandles.length > rowCount) {
+      entry.rowHandles.pop().remove()
+    }
+    entry.rowHandles.forEach((handle, r) => {
+      const rowRect = tableDom.rows[r].getBoundingClientRect()
+      handle.style.top = `${rowRect.top - contentRect.top}px`
+      handle.style.left = `${tableRect.left - contentRect.left - HANDLE_THICKNESS - HANDLE_GAP}px`
+      handle.style.width = `${HANDLE_THICKNESS}px`
+      handle.style.height = `${rowRect.height}px`
+      const label = `Row ${r + 1} handle`
+      handle.setAttribute("aria-label", label)
+      handle.title = label
+      handle.onclick = () => {
+        if (openHandle === handle) {
+          closePopup()
+          return
+        }
+        openRowMenu(handle, tablePos, r)
+      }
+    })
+
+    const colCount = tableNode.firstChild ? tableNode.firstChild.childCount : 0
+    while (entry.colHandles.length < colCount) {
+      const handle = buildHandle()
+      content.appendChild(handle)
+      entry.colHandles.push(handle)
+    }
+    while (entry.colHandles.length > colCount) {
+      entry.colHandles.pop().remove()
+    }
+    entry.colHandles.forEach((handle, c) => {
+      const cellRect = tableDom.rows[0].cells[c].getBoundingClientRect()
+      handle.style.left = `${cellRect.left - contentRect.left}px`
+      handle.style.top = `${tableRect.top - contentRect.top - HANDLE_THICKNESS - HANDLE_GAP}px`
+      handle.style.width = `${cellRect.width}px`
+      handle.style.height = `${HANDLE_THICKNESS}px`
+      const label = `Column ${c + 1} handle`
+      handle.setAttribute("aria-label", label)
+      handle.title = label
+      handle.onclick = () => {
+        if (openHandle === handle) {
+          closePopup()
+          return
+        }
+        openColumnMenu(handle, tablePos, c)
+      }
+    })
+  }
+
+  function sync() {
+    const seen = new Set()
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "table") return
+      const wrapperDom = editor.view.nodeDOM(pos)
+      if (!(wrapperDom instanceof HTMLElement)) return
+      const tableDom = wrapperDom.querySelector("table")
+      if (!tableDom) return
+      seen.add(tableDom)
+      syncHandlesFor(wrapperDom, pos)
+    })
+
+    for (const [tableDom, entry] of tables) {
+      if (seen.has(tableDom)) continue
+      entry.rowHandles.forEach(handle => handle.remove())
+      entry.colHandles.forEach(handle => handle.remove())
+      tables.delete(tableDom)
+    }
+
+    // If the handle the open popup belongs to got removed (its row/
+    // column was deleted, or its whole table was), just close it --
+    // reopening is one click away, and there's no row/column index
+    // left for it to safely keep acting on.
+    if (openHandle && !document.contains(openHandle)) closePopup()
+  }
+
+  editor.on("transaction", sync)
+  window.addEventListener("resize", sync)
+  sync()
+}
+
 const TABLE_MENU_ACTIONS = [
-  {label: "Add column after", icon: "hero-plus", command: editor => editor.chain().focus().addColumnAfter().run()},
-  {label: "Delete column", icon: "hero-minus", command: editor => editor.chain().focus().deleteColumn().run()},
-  {label: "Add row after", icon: "hero-plus", command: editor => editor.chain().focus().addRowAfter().run()},
-  {label: "Delete row", icon: "hero-minus", command: editor => editor.chain().focus().deleteRow().run()},
   {label: "Delete table", icon: "hero-trash", command: editor => editor.chain().focus().deleteTable().run()}
 ]
 
 // A floating toolbar that only appears while the cursor is inside a
-// table, anchored above it -- rather than always-visible buttons mixed
-// in with bold/italic/etc, which stayed enabled (and misleadingly
-// clickable) even with the cursor nowhere near a table. Mirrors
-// buildAltTextEditor's per-node overlay approach: re-synced on every
-// transaction, positioned via getBoundingClientRect against the same
-// relatively-positioned `content` element.
+// table, anchored above it -- rather than an always-visible button
+// mixed in with bold/italic/etc, which stayed enabled (and misleadingly
+// clickable) even with the cursor nowhere near a table. Row/column
+// add/move/delete controls live in buildTableHandles' per-row/column
+// handles instead, which (unlike this) aren't cursor-gated at all.
+// Mirrors buildAltTextEditor's per-node overlay approach: re-synced on
+// every transaction, positioned via getBoundingClientRect against the
+// same relatively-positioned `content` element.
 function buildTableMenu(editor, content) {
   const menu = document.createElement("div")
   menu.className = "absolute z-10 join bg-base-100 shadow rounded-box hidden"
@@ -723,6 +1026,7 @@ export function mountEditor(mountEl) {
   mountEl.insertBefore(toolbar, content)
   buildAltTextEditor(editor, content)
   content.appendChild(buildTableMenu(editor, content))
+  buildTableHandles(editor, content)
 
   if (imageUpload) {
     const uploadContainer = document.querySelector("[data-post-embed-upload]")
