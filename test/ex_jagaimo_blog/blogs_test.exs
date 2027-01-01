@@ -434,6 +434,86 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
   end
 
+  describe "backfill_social_card_fields/0" do
+    test "fills in summary and social_image_url from post content when both are blank" do
+      post =
+        insert(:post,
+          story:
+            "<p>Hello there, this is the story.</p><img src=\"https://cdn.example.com/a.png\">",
+          summary: nil,
+          social_image_url: nil
+        )
+
+      Blogs.backfill_social_card_fields()
+
+      updated = Blogs.get_post!(post.id)
+      assert updated.summary == "Hello there, this is the story."
+      assert updated.social_image_url == "https://cdn.example.com/a.png"
+    end
+
+    test "never overwrites an existing manual summary or social_image_url" do
+      post =
+        insert(:post,
+          story: "<p>Different content entirely.</p>",
+          summary: "A hand-written summary",
+          social_image_url: "https://cdn.example.com/manual.jpg"
+        )
+
+      Blogs.backfill_social_card_fields()
+
+      updated = Blogs.get_post!(post.id)
+      assert updated.summary == "A hand-written summary"
+      assert updated.social_image_url == "https://cdn.example.com/manual.jpg"
+    end
+
+    test "leaves a field nil when there's nothing to generate it from" do
+      post = insert(:post, story: "<p></p>", summary: nil, social_image_url: nil)
+
+      Blogs.backfill_social_card_fields()
+
+      updated = Blogs.get_post!(post.id)
+      assert updated.summary == nil
+      assert updated.social_image_url == nil
+    end
+
+    test "does not change a draft post's status or publish_at" do
+      post =
+        insert(:post,
+          status: "draft",
+          publish_at: nil,
+          story: "<p>Draft content.</p>",
+          summary: nil,
+          social_image_url: nil
+        )
+
+      Blogs.backfill_social_card_fields()
+
+      updated = Blogs.get_post!(post.id)
+      assert updated.status == "draft"
+      assert updated.publish_at == nil
+      assert updated.summary == "Draft content."
+    end
+
+    test "is idempotent -- running it twice doesn't change anything the first run set" do
+      post =
+        insert(:post,
+          story: "<p>Stable content.</p><img src=\"https://cdn.example.com/b.png\">",
+          summary: nil,
+          social_image_url: nil
+        )
+
+      Blogs.backfill_social_card_fields()
+      first_pass = Blogs.get_post!(post.id)
+
+      Blogs.backfill_social_card_fields()
+      second_pass = Blogs.get_post!(post.id)
+
+      assert first_pass.summary == second_pass.summary
+      assert first_pass.social_image_url == second_pass.social_image_url
+      assert first_pass.updated_at == second_pass.updated_at
+    end
+  end
+
   describe "list_draft_posts_for_user/2" do
     test "lists only the given user's drafts for the given blog" do
       blog = insert(:blog)
