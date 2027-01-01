@@ -10,6 +10,7 @@ defmodule ExJagaimoBlogWeb.AuthorController do
   use ExJagaimoBlogWeb, :controller
 
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
 
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
@@ -27,7 +28,9 @@ defmodule ExJagaimoBlogWeb.AuthorController do
       |> Blogs.filter_posts_by_user(user)
       |> Blogs.take_posts()
 
-    render(conn, "show.html", user: user, posts: posts, title: user.name)
+    conn
+    |> assign(:social_card, SocialCardHelper.for_author(conn, user))
+    |> render("show.html", user: user, posts: posts, title: user.name)
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)

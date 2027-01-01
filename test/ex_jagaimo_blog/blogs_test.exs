@@ -415,6 +415,23 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert updated.status == "published"
       assert updated.publish_at == original_publish_at
     end
+
+    test "casts summary and social_image_url, both optional" do
+      post = insert(:post, status: "published")
+
+      assert {:ok, updated} =
+               Blogs.update_post(post, %{
+                 "summary" => "A manual summary",
+                 "social_image_url" => "https://cdn.example.com/card.jpg"
+               })
+
+      assert updated.summary == "A manual summary"
+      assert updated.social_image_url == "https://cdn.example.com/card.jpg"
+
+      assert {:ok, unset} = Blogs.update_post(updated, %{"title" => "Still fine without them"})
+      assert unset.summary == "A manual summary"
+      assert unset.social_image_url == "https://cdn.example.com/card.jpg"
+    end
   end
 
   describe "list_draft_posts_for_user/2" do

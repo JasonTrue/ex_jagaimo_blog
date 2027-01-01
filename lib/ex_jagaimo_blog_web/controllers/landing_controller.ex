@@ -3,6 +3,7 @@ defmodule ExJagaimoBlogWeb.LandingController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
   def action(conn, _) do
@@ -25,7 +26,9 @@ defmodule ExJagaimoBlogWeb.LandingController do
         _other -> {nil, []}
       end
 
-    render(conn, "index.html",
+    conn
+    |> assign(:social_card, SocialCardHelper.for_website(conn, blog.name))
+    |> render("index.html",
       top_post: top_post,
       highlights: highlights,
       title: blog.name,

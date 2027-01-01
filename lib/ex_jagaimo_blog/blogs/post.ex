@@ -21,6 +21,14 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :alternate_id, :integer
     field :status, :string, default: "draft"
 
+    # Manual overrides for the social card (OpenGraph/Twitter/Pinterest)
+    # rendered for this post -- both nullable, and not yet settable from
+    # the post editor. When blank, `ExJagaimoBlogWeb.Helpers.SocialCardHelper`
+    # falls back to `ExJagaimoBlog.SocialCards`' auto-generated summary/
+    # representative image instead.
+    field :summary, :string
+    field :social_image_url, :string
+
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,
       on_replace: :delete
@@ -37,7 +45,17 @@ defmodule ExJagaimoBlog.Blogs.Post do
   @doc false
   def changeset(post, attrs) do
     post
-    |> cast(attrs, [:title, :story, :slug, :publish_at, :approved, :blog_id, :user_id])
+    |> cast(attrs, [
+      :title,
+      :story,
+      :slug,
+      :publish_at,
+      :approved,
+      :blog_id,
+      :user_id,
+      :summary,
+      :social_image_url
+    ])
     |> validate_required([:blog_id, :user_id])
     |> maybe_put_slug()
     |> unique_constraint(:slug, name: :posts_slug_blog_id_index)

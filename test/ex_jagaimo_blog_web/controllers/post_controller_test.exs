@@ -36,6 +36,12 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
                ~s(href="http://www.example.com/archive/tags/Food?_format=atom")
     end
 
+    test "renders an og:type=website social card", %{conn: conn} do
+      conn = get(conn, ~p"/archive")
+
+      assert html_response(conn, 200) =~ ~s(<meta property="og:type" content="website">)
+    end
+
     test "a non-archive page keeps the generic site-wide feed discovery link", %{conn: conn} do
       post = insert(:post, alternate_id: nil)
 
@@ -241,6 +247,21 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       html = html_response(conn, 200)
       assert html =~ ~s(href="/authors/#{post.user.id}")
       assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
+    end
+
+    test "renders an og:type=article social card", %{conn: conn} do
+      post =
+        insert(:post,
+          alternate_id: nil,
+          story: ~s(<p>Some story text.</p><img src="https://cdn.example.com/embedded.jpg">)
+        )
+
+      html = conn |> get(~p"/posts/#{post.slug}") |> html_response(200)
+
+      assert html =~ ~s(<meta property="og:type" content="article">)
+      assert html =~ ~s(<meta property="og:title" content="#{post.title}">)
+      assert html =~ ~r{<meta property="article:author" content="[^"]*/authors/#{post.user.id}">}
+      assert html =~ ~s(<meta property="og:image" content="https://cdn.example.com/embedded.jpg">)
     end
   end
 

@@ -1,0 +1,133 @@
+defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
+  @moduledoc """
+  Builds the `%Card{}` struct that `ExJagaimoBlogWeb.CoreComponents.social_card_meta_tags/1`
+  renders into OpenGraph/Twitter/Pinterest `<meta>` tags for a page.
+
+  Three page shapes are supported, matching the three `og:type`s the
+  blog actually has: `for_post/2` (`"article"`, a post show page),
+  `for_website/2` (`"website"`, the landing page or an archive/index
+  page), and `for_author/2` (`"profile"`, an author page).
+  """
+
+  use ExJagaimoBlogWeb, :verified_routes
+
+  alias ExJagaimoBlog.Accounts.User
+  alias ExJagaimoBlog.Blogs.{Blog, Post}
+  alias ExJagaimoBlog.{Galleries, Images, SocialCards}
+  import ExJagaimoBlogWeb.CommonViewHelpers, only: [absolute_url: 2, permalink_url: 2]
+
+  defmodule Card do
+    @moduledoc false
+    @enforce_keys [:type, :title, :url]
+    defstruct [
+      :type,
+      :title,
+      :description,
+      :image_url,
+      :url,
+      :site_name,
+      :published_time,
+      :modified_time,
+      :author_name,
+      :author_url,
+      tag_names: []
+    ]
+  end
+
+  @doc """
+  Builds an `og:type=article` card for a published post. Expects
+  `post.user`/`post.tags` preloaded (already true at both of this
+  app's call sites, via `ExJagaimoBlog.Blogs.preload_post_associations/1`).
+  """
+  def for_post(conn, %Post{} = post) do
+    %Card{
+      type: "article",
+      title: post.title,
+      description: post.summary || SocialCards.generate_summary(post),
+      image_url:
+        post.social_image_url || SocialCards.pick_representative_image_url(post) ||
+          fallback_image_url(conn),
+      url: permalink_url(conn, post),
+      site_name: blog_name(conn),
+      published_time: post.publish_at,
+      modified_time: post.updated_at,
+      author_name: post.user.name,
+      author_url: absolute_url(conn, ~p"/authors/#{post.user}"),
+      tag_names: Enum.map(post.tags, & &1.name)
+    }
+  end
+
+  @doc """
+  Builds an `og:type=website` card for the landing page or an
+  archive/index page.
+  """
+  def for_website(conn, title) do
+    %Card{
+      type: "website",
+      title: title,
+      description: website_description(conn.assigns[:blog]),
+      image_url: fallback_image_url(conn),
+      url: absolute_url(conn, conn.request_path),
+      site_name: blog_name(conn)
+    }
+  end
+
+  @doc "Builds an `og:type=profile` card for an author's page."
+  def for_author(conn, %User{} = user) do
+    %Card{
+      type: "profile",
+      title: user.name,
+      description: SocialCards.summarize_text(user.bio),
+      image_url: author_bio_image_url(conn, user) || fallback_image_url(conn),
+      url: absolute_url(conn, ~p"/authors/#{user}"),
+      site_name: blog_name(conn)
+    }
+  end
+
+  defp blog_name(conn) do
+    case conn.assigns[:blog] do
+      %Blog{name: name} -> name
+      _no_blog -> nil
+    end
+  end
+
+  defp website_description(%Blog{description: description, subheading: subheading}) do
+    SocialCards.summarize_text(description) || non_blank(subheading)
+  end
+
+  defp website_description(_no_blog), do: nil
+
+  defp non_blank(nil), do: nil
+  defp non_blank(""), do: nil
+  defp non_blank(text), do: text
+
+  defp author_bio_image_url(conn, %User{id: user_id}) do
+    with %Blog{} = blog <- conn.assigns[:blog],
+         {:ok, gallery} <- Galleries.get_or_create_author_bio_gallery(blog.id, user_id),
+         [image | _] <- Images.active_images_for_gallery(gallery.id) do
+      Images.public_url(image, blog)
+    else
+      _ -> nil
+    end
+  end
+
+  # The blog's first active hero image, else its active favicon --
+  # deterministic (not `CommonViewHelpers.random_active_hero_image/1`'s
+  # random pick), since a card a crawler caches shouldn't change image
+  # on every fetch.
+  defp fallback_image_url(conn) do
+    with %Blog{} = blog <- conn.assigns[:blog],
+         %Images.Image{} = image <- hero_or_favicon_image(blog) do
+      Images.public_url(image, blog)
+    else
+      _ -> nil
+    end
+  end
+
+  defp hero_or_favicon_image(blog) do
+    case Images.active_images_for(blog.id, "hero") do
+      [image | _] -> image
+      [] -> List.first(Images.active_images_for(blog.id, "favicon"))
+    end
+  end
+end

@@ -156,5 +156,20 @@ defmodule ExJagaimoBlogWeb.AuthorControllerTest do
         get(conn, ~p"/authors/#{user}")
       end
     end
+
+    test "renders an og:type=profile social card", %{conn: conn} do
+      blog = insert(:blog, host: "foo.com")
+      author = insert(:user, name: "Jamie Author")
+      insert(:authorship, user: author, blog: blog)
+
+      html =
+        conn
+        |> Map.put(:host, "foo.com")
+        |> get(~p"/authors/#{author}")
+        |> html_response(200)
+
+      assert html =~ ~s(<meta property="og:type" content="profile">)
+      assert html =~ ~s(<meta property="og:title" content="Jamie Author">)
+    end
   end
 end
