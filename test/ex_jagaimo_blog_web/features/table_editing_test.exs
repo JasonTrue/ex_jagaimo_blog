@@ -74,6 +74,20 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> assert_has("[data-role='table-highlight']:not(.hidden)")
   end
 
+  test "a table shows a dotted outline while not being edited, and loses it while the cursor is inside it",
+       %{conn: conn} do
+    conn
+    |> start()
+    |> click("button[aria-label='Insert table']")
+    # The cursor starts inside the just-inserted table, so it's "active"
+    # (no outline, handles shown) until the cursor moves elsewhere.
+    |> refute_has(".ProseMirror table.outline-dotted")
+    |> click(".ProseMirror > p")
+    |> assert_has(".ProseMirror table.outline-dotted")
+    |> click(".ProseMirror table td:first-child")
+    |> refute_has(".ProseMirror table.outline-dotted")
+  end
+
   test "row/column handles only appear while the table is being actively edited", %{
     conn: conn
   } do

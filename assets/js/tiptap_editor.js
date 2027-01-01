@@ -481,6 +481,12 @@ const HANDLE_GRIP_THICKNESS = 12
 const HANDLE_GRIP_LENGTH = 24
 const HANDLE_GAP = 4
 
+// Applied to every table except the one currently being edited (which
+// gets its handles/highlight instead), as a faint signal that content
+// that might not otherwise look like a table -- e.g. a single-row,
+// borderless layout table -- actually is one.
+const INACTIVE_TABLE_OUTLINE_CLASSES = ["outline-1", "outline-dotted", "outline-offset-2", "outline-base-content/30"]
+
 // The position of the table node containing the current selection, if
 // any -- used to gate both buildTableMenu's "Delete table" control and
 // buildTableHandles' grips on the cursor actually being inside a table,
@@ -850,6 +856,21 @@ function buildTableHandles(editor, content) {
     // gating as buildTableMenu's "Delete table" control -- rather than
     // every table in the document at all times.
     const activeTablePos = enclosingTablePos(editor.state)
+
+    // Every *other* table gets a dotted outline instead, so it still
+    // reads as a table even with no handles showing.
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "table") return
+      const wrapperDom = editor.view.nodeDOM(pos)
+      const tableDom = wrapperDom instanceof HTMLElement ? wrapperDom.querySelector("table") : null
+      if (!tableDom) return
+      if (pos === activeTablePos) {
+        tableDom.classList.remove(...INACTIVE_TABLE_OUTLINE_CLASSES)
+      } else {
+        tableDom.classList.add(...INACTIVE_TABLE_OUTLINE_CLASSES)
+      }
+    })
+
     const seen = new Set()
     if (activeTablePos != null) {
       const wrapperDom = editor.view.nodeDOM(activeTablePos)
