@@ -10,6 +10,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.Authorship
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.SocialCards
   alias ExJagaimoBlog.Tags
 
   @domain_opts %{
@@ -341,6 +342,43 @@ defmodule ExJagaimoBlog.Blogs do
     |> Ecto.Changeset.put_assoc(:tags, Tags.find_or_create_tags(tag_names))
     |> Repo.update()
     |> index_post_for_search()
+  end
+
+  @doc """
+  Fills in `summary`/`social_image_url` (from `ExJagaimoBlog.SocialCards`'
+  auto-generation) for any post missing either, without touching status,
+  publish_at, or an existing manual value in either field -- safe to run
+  repeatedly (e.g. on every deploy, like `reindex_all_posts/0`).
+  """
+  def backfill_social_card_fields do
+    from(post in Post, where: is_nil(post.summary) or is_nil(post.social_image_url))
+    |> Repo.all()
+    |> Enum.each(&backfill_post_social_card_fields/1)
+  end
+
+  defp backfill_post_social_card_fields(post) do
+    attrs =
+      %{}
+      |> maybe_put_generated(:summary, post.summary, fn -> SocialCards.generate_summary(post) end)
+      |> maybe_put_generated(:social_image_url, post.social_image_url, fn ->
+        SocialCards.pick_representative_image_url(post)
+      end)
+
+    if map_size(attrs) > 0 do
+      post
+      |> Post.draft_changeset(attrs)
+      |> Repo.update()
+    end
+  end
+
+  defp maybe_put_generated(attrs, _key, existing, _fun) when existing not in [nil, ""], do: attrs
+
+  defp maybe_put_generated(attrs, key, _existing, fun) do
+    case fun.() do
+      nil -> attrs
+      "" -> attrs
+      value -> Map.put(attrs, key, value)
+    end
   end
 
   @doc """

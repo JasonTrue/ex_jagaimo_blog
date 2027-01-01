@@ -34,6 +34,18 @@ defmodule ExJagaimoBlog.Release do
     {:ok, _} = ExJagaimoBlog.Search.reindex_posts()
   end
 
+  @doc """
+  Backfills `summary`/`social_image_url` for any post missing either --
+  see `ExJagaimoBlog.Blogs.backfill_social_card_fields/0`. Idempotent,
+  safe to run repeatedly.
+  """
+  def backfill_social_cards do
+    print_context()
+    {:ok, _} = Application.ensure_all_started(@app)
+
+    ExJagaimoBlog.Blogs.backfill_social_card_fields()
+  end
+
   defp repos do
     Application.load(@app)
     Application.fetch_env!(@app, :ecto_repos)
