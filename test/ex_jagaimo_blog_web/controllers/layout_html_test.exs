@@ -331,6 +331,36 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     end
   end
 
+  describe "favicon" do
+    test "renders no favicon link when there's no active blog for this request" do
+      refute render_root(%{}) =~ ~s(rel="icon")
+    end
+
+    test "renders no favicon link when the active blog has no active favicon" do
+      blog = insert(:blog)
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+
+      refute render_root(%{conn: conn}) =~ ~s(rel="icon")
+    end
+
+    test "renders a favicon link to the active blog's active favicon image" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, favicon} =
+        ExJagaimoBlog.Images.create_image(%{
+          user_id: user.id,
+          blog_id: blog.id,
+          type: "favicon"
+        })
+
+      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
+      html = render_root(%{conn: conn})
+
+      assert html =~ ~s(<link rel="icon" href="https://cdn.example.com/#{favicon.s3_key}">)
+    end
+  end
+
   describe "flash" do
     test "renders no flash message when none is set" do
       html = render_root(%{})

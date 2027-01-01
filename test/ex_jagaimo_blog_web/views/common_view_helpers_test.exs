@@ -67,4 +67,53 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpersTest do
                "https://cdn.example.com/#{hero.s3_key}"
     end
   end
+
+  describe "active_favicon_image/1" do
+    test "returns nil when the conn has no active blog" do
+      conn = build_conn()
+      assert CommonViewHelpers.active_favicon_image(conn) == nil
+    end
+
+    test "returns nil when the blog has no active favicon" do
+      blog = insert(:blog)
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert CommonViewHelpers.active_favicon_image(conn) == nil
+    end
+
+    test "returns nil when the blog's favicon has been deactivated" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, favicon} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+      {:ok, _favicon} = Images.deactivate_image(favicon)
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert CommonViewHelpers.active_favicon_image(conn) == nil
+    end
+
+    test "returns the blog's active favicon image" do
+      blog = insert(:blog)
+      user = insert(:user)
+
+      {:ok, favicon} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+      assert %Images.Image{id: id} = CommonViewHelpers.active_favicon_image(conn)
+      assert id == favicon.id
+    end
+  end
+
+  describe "favicon_url/2" do
+    test "builds the public url for a favicon image on the conn's active blog" do
+      blog = insert(:blog, image_cdn_url_pattern: "https://cdn.example.com/{key}")
+      user = insert(:user)
+
+      {:ok, favicon} = Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+
+      conn = build_conn() |> Plug.Conn.assign(:blog, blog)
+
+      assert CommonViewHelpers.favicon_url(conn, favicon) ==
+               "https://cdn.example.com/#{favicon.s3_key}"
+    end
+  end
 end
