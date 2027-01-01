@@ -56,6 +56,41 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "pagination" do
+    test "pagination links preserve an active date filter", %{conn: conn} do
+      for _ <- 1..11, do: insert(:post, alternate_id: nil, publish_at: ~U[2024-06-01 12:00:00Z])
+
+      conn = get(conn, ~p"/archive?year=2024")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(href="/archive?page=2&amp;year=2024")
+    end
+
+    test "pagination links still work for a tag-only filtered view", %{conn: conn} do
+      for _ <- 1..11 do
+        post = insert(:post, alternate_id: nil)
+        ExJagaimoBlog.Blogs.update_post(post, %{"tags" => "Food"})
+      end
+
+      conn = get(conn, ~p"/archive/tags/Food")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(href="/archive/tags/Food?page=2")
+    end
+
+    test "pagination links preserve a combined tag and date filter", %{conn: conn} do
+      for _ <- 1..11 do
+        post = insert(:post, alternate_id: nil, publish_at: ~U[2024-06-01 12:00:00Z])
+        ExJagaimoBlog.Blogs.update_post(post, %{"tags" => "Food"})
+      end
+
+      conn = get(conn, ~p"/archive/tags/Food?year=2024")
+
+      html = html_response(conn, 200)
+      assert html =~ ~s(href="/archive/tags/Food?page=2&amp;year=2024")
+    end
+  end
+
   describe "archive atom feed" do
     test "GET /archive?_format=atom returns an atom feed of all posts", %{conn: conn} do
       post = insert(:post, alternate_id: nil)
