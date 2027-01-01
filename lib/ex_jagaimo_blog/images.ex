@@ -124,10 +124,11 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Deletes `image`'s underlying S3 object, then its DB row. The S3 delete
-  happens first -- if it fails, the DB row is left untouched (so the
-  delete is safely retriable, and never leaves an orphaned S3 object
-  pointing at nothing).
+  Deletes every resized favicon variant object (if any), then `image`'s
+  own underlying S3 object, then its DB row. The S3 deletes happen first
+  -- if any fails, the rest (including the DB row) are left untouched
+  (so the delete is safely retriable, and never leaves an orphaned S3
+  object pointing at nothing).
 
   `request_fn` defaults to the current process's `:aws_request_fn`
   dictionary entry, then `config :ex_jagaimo_blog, :aws_request_fn`
@@ -145,9 +146,19 @@ defmodule ExJagaimoBlog.Images do
   def delete_image(%Image{} = image, request_fn \\ default_request_fn()) do
     blog = Repo.get!(Blog, image.blog_id)
 
-    with {:ok, _result} <- Sts.delete_object(blog, image.s3_key, request_fn) do
+    with :ok <- delete_variant_objects(blog, image, request_fn),
+         {:ok, _result} <- Sts.delete_object(blog, image.s3_key, request_fn) do
       Repo.delete(image)
     end
+  end
+
+  defp delete_variant_objects(blog, %Image{variants: variants}, request_fn) do
+    Enum.reduce_while(Map.values(variants), :ok, fn key, :ok ->
+      case Sts.delete_object(blog, key, request_fn) do
+        {:ok, _result} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
   end
 
   defp default_request_fn do
