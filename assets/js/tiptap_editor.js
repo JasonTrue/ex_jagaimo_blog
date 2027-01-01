@@ -1,4 +1,54 @@
-import { Editor, StarterKit, ImagePlus } from "../vendor/tiptap"
+import { Editor, StarterKit, ImagePlus as BaseImagePlus } from "../vendor/tiptap"
+
+// tiptap-image-plus's image node is block-level, and ProseMirror's mark
+// commands (addMark/setMark, which the "link" mark's setLink/toggleLink
+// rely on) only ever apply to *inline* content -- they're no-ops against
+// a block node regardless of what the schema's own `marks` option says
+// is allowed on it. That made every "click image to see full-size" post
+// (an <a href> wrapping an <img>) silently and completely lose that link
+// the moment it round-tripped through this editor.
+//
+// Rather than make images inline (a much bigger change, affecting layout
+// for every image on the site, not just linked ones), this models the
+// link as the image's own `linkHref` attribute instead of a mark:
+// parseHTML prefers a rule that reads the href off a wrapping <a> when
+// present, falling back to the plain (inherited) image rule otherwise;
+// renderHTML wraps the <img> in that <a> again when linkHref is set.
+const ImagePlus = BaseImagePlus.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      linkHref: {
+        default: null,
+        // Handled by this extension's own parseHTML rule below (it needs
+        // the <img>'s *parent* element, which a plain per-attribute
+        // parseHTML callback -- scoped to the matched element itself --
+        // can't see), not by this attribute's own.
+        parseHTML: () => null,
+        // Rendered as part of the wrapping <a> in renderHTML below, not
+        // as a plain attribute on the <img> itself.
+        renderHTML: () => ({})
+      }
+    }
+  },
+  parseHTML() {
+    return [
+      {
+        tag: "a[href] img[src]",
+        priority: 1001,
+        getAttrs: el => {
+          const href = el.parentElement && el.parentElement.getAttribute("href")
+          return href ? {linkHref: href} : false
+        }
+      },
+      ...this.parent?.()
+    ]
+  },
+  renderHTML({node, HTMLAttributes}) {
+    const img = ["img", HTMLAttributes]
+    return node.attrs.linkHref ? ["a", {href: node.attrs.linkHref}, img] : img
+  }
+})
 
 const TOOLBAR_GROUPS = [
   [
@@ -80,17 +130,20 @@ function buildToolbarButton({label, icon, command, isActive}, editor) {
   return button
 }
 
-// A floating control anchored to each image's own lower-right corner
+// Floating controls anchored to each image's own lower-right corner
 // (like tiptap-image-plus's own resize handles and alignment icons, but
 // always shown, not just while that image is selected -- so an author
 // can see at a glance which images in a long post are still missing alt
-// text). The icon itself reflects that image's current alt text: solid
-// when it's set, pulsing red-outline when it's missing. Clicking it
-// reveals a multiline textarea, pre-filled with that node's current alt
-// text; Escape discards the edit, anything else (blurring away, or
-// Control/Cmd+Enter) commits it via updateAttributes.
+// text, or linked to a full-size version). Each icon reflects that
+// image's current state: alt text solid when set, pulsing red-outline
+// when missing; link solid when the image has a `linkHref` (see the
+// ImagePlus extension above -- a plain attribute, not a mark, since
+// marks can't attach to a block-level node like this one), plain
+// outline otherwise. Clicking either reveals its own small panel;
+// Escape discards the edit, anything else (blurring away, Save, or for
+// alt text Control/Cmd+Enter) commits it via a direct transaction.
 function buildAltTextEditor(editor, content) {
-  const overlays = new Map() // imagePlus node's DOM -> {overlay, iconEl, textarea, pos}
+  const overlays = new Map() // imagePlus node's DOM -> {overlay, iconEl, textarea, linkIconEl, linkInput, pos}
 
   // editor.on("transaction") alone misses a resize that isn't caused by an
   // edit or a selection change -- notably the image's own layout settling
@@ -112,6 +165,9 @@ function buildAltTextEditor(editor, content) {
     const entry = {pos: null}
     const overlay = document.createElement("div")
     overlay.className = "absolute z-10 flex flex-col items-end gap-1"
+
+    const buttonsRow = document.createElement("div")
+    buttonsRow.className = "flex gap-1"
 
     const button = document.createElement("button")
     button.type = "button"
@@ -231,14 +287,122 @@ function buildAltTextEditor(editor, content) {
       textarea.focus()
     })
 
+    // --- image link (linkHref) ---
+
+    const linkButton = document.createElement("button")
+    linkButton.type = "button"
+    linkButton.className = "btn btn-xs btn-ghost bg-base-100 shadow"
+    linkButton.title = "Edit image link"
+    linkButton.setAttribute("aria-label", "Edit image link")
+
+    const linkIconEl = document.createElement("span")
+    linkIconEl.setAttribute("aria-hidden", "true")
+    linkButton.appendChild(linkIconEl)
+
+    const linkPanel = document.createElement("div")
+    linkPanel.className = "card bg-base-100 shadow p-2 gap-2 hidden w-64"
+
+    const linkInput = document.createElement("input")
+    linkInput.type = "text"
+    linkInput.placeholder = "https://example.com"
+    linkInput.className = "input input-xs w-full"
+    linkInput.setAttribute("aria-label", "Image link URL")
+    // Same disassociation trick as the alt-text textarea above -- this
+    // input lives inside the post's own <form>, and a plain Enter in a
+    // text input submits its enclosing form by default.
+    linkInput.setAttribute("form", "tiptap-image-link-has-no-form")
+
+    const linkFooter = document.createElement("div")
+    linkFooter.className = "flex items-center justify-end gap-2"
+
+    const removeLinkButton = document.createElement("button")
+    removeLinkButton.type = "button"
+    removeLinkButton.className = "btn btn-xs btn-ghost"
+    removeLinkButton.textContent = "Remove link"
+    removeLinkButton.setAttribute("aria-label", "Remove image link")
+
+    const saveLinkButton = document.createElement("button")
+    saveLinkButton.type = "button"
+    saveLinkButton.className = "btn btn-xs btn-primary"
+    saveLinkButton.textContent = "Save"
+    saveLinkButton.setAttribute("aria-label", "Save image link")
+
+    let skipNextLinkBlurCommit = false
+    let committingLink = false
+
+    const commitLink = () => {
+      if (committingLink) return
+      committingLink = true
+      const node = editor.state.doc.nodeAt(entry.pos)
+      if (node) {
+        const linkHref = linkInput.value.trim() || null
+        editor
+          .chain()
+          .command(({tr}) => {
+            tr.setNodeMarkup(entry.pos, undefined, {...node.attrs, linkHref})
+            return true
+          })
+          .run()
+      }
+      linkPanel.classList.add("hidden")
+      committingLink = false
+    }
+
+    linkInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault()
+        commitLink()
+      } else if (event.key === "Escape") {
+        event.preventDefault()
+        skipNextLinkBlurCommit = true
+        linkPanel.classList.add("hidden")
+        editor.commands.focus()
+      }
+    })
+
+    linkInput.addEventListener("blur", () => {
+      if (skipNextLinkBlurCommit) {
+        skipNextLinkBlurCommit = false
+        return
+      }
+      commitLink()
+    })
+
+    saveLinkButton.addEventListener("mousedown", event => {
+      event.preventDefault()
+      commitLink()
+    })
+
+    removeLinkButton.addEventListener("mousedown", event => {
+      event.preventDefault()
+      linkInput.value = ""
+      commitLink()
+    })
+
+    linkButton.addEventListener("click", () => {
+      const current = editor.state.doc.nodeAt(entry.pos)
+      linkInput.value = (current && current.attrs.linkHref) || ""
+      linkPanel.classList.remove("hidden")
+      linkInput.focus()
+    })
+
+    linkFooter.appendChild(removeLinkButton)
+    linkFooter.appendChild(saveLinkButton)
+    linkPanel.appendChild(linkInput)
+    linkPanel.appendChild(linkFooter)
+
     footer.appendChild(hint)
     footer.appendChild(saveButton)
     panel.appendChild(textarea)
     panel.appendChild(footer)
+    buttonsRow.appendChild(button)
+    buttonsRow.appendChild(linkButton)
     overlay.appendChild(panel)
-    overlay.appendChild(button)
+    overlay.appendChild(linkPanel)
+    overlay.appendChild(buttonsRow)
     entry.overlay = overlay
     entry.iconEl = iconEl
+    entry.linkIconEl = linkIconEl
     entry.textarea = textarea
     return entry
   }
@@ -250,6 +414,14 @@ function buildAltTextEditor(editor, content) {
     // fires on every edit anywhere in the document, and re-setting the
     // same className restarts the pulse's CSS animation from scratch,
     // which would otherwise make it look like it never gets anywhere.
+    if (iconEl.className !== className) iconEl.className = className
+  }
+
+  function updateLinkIcon(iconEl, linkHref) {
+    // Unlike alt text, a missing link isn't a defect -- most images
+    // aren't linked -- so this never pulses/errors, just toggles solid
+    // vs outline.
+    const className = linkHref ? "hero-link-solid size-4" : "hero-link size-4"
     if (iconEl.className !== className) iconEl.className = className
   }
 
@@ -270,6 +442,7 @@ function buildAltTextEditor(editor, content) {
       entry.pos = pos
 
       updateIcon(entry.iconEl, node.attrs.alt)
+      updateLinkIcon(entry.linkIconEl, node.attrs.linkHref)
 
       // Flush with the image's own bottom edge, overlapping the image
       // (like tiptap-image-plus's own resize handles), rather than
@@ -300,6 +473,134 @@ function buildAltTextEditor(editor, content) {
   syncOverlays()
 }
 
+// A popover anchored to its own toolbar button, not per-node like
+// buildAltTextEditor's image overlays -- a link is an inline mark that
+// can span arbitrary, possibly offscreen text, not a single block-level
+// node with a stable DOM position to anchor against. Clicking the button
+// opens it pre-filled with the current selection's link href (if any),
+// so the same button both inserts a new link and edits/removes an
+// existing one the cursor is inside. Images have their own dedicated
+// link control instead (see buildAltTextEditor's per-image overlay) --
+// marks like this one can't attach to a block-level node such as an
+// image at all, regardless of the text selection this button reads.
+function buildLinkEditor(editor) {
+  const group = document.createElement("div")
+  group.className = "join relative"
+
+  const button = document.createElement("button")
+  button.type = "button"
+  button.className = "btn btn-sm btn-ghost join-item"
+  button.title = "Insert link"
+  button.setAttribute("aria-label", "Insert link")
+
+  const iconEl = document.createElement("span")
+  iconEl.className = "hero-link size-4"
+  iconEl.setAttribute("aria-hidden", "true")
+  button.appendChild(iconEl)
+
+  const panel = document.createElement("div")
+  panel.className = "card bg-base-100 shadow p-2 gap-2 hidden absolute top-full left-0 z-10 w-64"
+
+  const input = document.createElement("input")
+  input.type = "text"
+  input.placeholder = "https://example.com"
+  input.className = "input input-sm w-full"
+  input.setAttribute("aria-label", "Link URL")
+  // Same disassociation trick as buildAltTextEditor's textarea -- this
+  // input lives inside the post's own <form>, and a plain Enter in a
+  // text input submits its enclosing form by default.
+  input.setAttribute("form", "tiptap-link-has-no-form")
+
+  const footer = document.createElement("div")
+  footer.className = "flex items-center justify-between gap-2"
+
+  const removeButton = document.createElement("button")
+  removeButton.type = "button"
+  removeButton.className = "btn btn-xs btn-ghost"
+  removeButton.textContent = "Remove link"
+  removeButton.setAttribute("aria-label", "Remove link")
+
+  const saveButton = document.createElement("button")
+  saveButton.type = "button"
+  saveButton.className = "btn btn-xs btn-primary"
+  saveButton.textContent = "Save"
+  saveButton.setAttribute("aria-label", "Save link")
+
+  function openPanel() {
+    const href = editor.getAttributes("link").href || ""
+    input.value = href
+    removeButton.classList.toggle("hidden", !href)
+    panel.classList.remove("hidden")
+    input.focus()
+  }
+
+  function closePanel() {
+    panel.classList.add("hidden")
+  }
+
+  function save() {
+    const url = input.value.trim()
+    if (!url) {
+      closePanel()
+      return
+    }
+
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      editor
+        .chain()
+        .focus()
+        .insertContent({type: "text", text: url, marks: [{type: "link", attrs: {href: url}}]})
+        .run()
+    } else {
+      editor.chain().focus().extendMarkRange("link").setLink({href: url}).run()
+    }
+    closePanel()
+  }
+
+  function removeLink() {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run()
+    closePanel()
+  }
+
+  button.addEventListener("click", () => {
+    if (panel.classList.contains("hidden")) openPanel()
+    else closePanel()
+  })
+
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault()
+      save()
+    } else if (event.key === "Escape") {
+      event.preventDefault()
+      closePanel()
+      editor.commands.focus()
+    }
+  })
+
+  // mousedown (not click), same reasoning as buildAltTextEditor's save
+  // button: it must run before the input's own blur.
+  saveButton.addEventListener("mousedown", event => {
+    event.preventDefault()
+    save()
+  })
+  removeButton.addEventListener("mousedown", event => {
+    event.preventDefault()
+    removeLink()
+  })
+
+  editor.on("transaction", () => button.classList.toggle("btn-active", editor.isActive("link")))
+
+  footer.appendChild(removeButton)
+  footer.appendChild(saveButton)
+  panel.appendChild(input)
+  panel.appendChild(footer)
+  group.appendChild(button)
+  group.appendChild(panel)
+
+  return group
+}
+
 function buildToolbar(editor, groups) {
   const toolbar = document.createElement("div")
   toolbar.className = "flex flex-wrap gap-2 bg-base-200 rounded-box p-2 mb-2"
@@ -328,7 +629,7 @@ export function mountEditor(mountEl) {
 
   const editor = new Editor({
     element: content,
-    extensions: [StarterKit, ImagePlus],
+    extensions: [StarterKit.configure({link: {openOnClick: false}}), ImagePlus],
     content: hiddenInput.value,
     editorProps: {
       attributes: {
@@ -356,7 +657,9 @@ export function mountEditor(mountEl) {
   })
 
   const groups = imageUpload ? [...TOOLBAR_GROUPS, insertImageToolbarGroup()] : TOOLBAR_GROUPS
-  mountEl.insertBefore(buildToolbar(editor, groups), content)
+  const toolbar = buildToolbar(editor, groups)
+  toolbar.appendChild(buildLinkEditor(editor))
+  mountEl.insertBefore(toolbar, content)
   buildAltTextEditor(editor, content)
 
   if (imageUpload) {
