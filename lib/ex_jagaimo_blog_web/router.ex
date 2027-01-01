@@ -103,12 +103,4 @@ defmodule ExJagaimoBlogWeb.Router do
     post "/users/log-in", UserSessionController, :create
     delete "/users/log-out", UserSessionController, :delete
   end
-
-  # Catch-all: must stay last, since a GET to "/*path" would otherwise
-  # shadow every route defined after it.
-  scope "/", ExJagaimoBlogWeb do
-    pipe_through :browser
-
-    get "/*path", LegacyRedirectController, :aspx
-  end
 end

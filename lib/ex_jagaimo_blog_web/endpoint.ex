@@ -71,5 +71,6 @@ defmodule ExJagaimoBlogWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug ExJagaimoBlogWeb.Plugs.LegacyAspxRedirect
   plug ExJagaimoBlogWeb.Router
 end
