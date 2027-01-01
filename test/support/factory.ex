@@ -37,6 +37,13 @@ defmodule ExJagaimoBlog.Factory do
     }
   end
 
+  def tag_factory do
+    %ExJagaimoBlog.Tags.Tag{
+      name: sequence(:tag_name, &"tag-#{&1}"),
+      taggings_count: 0
+    }
+  end
+
   def authorship_factory do
     %ExJagaimoBlog.Blogs.Authorship{
       user: build(:user),

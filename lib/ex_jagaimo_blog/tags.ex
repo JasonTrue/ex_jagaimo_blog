@@ -72,4 +72,39 @@ defmodule ExJagaimoBlog.Tags do
   defp find_or_create_tag(name) do
     Repo.get_by(Tag, name: name) || Repo.insert!(%Tag{name: name, taggings_count: 0})
   end
+
+  @doc """
+  Tag-name suggestions for the post editor's autocomplete: names
+  containing `query` (case-insensitive), alphabetical, excluding any name
+  in `:exclude` (case-insensitive) -- e.g. tags already added to the post
+  being edited. Tags are a single global table, not scoped per blog, so
+  this deliberately doesn't filter by the current blog: a tag doesn't
+  need a post on this blog (or any post at all) to be suggested.
+  """
+  def search_tag_names(query, opts \\ [])
+
+  def search_tag_names(query, opts) when is_binary(query) do
+    case String.trim(query) do
+      "" ->
+        []
+
+      trimmed ->
+        exclude = opts |> Keyword.get(:exclude, []) |> Enum.map(&String.downcase/1)
+        limit = Keyword.get(opts, :limit, 10)
+        pattern = "%#{escape_like(trimmed)}%"
+
+        from(t in Tag,
+          where: ilike(t.name, ^pattern),
+          where: fragment("lower(?)", t.name) not in ^exclude,
+          order_by: [asc: t.name],
+          limit: ^limit,
+          select: t.name
+        )
+        |> Repo.all()
+    end
+  end
+
+  defp escape_like(string) do
+    Regex.replace(~r/[\\%_]/, string, fn match -> "\\" <> match end)
+  end
 end
