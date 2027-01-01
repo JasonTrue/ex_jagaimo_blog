@@ -43,6 +43,25 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     assert post.story =~ "Price"
   end
 
+  test "the row/column/table controls stay hidden until the cursor is inside a table", %{
+    conn: conn
+  } do
+    user = insert(:user)
+    blog = insert(:blog, host: "post-embed-test.example.com")
+    insert(:authorship, user: user, blog: blog)
+
+    conn
+    |> visit_new_post(blog, user)
+    |> refute_has("button[aria-label='Add column after']")
+    |> refute_has("button[aria-label='Delete table']")
+    |> click("button[aria-label='Insert table']")
+    |> assert_has("button[aria-label='Add column after']")
+    |> assert_has("button[aria-label='Delete table']")
+    |> click(".ProseMirror > p")
+    |> refute_has("button[aria-label='Add column after']")
+    |> refute_has("button[aria-label='Delete table']")
+  end
+
   test "an author can add/remove rows and columns, and delete the whole table", %{conn: conn} do
     user = insert(:user)
     blog = insert(:blog, host: "post-embed-test.example.com")

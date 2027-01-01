@@ -65,12 +65,7 @@ const TOOLBAR_GROUPS = [
     {label: "Quote", icon: "hero-chat-bubble-left-right", command: editor => editor.chain().focus().toggleBlockquote().run(), isActive: editor => editor.isActive("blockquote")}
   ],
   [
-    {label: "Insert table", icon: "hero-table-cells", command: editor => editor.chain().focus().insertTable({rows: 2, cols: 2, withHeaderRow: true}).run()},
-    {label: "Add column after", icon: "hero-plus", command: editor => editor.chain().focus().addColumnAfter().run()},
-    {label: "Delete column", icon: "hero-minus", command: editor => editor.chain().focus().deleteColumn().run()},
-    {label: "Add row after", icon: "hero-plus", command: editor => editor.chain().focus().addRowAfter().run()},
-    {label: "Delete row", icon: "hero-minus", command: editor => editor.chain().focus().deleteRow().run()},
-    {label: "Delete table", icon: "hero-trash", command: editor => editor.chain().focus().deleteTable().run()}
+    {label: "Insert table", icon: "hero-table-cells", command: editor => editor.chain().focus().insertTable({rows: 2, cols: 2, withHeaderRow: true}).run()}
   ],
   [
     {label: "Undo", icon: "hero-arrow-uturn-left", command: editor => editor.chain().focus().undo().run()},
@@ -481,6 +476,60 @@ function buildAltTextEditor(editor, content) {
   syncOverlays()
 }
 
+const TABLE_MENU_ACTIONS = [
+  {label: "Add column after", icon: "hero-plus", command: editor => editor.chain().focus().addColumnAfter().run()},
+  {label: "Delete column", icon: "hero-minus", command: editor => editor.chain().focus().deleteColumn().run()},
+  {label: "Add row after", icon: "hero-plus", command: editor => editor.chain().focus().addRowAfter().run()},
+  {label: "Delete row", icon: "hero-minus", command: editor => editor.chain().focus().deleteRow().run()},
+  {label: "Delete table", icon: "hero-trash", command: editor => editor.chain().focus().deleteTable().run()}
+]
+
+// A floating toolbar that only appears while the cursor is inside a
+// table, anchored above it -- rather than always-visible buttons mixed
+// in with bold/italic/etc, which stayed enabled (and misleadingly
+// clickable) even with the cursor nowhere near a table. Mirrors
+// buildAltTextEditor's per-node overlay approach: re-synced on every
+// transaction, positioned via getBoundingClientRect against the same
+// relatively-positioned `content` element.
+function buildTableMenu(editor, content) {
+  const menu = document.createElement("div")
+  menu.className = "absolute z-10 join bg-base-100 shadow rounded-box hidden"
+  menu.setAttribute("role", "toolbar")
+  menu.setAttribute("aria-label", "Table")
+
+  TABLE_MENU_ACTIONS.forEach(action => menu.appendChild(buildToolbarButton(action, editor)))
+
+  // Keep focus (and the table selection the menu's own buttons act on)
+  // inside the editor instead of moving it to the menu itself.
+  menu.addEventListener("mousedown", event => event.preventDefault())
+
+  function enclosingTablePos(state) {
+    const {$from} = state.selection
+    for (let depth = $from.depth; depth > 0; depth--) {
+      if ($from.node(depth).type.name === "table") return $from.before(depth)
+    }
+    return null
+  }
+
+  function syncPosition() {
+    const tablePos = enclosingTablePos(editor.state)
+    const dom = tablePos == null ? null : editor.view.nodeDOM(tablePos)
+    menu.classList.toggle("hidden", !(dom instanceof HTMLElement))
+    if (!(dom instanceof HTMLElement)) return
+
+    const contentRect = content.getBoundingClientRect()
+    const targetRect = dom.getBoundingClientRect()
+    menu.style.bottom = `${contentRect.bottom - targetRect.top + 6}px`
+    menu.style.left = `${targetRect.left - contentRect.left}px`
+  }
+
+  editor.on("transaction", syncPosition)
+  window.addEventListener("resize", syncPosition)
+  syncPosition()
+
+  return menu
+}
+
 // A popover anchored to its own toolbar button, not per-node like
 // buildAltTextEditor's image overlays -- a link is an inline mark that
 // can span arbitrary, possibly offscreen text, not a single block-level
@@ -676,6 +725,7 @@ export function mountEditor(mountEl) {
   toolbar.appendChild(buildLinkEditor(editor))
   mountEl.insertBefore(toolbar, content)
   buildAltTextEditor(editor, content)
+  content.appendChild(buildTableMenu(editor, content))
 
   if (imageUpload) {
     const uploadContainer = document.querySelector("[data-post-embed-upload]")
