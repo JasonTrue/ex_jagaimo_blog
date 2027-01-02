@@ -21,11 +21,14 @@
       >
         {if revision.title in [nil, ""], do: gettext("(no title)"), else: revision.title}
       </.link>
-      <span
-        :if={index == 0 && PostHistory.current?(revision, @post)}
-        class="badge badge-sm badge-info ml-2"
-      >
+      <span :if={@current && revision.id == @current.id} class="badge badge-sm badge-info ml-2">
         {gettext("Current version")}
+      </span>
+      <span
+        :if={index == 0 && !revision.saved && @current != revision}
+        class="badge badge-sm badge-warning ml-2"
+      >
+        {gettext("Unsaved changes")}
       </span>
       <div class="text-sm text-base-content/70"><.revision_details revision={revision} /></div>
     </li>

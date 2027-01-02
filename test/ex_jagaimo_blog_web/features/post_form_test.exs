@@ -73,10 +73,34 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
     |> assert_has("#unsaved-changes-modal[open]")
   end
 
-  test "autosaving an edit to the story keeps the title", %{conn: conn, post: post} do
-    type(conn, ".ProseMirror", "Added text. ")
-
+  test "an unsaved edit to a published post is kept for later, and can be reverted", %{
+    conn: conn,
+    post: post
+  } do
+    conn = type(conn, ".ProseMirror", "Added text. ")
     assert autosaved_title(post, "Added text.") == "A post"
+    assert ExJagaimoBlog.Repo.reload!(post).story == post.story
+
+    conn =
+      conn
+      |> evaluate("window.onbeforeunload = null; window.location.reload()")
+      |> assert_has("#unsaved-changes-notice")
+      |> assert_has(".ProseMirror", text: "Added text.")
+      |> click("#unsaved-changes-notice a", "Discard them")
+      |> refute_has("#unsaved-changes-notice")
+      |> refute_has(".ProseMirror", text: "Added text.")
+      |> type(".ProseMirror", "More text. ")
+
+    assert autosaved_title(post, "More text.") == "A post"
+
+    conn
+    |> click("a", "Back")
+    |> click("#unsaved-changes-modal button", "Revert changes")
+    |> refute_has("#post-form")
+    |> visit("http://post-embed-test.example.com.localtest.me:4002/posts/#{post.slug}/edit")
+    |> assert_has(".ProseMirror")
+    |> refute_has("#unsaved-changes-notice")
+    |> refute_has(".ProseMirror", text: "More text.")
   end
 
   # Autosave is debounced and leaves nothing on the page to wait for.
@@ -127,10 +151,10 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
   end
 
   defp autosaved_title(post, text, attempts \\ 100) do
-    saved = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
+    saved = post |> ExJagaimoBlog.Blogs.PostHistory.list() |> List.first()
 
     cond do
-      (saved.story || "") =~ text ->
+      saved && (saved.story || "") =~ text ->
         saved.title
 
       attempts == 0 ->

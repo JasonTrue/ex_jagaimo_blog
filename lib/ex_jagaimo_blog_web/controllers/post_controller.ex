@@ -20,6 +20,7 @@ defmodule ExJagaimoBlogWeb.PostController do
     :delete,
     :unpublish,
     :autosave,
+    :discard_autosave,
     :history,
     :revision,
     :restore,
@@ -43,6 +44,7 @@ defmodule ExJagaimoBlogWeb.PostController do
               :delete,
               :unpublish,
               :autosave,
+              :discard_autosave,
               :restore
             ]
 
@@ -142,11 +144,13 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
       |> Blogs.select_post!(id)
 
-    changeset = Blogs.change_post(post)
+    unsaved = PostHistory.unsaved_changes(post, conn.assigns.current_scope.user)
+    changeset = Blogs.change_post(post, Map.take(unsaved || %{}, [:title, :story]))
 
     render(conn, "edit.html",
       post: post,
       changeset: changeset,
+      unsaved: unsaved,
       tags_input: Enum.map_join(post.tags, ", ", & &1.name),
       title: edit_post_title(post)
     )
@@ -249,8 +253,7 @@ defmodule ExJagaimoBlogWeb.PostController do
     |> redirect(to: ~p"/posts/drafts")
   end
 
-  # Background autosave while drafting (or editing an already-published
-  # post) -- no flash, no redirect, no search reindex, and title/story
+  # Background autosave while drafting or editing -- no flash, no redirect, no search reindex, and title/story
   # aren't required (see Blogs.autosave_post/2). JSON response only
   # because this is called from assets/js/tiptap_editor.js's debounced
   # fetch(), not a form submission.
@@ -269,12 +272,21 @@ defmodule ExJagaimoBlogWeb.PostController do
     end
   end
 
+  def discard_autosave(conn, %{"id" => id}) do
+    post = get_blog_post!(conn, id)
+    PostHistory.discard_unsaved_changes(post, conn.assigns.current_scope.user)
+    redirect(conn, to: ~p"/posts/#{post}/edit")
+  end
+
   def history(conn, %{"id" => id}) do
     post = get_blog_post!(conn, id)
 
+    revisions = PostHistory.list(post)
+
     render(conn, "history.html",
       post: post,
-      revisions: PostHistory.list(post),
+      revisions: revisions,
+      current: Enum.find(revisions, &PostHistory.current?(&1, post)),
       title: gettext("History")
     )
   end

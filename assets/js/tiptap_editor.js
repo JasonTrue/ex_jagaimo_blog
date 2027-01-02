@@ -1212,11 +1212,12 @@ export function mountEditor(mountEl) {
     lastAutosaved = {title, story}
 
     const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content")
-    lastRequest = fetch(autosaveUrl, {
+    // One at a time, so an earlier autosave can't arrive last.
+    lastRequest = lastRequest.then(() => fetch(autosaveUrl, {
       method: "PATCH",
       headers: {"content-type": "application/json", "x-csrf-token": csrfToken},
       body: JSON.stringify({post: {title, story}})
-    }).catch(() => {})
+    })).catch(() => {})
   }
 
   // Saves anything still waiting for the autosave delay, and resolves once

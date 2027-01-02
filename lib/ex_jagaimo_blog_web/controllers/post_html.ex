@@ -4,8 +4,6 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   import ExJagaimoBlogWeb.ReadingTimeLabel
   import ExJagaimoBlogWeb.ShareDialog
 
-  alias ExJagaimoBlog.Blogs.PostHistory
-
   embed_templates "post_html/*"
 
   attr :revision, :map, required: true

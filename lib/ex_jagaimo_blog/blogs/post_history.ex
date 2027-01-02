@@ -3,11 +3,15 @@ defmodule ExJagaimoBlog.Blogs.PostHistory do
   Keeps every version of a post's title, story and summary, the current one
   included. Autosaves by the same person within a few minutes share a version.
 
+  Autosaved changes to a published post are only kept here, so that readers
+  don't see them until they're saved.
+
   The newest version is stored in full, and older ones as the difference from
   the next newer one.
   """
   import Ecto.Query
 
+  alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Images
@@ -35,7 +39,8 @@ defmodule ExJagaimoBlog.Blogs.PostHistory do
   @doc """
   For posts whose history has had no changes for four weeks, removes the
   autosaved versions, and the uploaded images that the post no longer uses.
-  What a post says now is always kept.
+  What a post says now is always kept, and so is its newest version, which can
+  be somebody's unsaved changes.
   """
   def clean_up do
     cutoff = DateTime.add(DateTime.utc_now(), -@quiet_days, :day)
@@ -53,10 +58,15 @@ defmodule ExJagaimoBlog.Blogs.PostHistory do
     Repo.transaction(fn ->
       post = Repo.one(from p in Post, where: p.id == ^post_id, lock: "FOR UPDATE")
 
-      if post && DateTime.compare(latest(post_id).updated_at, cutoff) == :lt do
+      latest = latest(post_id)
+
+      if post && DateTime.compare(latest.updated_at, cutoff) == :lt do
         remove_autosaves(post_id)
         post = Repo.preload(post, :blog)
-        Images.enqueue_unused_post_embeds(post.blog, [post.story || ""], post_id: post_id)
+
+        Images.enqueue_unused_post_embeds(post.blog, [post.story || "", latest.story || ""],
+          post_id: post_id
+        )
       end
     end)
   end
@@ -111,9 +121,7 @@ defmodule ExJagaimoBlog.Blogs.PostHistory do
   """
   def update(%Ecto.Changeset{data: %Post{id: post_id}} = changeset, opts) do
     Repo.transaction(fn ->
-      # Saves of the same post wait for each other here, so that each one
-      # compares itself with the version before it.
-      before = Repo.one!(from p in Post, where: p.id == ^post_id, lock: "FOR UPDATE")
+      before = lock!(post_id)
 
       case Repo.update(changeset) do
         {:ok, post} ->
@@ -126,33 +134,70 @@ defmodule ExJagaimoBlog.Blogs.PostHistory do
     end)
   end
 
-  defp record(before, post, opts) do
+  @doc "Records changes to a published post, leaving the post itself alone."
+  def keep_unsaved_changes(%Post{id: post_id}, attrs, user) do
+    Repo.transaction(fn ->
+      post = lock!(post_id)
+      changed = post |> Post.draft_changeset(attrs) |> Ecto.Changeset.apply_changes()
+      record(post, changed, user: user, saved: false)
+      post
+    end)
+  end
+
+  @doc "The user's newest version of a post, if it was never saved to the post itself."
+  def unsaved_changes(%Post{} = post, %User{id: user_id}) do
+    case latest(post.id) do
+      %{saved: false, user_id: ^user_id} = latest -> if !same?(latest, post), do: latest
+      _ -> nil
+    end
+  end
+
+  @doc "Makes what the post says its newest version again."
+  def discard_unsaved_changes(%Post{id: post_id}, user) do
+    Repo.transaction(fn ->
+      post = lock!(post_id)
+      record(post, post, user: user, saved: true)
+    end)
+  end
+
+  # Changes to the same post wait for each other here, so that each one
+  # compares itself with the version before it.
+  defp lock!(post_id), do: Repo.one!(from p in Post, where: p.id == ^post_id, lock: "FOR UPDATE")
+
+  defp record(before, changed, opts) do
     user_id = opts[:user] && opts[:user].id
     saved = Keyword.fetch!(opts, :saved)
-    latest = latest(post.id)
+    versions = read(before.id)
 
-    cond do
-      same?(before, post) ->
-        if saved && latest && !latest.saved && same?(latest, post),
-          do: change(latest, saved: true)
+    if versions != [] || !same?(before, changed) do
+      unless blank?(before) || Enum.any?(versions, &same?(&1, before)), do: insert_before(before)
+      latest = latest(before.id)
 
-      saved || !continues?(latest, before, user_id) ->
-        unless blank?(before) || (latest && same?(latest, before)), do: insert_before(before)
-        insert(post, user_id: user_id, saved: saved)
+      cond do
+        latest && same?(latest, changed) ->
+          if saved && !latest.saved, do: change(latest, saved: true)
 
-      true ->
-        older = post.id |> read(2) |> Enum.at(1)
-        change(latest, Map.take(post, @content))
-        compress(older, post.story)
+        !saved && continues?(latest, user_id) ->
+          replace(latest, changed)
+
+        true ->
+          insert(changed, user_id: user_id, saved: saved)
+      end
     end
+  end
+
+  defp replace(latest, changed) do
+    older = latest.post_id |> read(2) |> Enum.at(1)
+    change(latest, Map.take(changed, @content))
+    compress(older, changed.story)
   end
 
   defp latest(post_id), do: post_id |> read(1) |> List.first()
 
-  defp continues?(nil, _before, _user_id), do: false
+  defp continues?(nil, _user_id), do: false
 
-  defp continues?(latest, before, user_id) do
-    !latest.saved && latest.user_id == user_id && same?(latest, before) &&
+  defp continues?(latest, user_id) do
+    !latest.saved && latest.user_id == user_id &&
       DateTime.diff(DateTime.utc_now(), latest.inserted_at, :minute) < @autosave_minutes
   end
 

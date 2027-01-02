@@ -5,7 +5,7 @@ import { mountAllEditors } from "./tiptap_editor"
 // navigation (browsers don't allow a custom message or buttons there),
 // plus a real Save/Revert/Continue modal for any same-page link click,
 // since that case we can actually intercept and control.
-function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
+function setupUnsavedChangesGuard(form, editor, hiddenStoryInput, saveNow) {
   // form.elements, not form.querySelector: TagEditorLive renders the tags
   // input outside the form, tied to it only by its `form` attribute.
   const titleInput = form.elements["post[title]"]
@@ -71,7 +71,8 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
     editor.commands.setContent(initial.story)
     hiddenStoryInput.value = initial.story
     modal.close()
-    if (pendingHref) window.location.href = pendingHref
+    // The edits may have been autosaved already, so autosave the original too.
+    saveNow().then(() => { if (pendingHref) window.location.href = pendingHref })
   })
 
   document.getElementById("unsaved-changes-save").addEventListener("click", () => {
@@ -110,6 +111,6 @@ setupGeneratedSummary()
 const editors = mountAllEditors()
 
 editors.forEach(({editor, hiddenInput, form, saveNow}) => {
-  if (form) setupUnsavedChangesGuard(form, editor, hiddenInput)
+  if (form) setupUnsavedChangesGuard(form, editor, hiddenInput, saveNow)
   setupPreview(saveNow)
 })

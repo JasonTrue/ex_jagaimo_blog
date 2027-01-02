@@ -893,7 +893,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ "generated-summary"
       assert html =~ "An AI summary"
 
-      {:ok, post} = ExJagaimoBlog.Blogs.autosave_post(post, %{"title" => "Changed"})
+      {:ok, post} = ExJagaimoBlog.Blogs.update_post(post, %{"title" => "Changed"})
       refute html_response(get(conn, ~p"/posts/#{post}/edit"), 200) =~ "An AI summary"
     end
 
