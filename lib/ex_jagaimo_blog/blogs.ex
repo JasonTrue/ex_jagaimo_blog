@@ -135,22 +135,33 @@ defmodule ExJagaimoBlog.Blogs do
   The published posts just before and after `post` on its blog, as
   `{older, newer}`. Either is `nil` at the end of the list.
   """
-  def adjacent_posts(%Post{id: id, blog_id: blog_id, publish_at: %DateTime{} = at}) do
+  def adjacent_posts(%Post{id: id, blog_id: blog_id, publish_at: %DateTime{}}) do
+    # Compared in the database, because imported posts are stored with fractions
+    # of a second that loading them drops.
     posts =
       query_posts()
       |> only_published()
-      |> where([post], post.blog_id == ^blog_id and not is_nil(post.publish_at))
+      |> join(:inner, [], current in Post, on: current.id == ^id)
+      |> where([post], post.blog_id == ^blog_id)
       |> select([post], struct(post, [:id, :slug, :title, :publish_at]))
       |> limit(1)
 
     older =
       posts
-      |> where([p], p.publish_at < ^at or (p.publish_at == ^at and p.id < ^id))
+      |> where(
+        [p, current],
+        p.publish_at < current.publish_at or
+          (p.publish_at == current.publish_at and p.id < current.id)
+      )
       |> order_by([p], desc: p.publish_at, desc: p.id)
 
     newer =
       posts
-      |> where([p], p.publish_at > ^at or (p.publish_at == ^at and p.id > ^id))
+      |> where(
+        [p, current],
+        p.publish_at > current.publish_at or
+          (p.publish_at == current.publish_at and p.id > current.id)
+      )
       |> order_by([p], asc: p.publish_at, asc: p.id)
 
     {Repo.one(older), Repo.one(newer)}

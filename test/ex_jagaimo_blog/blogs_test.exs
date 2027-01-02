@@ -423,6 +423,32 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert {older_id, newer_id} == {older.id, newer.id}
     end
 
+    # Imported posts have fractions of a second that the schema doesn't load.
+    test "posts less than a second apart are in order, and never link to themselves" do
+      blog = insert(:blog)
+
+      [later, earlier, whole] =
+        for time <- ["10:00:00.7", "10:00:00.3", "10:00:00"] do
+          post = insert(:post, blog: blog)
+
+          Repo.query!("UPDATE posts SET publish_at = $1::text::timestamp WHERE id = $2", [
+            "2010-04-27 #{time}",
+            post.id
+          ])
+
+          Blogs.get_post!(post.id)
+        end
+
+      ids = fn post ->
+        {older, newer} = Blogs.adjacent_posts(post)
+        {older && older.id, newer && newer.id}
+      end
+
+      assert ids.(whole) == {nil, earlier.id}
+      assert ids.(earlier) == {whole.id, later.id}
+      assert ids.(later) == {earlier.id, nil}
+    end
+
     test "posts published at the same moment are still visited one by one" do
       blog = insert(:blog)
       posts = for _ <- 1..3, do: insert(:post, blog: blog, publish_at: ~U[2010-04-27 10:00:00Z])
