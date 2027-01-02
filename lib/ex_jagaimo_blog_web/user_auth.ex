@@ -241,11 +241,25 @@ defmodule ExJagaimoBlogWeb.UserAuth do
          conn.assigns.current_scope.user.is_admin do
       conn
     else
-      conn
+      # On a LiveView route, the layout's own embedded LiveView would otherwise
+      # run that route's on_mount hooks, which can't redirect from there.
+      %{conn | private: Map.delete(conn.private, :phoenix_live_view)}
       |> put_status(:forbidden)
       |> put_view(ExJagaimoBlogWeb.ErrorHTML)
       |> render("403.html")
       |> halt()
+    end
+  end
+
+  @doc """
+  LiveView counterpart of `require_admin_user/2`, for `on_mount`.
+  """
+  def on_mount(:require_admin, _params, session, socket) do
+    with token when is_binary(token) <- session["user_token"],
+         {%{is_admin: true}, _inserted_at} <- Accounts.get_user_by_session_token(token) do
+      {:cont, socket}
+    else
+      _ -> {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/")}
     end
   end
 

@@ -1,0 +1,17 @@
+<div class="max-w-sm mx-auto p-4">
+  <h1 class="text-3xl pb-4">{gettext("Admin")}</h1>
+
+  <ul class="space-y-3">
+    <li>
+      <.link href={~p"/admin/settings"} class="link">{gettext("Site settings")}</.link>
+    </li>
+    <li>
+      <.link href={~p"/admin/dashboard"} class="link">{gettext("Phoenix dashboard")}</.link>
+      <p class="text-xs opacity-70">{gettext("Metrics, processes, and request logs")}</p>
+    </li>
+    <li>
+      <.link href={~p"/admin/oban"} class="link">{gettext("Oban dashboard")}</.link>
+      <p class="text-xs opacity-70">{gettext("Background jobs and queues")}</p>
+    </li>
+  </ul>
+</div>

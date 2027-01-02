@@ -87,6 +87,7 @@ defmodule ExJagaimoBlog.MixProject do
       {:image, "~> 0.54"},
       {:jason, "~> 1.4"},
       {:oban, "~> 2.24"},
+      {:oban_web, "~> 2.13"},
       {:phoenix, "~> 1.7"},
       {:phoenix_ecto, "~> 4.1"},
       {:phoenix_html, "~> 4.0"},

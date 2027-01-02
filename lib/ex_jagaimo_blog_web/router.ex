@@ -2,6 +2,8 @@ defmodule ExJagaimoBlogWeb.Router do
   use ExJagaimoBlogWeb, :router
 
   import ExJagaimoBlogWeb.UserAuth
+  import Oban.Web.Router
+  import Phoenix.LiveDashboard.Router
 
   pipeline :browser do
     plug :accepts, ["html", "atom", "webmanifest"]
@@ -59,20 +61,27 @@ defmodule ExJagaimoBlogWeb.Router do
   #   pipe_through :api
   # end
 
-  # Enables LiveDashboard only for development
-  #
-  # If you want to use the LiveDashboard in production, you should put
-  # it behind authentication and allow only admins to access it.
-  # If your application does not have an admins-only section yet,
-  # you can use Plug.BasicAuth to set up some basic authentication
-  # as long as you are also using SSL (which you should anyway).
-  if Mix.env() in [:dev, :test] do
-    import Phoenix.LiveDashboard.Router
+  # The plugs only guard the first HTTP request, so the dashboards also check
+  # for an admin whenever their LiveView connects.
+  @dashboard_on_mount [{ExJagaimoBlogWeb.UserAuth, :require_admin}]
 
-    scope "/" do
-      pipe_through :browser
-      live_dashboard "/dashboard", metrics: ExJagaimoBlogWeb.Telemetry
-    end
+  if Application.compile_env(:ex_jagaimo_blog, :sql_sandbox) do
+    @dashboard_on_mount [ExJagaimoBlogWeb.SandboxOnMount | @dashboard_on_mount]
+  end
+
+  scope "/admin", ExJagaimoBlogWeb do
+    pipe_through [:browser, :require_authenticated_user, :require_admin_user]
+
+    get "/", AdminController, :index
+
+    live_dashboard "/dashboard",
+      metrics: ExJagaimoBlogWeb.Telemetry,
+      on_mount: @dashboard_on_mount
+
+    oban_dashboard "/oban",
+      resolver: ExJagaimoBlogWeb.ObanResolver,
+      logo_path: "/admin",
+      on_mount: @dashboard_on_mount
   end
 
   if Mix.env() == :dev do

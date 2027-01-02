@@ -82,3 +82,6 @@ config :ex_aws,
 # Oban.Testing) and/or drains it explicitly, instead of racing a real
 # background processor.
 config :ex_jagaimo_blog, Oban, testing: :manual
+
+# The Oban dashboard won't load without these metrics, which are off in tests by default.
+config :oban_met, auto_testing_modes: [:disabled, :manual]
