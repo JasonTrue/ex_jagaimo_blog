@@ -498,6 +498,89 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "reading time and sharing" do
+    setup %{conn: conn} do
+      blog = insert(:blog, host: "blog.example.com")
+      story = "<p>" <> String.duplicate("soup ", 700) <> "</p>"
+
+      insert(:post,
+        blog: blog,
+        story: story,
+        slug: "soup",
+        publish_at: ~U[2010-04-27 10:00:00Z]
+      )
+
+      %{conn: %{conn | host: blog.host}}
+    end
+
+    test "a post shows how long it takes to read", %{conn: conn} do
+      assert conn |> get("/archive/2010/4/27/soup") |> html_response(200) =~ "3 min read"
+    end
+
+    test "a post can be shared on common services, or by copying its link", %{conn: conn} do
+      html = conn |> get("/archive/2010/4/27/soup") |> html_response(200)
+      document = Floki.parse_document!(html)
+      url = "https://blog.example.com/archive/2010/4/27/soup"
+
+      assert [_] =
+               Floki.find(
+                 document,
+                 "button[popovertarget=share-dialog]:not([popovertargetaction])"
+               )
+
+      links = Floki.find(document, "#share-dialog[popover] a")
+
+      assert Enum.map(links, &(&1 |> Floki.text() |> String.trim())) ==
+               ~w(Facebook X Bluesky Threads Mastodon LinkedIn Reddit WhatsApp LINE Email)
+
+      assert length(Floki.find(links, "svg")) == 9
+
+      for link <- links do
+        [href] = Floki.attribute(link, "href")
+        assert URI.decode_www_form(href) =~ url
+      end
+
+      for link <- links, [href] = Floki.attribute(link, "href"), not (href =~ "mailto:") do
+        assert Floki.attribute(link, "target") == ["_blank"]
+        assert Floki.attribute(link, "rel") == ["noopener nofollow"]
+      end
+
+      assert Floki.attribute(document, "#share-dialog button[data-copy]", "data-copy") == [url]
+    end
+
+    test "titles with symbols survive in share links", %{conn: conn} do
+      insert(:post,
+        blog: ExJagaimoBlog.Blogs.get_blog_by_host(conn.host),
+        title: "Soup & 芋 #1?",
+        slug: "symbols",
+        publish_at: ~U[2010-04-28 10:00:00Z]
+      )
+
+      html = conn |> get("/archive/2010/4/28/symbols") |> html_response(200)
+
+      [href] =
+        html
+        |> Floki.parse_document!()
+        |> Floki.attribute("#share-dialog a[href*='x.com']", "href")
+
+      assert %{"text" => "Soup & 芋 #1?"} = URI.decode_query(URI.parse(href).query)
+
+      # Mail apps don't read "+" as a space.
+      [mail] =
+        html
+        |> Floki.parse_document!()
+        |> Floki.attribute("#share-dialog a[href^=mailto]", "href")
+
+      assert mail =~ "subject=Soup%20%26%20"
+    end
+
+    test "lists of posts show the reading time, without sharing for each", %{conn: conn} do
+      html = conn |> get("/archive") |> html_response(200)
+      assert html =~ "3 min read"
+      refute html =~ "share-dialog"
+    end
+  end
+
   describe "previewing a draft" do
     setup %{conn: conn} do
       user = ExJagaimoBlog.AccountsFixtures.user_fixture()
