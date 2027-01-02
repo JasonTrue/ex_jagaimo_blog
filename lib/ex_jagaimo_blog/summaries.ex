@@ -98,7 +98,7 @@ defmodule ExJagaimoBlog.Summaries do
       author_name: author && author.name,
       author_bio: author && SocialCards.plain_text(author.bio),
       created_on: post.inserted_at && DateTime.to_date(post.inserted_at),
-      published_on: post.publish_at && DateTime.to_date(post.publish_at)
+      published_on: post.publish_at && DateTime.to_date(Post.local_publish_at(post))
     }
 
     with {:ok, text} <- Claude.summarize(provider, details, 130) do

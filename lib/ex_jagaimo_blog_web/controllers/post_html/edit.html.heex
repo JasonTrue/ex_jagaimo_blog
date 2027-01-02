@@ -9,7 +9,7 @@
     <p class="grow">
       {gettext(
         "These are your unsaved changes from %{time}. Readers won't see them until you save.",
-        time: Calendar.strftime(@unsaved.updated_at, "%Y-%m-%d %H:%M")
+        time: saved_time(@unsaved.updated_at, @conn.assigns.blog)
       )}
     </p>
     <%= link gettext("Discard them"),

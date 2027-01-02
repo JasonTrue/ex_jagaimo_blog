@@ -191,7 +191,7 @@ defmodule ExJagaimoBlog.Blogs do
       |> only_published()
       |> join(:inner, [], current in Post, on: current.id == ^id)
       |> where([post], post.blog_id == ^blog_id)
-      |> select([post], struct(post, [:id, :slug, :title, :publish_at]))
+      |> select([post], struct(post, [:id, :slug, :title, :publish_at, :time_zone]))
       |> limit(1)
 
     older =
@@ -224,7 +224,7 @@ defmodule ExJagaimoBlog.Blogs do
     |> reverse_chronological()
     |> filter_posts_by_blog(blog)
     |> where([post], not is_nil(post.publish_at))
-    |> select([post], struct(post, [:id, :slug, :publish_at, :updated_at]))
+    |> select([post], struct(post, [:id, :slug, :publish_at, :time_zone, :updated_at]))
     |> Repo.all()
   end
 
@@ -294,6 +294,18 @@ defmodule ExJagaimoBlog.Blogs do
       having: count(tag.name) == ^length(tag_names)
   end
 
+  # Part of the date a post shows, which is the one in its own time zone.
+  defmacrop date_part(part, post) do
+    quote do
+      fragment(
+        "date_part(?, (? at time zone 'UTC') at time zone coalesce(?, 'UTC'))::int",
+        unquote(part),
+        unquote(post).publish_at,
+        unquote(post).time_zone
+      )
+    end
+  end
+
   def maybe_filter_post_by_year_month_day(post_query, %{} = ymd) do
     post_query
     |> maybe_filter_post_by_year(Map.get(ymd, :year))
@@ -304,19 +316,19 @@ defmodule ExJagaimoBlog.Blogs do
   def maybe_filter_post_by_year(post_query, nil), do: post_query
 
   def maybe_filter_post_by_year(post_query, year) do
-    from post in post_query, where: fragment("date_part('year', ?)", post.publish_at) == ^year
+    from post in post_query, where: date_part("year", post) == ^year
   end
 
   def maybe_filter_post_by_month(post_query, nil), do: post_query
 
   def maybe_filter_post_by_month(post_query, month) do
-    from post in post_query, where: fragment("date_part('month', ?)", post.publish_at) == ^month
+    from post in post_query, where: date_part("month", post) == ^month
   end
 
   def maybe_filter_post_by_day(post_query, nil), do: post_query
 
   def maybe_filter_post_by_day(post_query, day) do
-    from post in post_query, where: fragment("date_part('day', ?)", post.publish_at) == ^day
+    from post in post_query, where: date_part("day", post) == ^day
   end
 
   @doc """
@@ -326,9 +338,9 @@ defmodule ExJagaimoBlog.Blogs do
   def list_post_years_for_blog(blog) do
     query_posts()
     |> maybe_filter_post_by_blog(blog)
-    |> select([post], fragment("date_part('year', ?)::int", post.publish_at))
+    |> select([post], date_part("year", post))
     |> distinct(true)
-    |> order_by([post], desc: fragment("date_part('year', ?)::int", post.publish_at))
+    |> order_by([post], desc: date_part("year", post))
     |> Repo.all()
   end
 
@@ -392,6 +404,24 @@ defmodule ExJagaimoBlog.Blogs do
     select_post(query, id)
     |> Repo.one!()
   end
+
+  @doc """
+  The one published post on `blog` with this slug, whatever its date, or `nil`.
+  """
+  def get_published_post_by_slug(%Blog{} = blog, slug) do
+    query_posts()
+    |> only_published()
+    |> filter_posts_by_blog(blog)
+    |> where([post], post.slug == ^slug)
+    |> limit(2)
+    |> Repo.all()
+    |> case do
+      [post] -> post
+      _none_or_several -> nil
+    end
+  end
+
+  def get_published_post_by_slug(nil, _slug), do: nil
 
   def maybe_filter_posts_by_blog(query, %Blog{id: blog_id}) do
     from post in query, where: post.blog_id == ^blog_id

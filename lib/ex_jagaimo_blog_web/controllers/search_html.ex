@@ -1,6 +1,8 @@
 defmodule ExJagaimoBlogWeb.SearchHTML do
   use ExJagaimoBlogWeb, :html
 
+  alias ExJagaimoBlog.TimeZones
+
   embed_templates "search_html/*"
 
   @snippet_length 220
@@ -10,8 +12,8 @@ defmodule ExJagaimoBlogWeb.SearchHTML do
   `%Post{}`, since a hit doesn't round-trip through Ecto). `publish_at` is
   stored in the index as a unix timestamp; see `Post.to_search_doc/1`.
   """
-  def search_result_permalink_path(%{"slug" => slug, "publish_at" => publish_at}) do
-    published_at = DateTime.from_unix!(publish_at)
+  def search_result_permalink_path(%{"slug" => slug, "publish_at" => publish_at} = hit) do
+    published_at = publish_at |> DateTime.from_unix!() |> TimeZones.shift(hit["time_zone"])
     "/archive/#{published_at.year}/#{published_at.month}/#{published_at.day}/#{slug}"
   end
 

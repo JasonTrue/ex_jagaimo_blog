@@ -4,7 +4,7 @@ defmodule ExJagaimoBlogWeb.RelatedPostsList do
   """
   use Phoenix.Component
 
-  import ExJagaimoBlogWeb.CommonViewHelpers, only: [permalink_path: 2]
+  import ExJagaimoBlogWeb.CommonViewHelpers, only: [permalink_path: 2, published_time: 2]
 
   attr :posts, :list, required: true
 
@@ -15,7 +15,7 @@ defmodule ExJagaimoBlogWeb.RelatedPostsList do
         <.link href={permalink_path(nil, post)} class="group block pointer-coarse:py-1">
           <span class="group-hover:underline">{post.title}</span>
           <span class="block text-sm text-base-content/70">
-            {Timex.format!(post.publish_at, "{Mfull} {D}, {YYYY}")}
+            {published_time(post, "{Mfull} {D}, {YYYY}")}
           </span>
         </.link>
       </li>

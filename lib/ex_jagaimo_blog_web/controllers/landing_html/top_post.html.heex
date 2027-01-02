@@ -7,7 +7,7 @@
       <%= link @post.user.name, to: ~p"/authors/#{@post.user}", class: "hover:underline" %>
       <.author_links user={@post.user} icons_only />
     </address>
-    &middot; <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
+    &middot; <%= published_time(@post) %>
     <.reading_time story={@post.story} />
   </div>
 

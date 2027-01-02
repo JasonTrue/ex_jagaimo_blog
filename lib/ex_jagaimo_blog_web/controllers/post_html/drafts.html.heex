@@ -11,7 +11,7 @@
             <%= if post.title in [nil, ""], do: gettext("(untitled draft)"), else: post.title %>
           <% end %>
           <div class="text-sm text-base-content/70">
-            <%= gettext("Last saved %{time}", time: Calendar.strftime(post.updated_at, "%Y-%m-%d %H:%M")) %>
+            <%= gettext("Last saved %{time}", time: saved_time(post.updated_at, @conn.assigns.blog)) %>
             &middot; <%= link gettext("Preview"), to: ~p"/posts/#{post}/preview", class: "link" %>
           </div>
         </li>
