@@ -19,6 +19,9 @@ config :ex_jagaimo_blog, Oban,
   repo: ExJagaimoBlog.Repo,
   queues: [images: 5, summaries: 2]
 
+# The AddObanMet migration creates the function Oban Web's job counts use.
+config :oban_met, reporter: [auto_migrate: false]
+
 # We only use Swoosh's Local/Test/SMTP adapters, none of which call out to
 # an email-provider HTTP API, so the api_client (which would need Hackney
 # or Finch as an HTTP client) can be disabled entirely.

@@ -131,6 +131,15 @@ https, unless the request's own host is a localtest deployment (`domain_opts`' `
 e.g. local dev/test running over plain http), in which case the request's own scheme/port are
 kept since there's no TLS available there. See `ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.
 
+## Admin pages
+
+`/admin` links to the site settings and two dashboards. Only users with `is_admin: true` can
+open any of them.
+
+- `/admin/dashboard` -- Phoenix LiveDashboard: metrics, processes, and request logs.
+- `/admin/oban` -- Oban Web: background jobs, which can be retried, cancelled, or deleted there.
+  Opens view-only in readonly mode.
+
 ## AI summaries
 
 Published posts without their own summary can get a social card description written by Claude.

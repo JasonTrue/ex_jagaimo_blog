@@ -4,3 +4,5 @@ ExUnit.start()
 Application.put_env(:phoenix_test, :base_url, ExJagaimoBlogWeb.Endpoint.url())
 
 Ecto.Adapters.SQL.Sandbox.mode(ExJagaimoBlog.Repo, :manual)
+
+{:ok, _} = ExJagaimoBlog.ObanSonarStub.start_link()
