@@ -4,7 +4,20 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   import ExJagaimoBlogWeb.ReadingTimeLabel
   import ExJagaimoBlogWeb.ShareDialog
 
+  alias ExJagaimoBlog.Blogs.PostHistory
+
   embed_templates "post_html/*"
+
+  attr :revision, :map, required: true
+
+  @doc "When a version was written, by whom, and whether it was saved or autosaved."
+  def revision_details(assigns) do
+    ~H"""
+    {Calendar.strftime(@revision.updated_at, "%Y-%m-%d %H:%M")}
+    <span :if={@revision.user}>&middot; {@revision.user.name}</span>
+    <span :if={!@revision.saved}>&middot; {gettext("Autosaved")}</span>
+    """
+  end
 
   @doc """
   Builds the /archive path for the given selected tags, so the date filter

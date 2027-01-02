@@ -141,4 +141,18 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
         autosaved_title(post, text, attempts - 1)
     end
   end
+
+  test "an author can bring back an earlier version", %{conn: conn, post: post} do
+    {:ok, _} =
+      ExJagaimoBlog.Blogs.update_post(post, %{"title" => "Oops", "story" => "<p>Gone</p>"})
+
+    conn
+    |> click("#post-form a", "History")
+    |> assert_has("li", text: "Current version")
+    |> click("main li a", "A post")
+    |> click("a", "Restore this version")
+    |> assert_has("h1", text: "A post")
+
+    assert ExJagaimoBlog.Repo.reload!(post).story == post.story
+  end
 end

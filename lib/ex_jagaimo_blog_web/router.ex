@@ -35,6 +35,9 @@ defmodule ExJagaimoBlogWeb.Router do
     post "/posts/:id/share", PostController, :share
     delete "/posts/:id/share", PostController, :stop_sharing
     get "/drafts/:token", SharedDraftController, :show
+    get "/posts/:id/history", PostController, :history
+    get "/posts/:id/history/:revision_id", PostController, :revision
+    post "/posts/:id/history/:revision_id/restore", PostController, :restore
     patch "/posts/:id/autosave", PostController, :autosave
     put "/posts/:id/unpublish", PostController, :unpublish
     resources "/blogs", BlogController

@@ -168,7 +168,8 @@ defmodule ExJagaimoBlog.Images do
   @doc """
   Enqueues background deletion (see `ExJagaimoBlog.Images.DeleteImageWorker`)
   of every `post_embed` image scoped by `opts` (`post_id: id`) whose
-  `public_url/2` is no longer referenced anywhere in `story_html`.
+  `public_url/2` is no longer referenced anywhere in `story_html`, or in any
+  earlier version of the post.
 
   Meant to be called once a post is actually saved (`PostController`'s
   `create/2`/`update/2`), not on every live edit in the browser -- an
@@ -176,7 +177,9 @@ defmodule ExJagaimoBlog.Images do
   S3 object still backing the post's current, published story.
   """
   def enqueue_removed_post_embeds(%Blog{} = blog, story_html, opts) do
-    case referenced_urls(story_html) do
+    stories = [story_html | ExJagaimoBlog.Blogs.PostHistory.stories(opts[:post_id])]
+
+    case referenced_urls(stories) do
       :unknown ->
         :ok
 
@@ -192,11 +195,16 @@ defmodule ExJagaimoBlog.Images do
   # referenced" rather than "nothing is referenced" -- the latter would
   # delete every embedded image's S3 object on a parse failure, which is
   # far worse than just skipping cleanup for that save.
-  defp referenced_urls(story_html) do
-    case Floki.parse_fragment(story_html) do
-      {:ok, doc} -> doc |> Floki.attribute("img", "src") |> MapSet.new()
-      {:error, _reason} -> :unknown
-    end
+  defp referenced_urls(stories) do
+    Enum.reduce_while(stories, MapSet.new(), fn story_html, urls ->
+      case Floki.parse_fragment(story_html) do
+        {:ok, doc} ->
+          {:cont, doc |> Floki.attribute("img", "src") |> MapSet.new() |> MapSet.union(urls)}
+
+        {:error, _reason} ->
+          {:halt, :unknown}
+      end
+    end)
   end
 
   defp enqueue_delete(%Image{id: id}) do
