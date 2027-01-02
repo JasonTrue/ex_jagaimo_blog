@@ -67,9 +67,21 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
 
     test "keeps only home, the menu and search in view for readers" do
       document = top_bar([])
-      assert buttons(document) == ["site-menu", "site-search"]
+      assert buttons(document) == ["site-search", "site-menu"]
       assert Floki.attribute(document, "nav a[aria-label=Home]", "href") == ["/"]
       assert menu(document, "site-menu") == [{"Archive", "/archive"}, {"Log in", "/users/log-in"}]
+    end
+
+    test "starts with home, and ends with the menu button" do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+
+      for assigns <- [[], [user: user, blog: blog]] do
+        controls = Floki.find(top_bar(assigns), "nav > a, nav > button")
+        assert controls |> List.first() |> Floki.attribute("aria-label") == ["Home"]
+        assert controls |> List.last() |> Floki.attribute("aria-label") == ["Menu"]
+      end
     end
 
     test "has a search box behind the search button" do
@@ -106,7 +118,7 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
       insert(:authorship, user: user, blog: blog)
       document = top_bar(user: user, blog: blog)
 
-      assert buttons(document) == ["site-menu", "site-search", "author-menu"]
+      assert buttons(document) == ["site-search", "author-menu", "site-menu"]
 
       assert menu(document, "author-menu") == [
                {"New post", "/posts/new"},
