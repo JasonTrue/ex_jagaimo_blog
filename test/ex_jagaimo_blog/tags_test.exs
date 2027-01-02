@@ -56,4 +56,26 @@ defmodule ExJagaimoBlog.TagsTest do
       assert Tags.search_tag_names("50%") == ["50% Off"]
     end
   end
+
+  describe "tag cloud sizes" do
+    defp sizes(blog),
+      do: blog |> Tags.list_ranked_tags_by_blog() |> Tags.normalize_tag_sizes() |> Enum.sort()
+
+    test "range from 0 to 10 by how often each tag is used" do
+      blog = insert(:blog)
+      [food, travel] = for name <- ~w(Food Travel), do: insert(:tag, name: name)
+      insert(:post, blog: blog, tags: [food, travel])
+      insert(:post, blog: blog, tags: [travel])
+      assert [{"Food", small}, {"Travel", large}] = sizes(blog)
+      assert {small, large} == {0.0, 10.0}
+    end
+
+    test "are all in the middle when every tag is used equally often" do
+      blog = insert(:blog)
+      insert(:post, blog: blog, tags: [insert(:tag, name: "Food")])
+      assert sizes(blog) == [{"Food", 5.0}]
+      insert(:post, blog: blog, tags: [insert(:tag, name: "Travel")])
+      assert sizes(blog) == [{"Food", 5.0}, {"Travel", 5.0}]
+    end
+  end
 end
