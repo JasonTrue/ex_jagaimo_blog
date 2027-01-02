@@ -33,6 +33,9 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     conn
     |> start()
     |> click("button[aria-label='Insert table']")
+    # The editor takes focus back a frame later. Wait for that, or it can
+    # redirect the text of a later fill_in into the story.
+    |> assert_has(".ProseMirror-focused")
     |> assert_has(".ProseMirror table th", count: 2)
     |> assert_has(".ProseMirror table td", count: 2)
     |> click(".ProseMirror table td:first-child")
@@ -182,6 +185,9 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     # are <th>; row 2 (and any row added later) is a plain <td> row.
     conn
     |> start()
+    # Title first: every table command refocuses the editor a frame later,
+    # which could otherwise redirect this text into the story.
+    |> fill_in("Title", with: "A post with row handle edits")
     |> click("button[aria-label='Insert table']")
     |> click(".ProseMirror table tr:first-child th:first-child")
     |> type(".ProseMirror", "top")
@@ -206,7 +212,6 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> assert_has(".ProseMirror table tr", count: 2)
     |> assert_has(".ProseMirror table tr:first-child th:first-child", text: "top")
     |> assert_has(".ProseMirror table tr:last-child td:first-child", text: "bottom")
-    |> fill_in("Title", with: "A post with row handle edits")
     |> click("button.btn-soft", "Save")
 
     post =

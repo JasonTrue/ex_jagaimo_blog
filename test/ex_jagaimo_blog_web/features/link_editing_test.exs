@@ -42,6 +42,8 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> click("button[aria-label='Insert link']")
     |> fill_in("Link URL", with: "https://example.com")
     |> click("button[aria-label='Save link']")
+    # The editor takes focus back a frame later. Wait for that, or it can
+    # redirect the text of a later fill_in into the story.
     |> assert_has(".ProseMirror-focused")
     |> assert_has("a[href='https://example.com']", text: "Check out this amazing site.")
     # Re-opening the same link (cursor still inside it after saving) shows
