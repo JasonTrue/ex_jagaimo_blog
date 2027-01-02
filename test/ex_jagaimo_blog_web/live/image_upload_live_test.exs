@@ -853,7 +853,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
       render_upload(upload, "one.png")
 
       assert [image] = Images.list_images_for(blog.id, type: "post_embed")
-      assert_push_event(view, "image-ready", %{url: url, alt: ""})
+      assert_push_event(view, "image-ready", %{url: url, alt: "", order: order})
+      assert is_integer(order)
       assert url == "https://cdn.example.com/#{image.s3_key}"
     end
   end

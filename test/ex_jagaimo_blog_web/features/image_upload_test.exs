@@ -285,6 +285,105 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> assert_has("img.image-plus-img", timeout: 10_000)
   end
 
+  # Checks the editor's images, in order, by the file each came from.
+  defp assert_editor_images(conn, names) do
+    conn
+    |> assert_has("img.image-plus-img", count: length(names), timeout: 10_000)
+    |> evaluate(
+      """
+      [...document.querySelectorAll(".ProseMirror img.image-plus-img")]
+        .map(img => window.uploadedNames[new URL(img.src).pathname.split("/").pop()])
+      """,
+      &assert(&1 == names)
+    )
+  end
+
+  # Records which file went to which key. Holds back files whose name is in
+  # `slow`, so that later files finish first.
+  defp track_uploads(conn, slow \\ []) do
+    evaluate(conn, """
+    (() => {
+      window.uploadedNames = {}
+      const {open, send} = XMLHttpRequest.prototype
+      XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        this.uploadKey = new URL(url, location).pathname.split("/").pop()
+        return open.call(this, method, url, ...rest)
+      }
+      XMLHttpRequest.prototype.send = function(file) {
+        if (!(file instanceof File)) return send.call(this, file)
+        window.uploadedNames[this.uploadKey] = file.name
+        setTimeout(() => send.call(this, file), #{Jason.encode!(slow)}.includes(file.name) ? 1000 : 0)
+      }
+    })()
+    """)
+  end
+
+  defp open_editor(conn) do
+    {_blog, url, conn} = new_post_page(conn)
+
+    conn
+    |> visit(url)
+    |> assert_has("body[data-post-embed-upload-ready]")
+  end
+
+  test "images picked one after another all stay in the editor", %{conn: conn} do
+    conn
+    |> open_editor()
+    |> track_uploads()
+    |> upload("Upload post_embed", @one)
+    |> assert_editor_images(["one.png"])
+    |> upload("Upload post_embed", @two)
+    |> assert_editor_images(["one.png", "two.png"])
+  end
+
+  test "images picked together keep their order, even if a later one finishes first", %{
+    conn: conn
+  } do
+    conn
+    |> open_editor()
+    |> track_uploads(["one.png"])
+    |> PhoenixTest.Playwright.upload(nil, "Upload post_embed", [@one, @two], exact: true)
+    |> assert_editor_images(["one.png", "two.png"])
+  end
+
+  test "images pasted one after another all stay in the editor", %{conn: conn} do
+    paste = fn conn, name ->
+      evaluate(conn, """
+      (() => {
+        const data = new DataTransfer()
+        data.items.add(new File(["x"], "#{name}", {type: "image/png"}))
+        document.querySelector(".ProseMirror").dispatchEvent(
+          new ClipboardEvent("paste", {clipboardData: data, bubbles: true, cancelable: true})
+        )
+      })()
+      """)
+    end
+
+    conn
+    |> open_editor()
+    |> track_uploads()
+    |> paste.("one.png")
+    |> assert_editor_images(["one.png"])
+    |> paste.("two.png")
+    |> assert_editor_images(["one.png", "two.png"])
+  end
+
+  test "picking an image while another is deliberately selected replaces it", %{conn: conn} do
+    conn
+    |> open_editor()
+    |> track_uploads()
+    |> upload("Upload post_embed", @one)
+    |> assert_editor_images(["one.png"])
+    |> click(".ProseMirror > p")
+    |> type(".ProseMirror > p", "Some text")
+    |> click("img.image-plus-img")
+    |> assert_has(".ProseMirror-selectednode")
+    |> upload("Upload post_embed", @two)
+    |> assert_has("img.image-plus-img[src*='amazonaws']", timeout: 10_000)
+    |> evaluate("new Promise(resolve => setTimeout(resolve, 1000))")
+    |> assert_editor_images(["two.png"])
+  end
+
   test "activating a favicon in the browser deactivates the previously active one", %{
     conn: conn
   } do

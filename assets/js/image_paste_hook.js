@@ -94,8 +94,8 @@ const ImagePaste = {
     // code elsewhere on the page (e.g. tiptap_editor.js, a separate
     // LiveView process from this one) can react to it without needing its
     // own phx-hook.
-    this.handleEvent("image-ready", ({url, alt}) => {
-      this.el.dispatchEvent(new CustomEvent("image-ready", { detail: { url, alt }, bubbles: true }))
+    this.handleEvent("image-ready", detail => {
+      this.el.dispatchEvent(new CustomEvent("image-ready", { detail, bubbles: true }))
     })
 
     this.uploadHeldFiles()
