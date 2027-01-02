@@ -12,6 +12,7 @@ defmodule ExJagaimoBlogWeb.ManifestController do
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlogWeb.CommonViewHelpers
 
+  import ExJagaimoBlogWeb.CacheHeaders
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
   plug :put_blog_assign
@@ -26,6 +27,7 @@ defmodule ExJagaimoBlogWeb.ManifestController do
     }
 
     conn
+    |> cache_publicly()
     |> put_resp_content_type("application/manifest+json")
     |> send_resp(200, Jason.encode!(manifest))
   end

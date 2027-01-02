@@ -37,6 +37,10 @@ defmodule ExJagaimoBlogWeb.Endpoint do
       timeout: 15_000
   end
 
+  # Files requested without a version in their address. In development that
+  # includes the stylesheet and scripts, so browsers must keep checking them.
+  @unversioned_cache_control if code_reloading?, do: "public", else: "public, max-age=86400"
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # You should set gzip to true if you are running phx.digest
@@ -45,6 +49,7 @@ defmodule ExJagaimoBlogWeb.Endpoint do
     at: "/",
     from: :ex_jagaimo_blog,
     gzip: false,
+    cache_control_for_etags: @unversioned_cache_control,
     only: ~w(css fonts images js favicon.ico)
 
   # Code reloading can be explicitly enabled under the

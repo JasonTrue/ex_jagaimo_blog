@@ -7,6 +7,7 @@ defmodule ExJagaimoBlogWeb.SearchEngineController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
 
+  import ExJagaimoBlogWeb.CacheHeaders
   import ExJagaimoBlogWeb.CommonViewHelpers
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
@@ -21,6 +22,7 @@ defmodule ExJagaimoBlogWeb.SearchEngineController do
           do: {absolute_url(conn, ~p"/authors/#{id}"), nil}
 
     conn
+    |> cache_publicly()
     |> put_resp_content_type("application/xml")
     |> send_resp(200, [
       ~s(<?xml version="1.0" encoding="UTF-8"?>\n),
@@ -36,10 +38,9 @@ defmodule ExJagaimoBlogWeb.SearchEngineController do
     sitemap =
       if conn.assigns[:blog], do: "\nSitemap: #{absolute_url(conn, ~p"/sitemap.xml")}\n", else: ""
 
-    text(
-      conn,
-      "User-agent: *\nDisallow: /admin\nDisallow: /search\nDisallow: /users/\n" <> sitemap
-    )
+    conn
+    |> cache_publicly()
+    |> text("User-agent: *\nDisallow: /admin\nDisallow: /search\nDisallow: /users/\n" <> sitemap)
   end
 
   defp sitemap_entry({url, updated_at}) do
