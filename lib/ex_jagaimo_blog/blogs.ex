@@ -119,10 +119,13 @@ defmodule ExJagaimoBlog.Blogs do
 
   @doc "Whether readers of the blog can come across an embedded YouTube video."
   def has_youtube_videos?(%Blog{id: id}) do
-    Repo.exists?(
-      from p in Post,
-        where: p.blog_id == ^id and p.status == "published" and p.has_youtube_video
-    ) || Repo.exists?(from p in Page, where: p.blog_id == ^id and p.published and p.has_youtube_video)
+    posts = from p in Post, where: p.blog_id == ^id and p.status == "published"
+    pages = from p in Page, where: p.blog_id == ^id and p.published
+
+    authors =
+      from u in User, join: a in Authorship, on: a.user_id == u.id, where: a.blog_id == ^id
+
+    Enum.any?([posts, pages, authors], &Repo.exists?(where(&1, [item], item.has_youtube_video)))
   end
 
   @doc "The posts pinned to the blog's landing page, most recently pinned first."

@@ -1,7 +1,7 @@
 defmodule ExJagaimoBlog.YoutubeVideos do
   @moduledoc """
-  Keeps track of which posts and pages contain a YouTube player, so that
-  finding out doesn't mean searching all of their text.
+  Keeps track of which posts, pages and author biographies contain a YouTube
+  player, so that finding out doesn't mean searching all of their text.
   """
   import Ecto.Changeset
 

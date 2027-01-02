@@ -1,6 +1,7 @@
 defmodule ExJagaimoBlog.YoutubeVideosTest do
   use ExJagaimoBlog.DataCase, async: true
 
+  alias ExJagaimoBlog.Accounts
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Pages
 
@@ -50,5 +51,22 @@ defmodule ExJagaimoBlog.YoutubeVideosTest do
 
     {:ok, _} = Blogs.update_post(insert(:post, blog: blog), %{"story" => @video})
     assert Blogs.has_youtube_videos?(blog)
+  end
+
+  test "or if one of its authors has one in their biography" do
+    blog = insert(:blog)
+    [author, other] = insert_pair(:user)
+    insert(:authorship, blog: blog, user: author)
+    insert(:authorship, blog: insert(:blog), user: other)
+
+    {:ok, other} = Accounts.update_user_bio(other, %{"bio" => @video})
+    assert other.has_youtube_video
+    refute Blogs.has_youtube_videos?(blog)
+
+    {:ok, author} = Accounts.update_user_bio(author, %{"bio" => @video})
+    assert Blogs.has_youtube_videos?(blog)
+
+    {:ok, _} = Accounts.update_user_bio(author, %{"bio" => ""})
+    refute Blogs.has_youtube_videos?(blog)
   end
 end
