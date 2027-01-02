@@ -1,4 +1,5 @@
 import { Editor, StarterKit, ImagePlus as BaseImagePlus, TableKit, moveTableRow, moveTableColumn } from "../vendor/tiptap"
+import { YoutubeVideo, buildVideoButton, pasteYoutubeVideo } from "./youtube_video"
 
 // tiptap-image-plus's image node is block-level, and ProseMirror's mark
 // commands (addMark/setMark, which the "link" mark's setLink/toggleLink
@@ -1082,7 +1083,7 @@ function buildLinkEditor(editor) {
 
 function buildToolbar(editor, groups) {
   const toolbar = document.createElement("div")
-  toolbar.className = "flex flex-wrap gap-2 bg-base-200 rounded-box p-2 mb-2"
+  toolbar.className = "relative flex flex-wrap gap-2 bg-base-200 rounded-box p-2 mb-2"
 
   groups.forEach(actions => {
     const group = document.createElement("div")
@@ -1153,16 +1154,17 @@ export function mountEditor(mountEl) {
     extensions: [
       StarterKit.configure({link: {openOnClick: false}}),
       ImagePlus,
-      TableKit.configure({table: {resizable: false}})
+      TableKit.configure({table: {resizable: false}}),
+      YoutubeVideo
     ],
     content: hiddenInput.value,
     editorProps: {
       attributes: {
         class: "prose max-w-none dark:prose-invert whitespace-pre-wrap border border-base-300 rounded-box p-3 min-h-48 focus:outline-none"
       },
-      handlePaste: !imageUpload ? undefined : (_view, event) => {
-        const file = imageFileFrom(event.clipboardData)
-        if (!file) return false
+      handlePaste: (_view, event) => {
+        const file = imageUpload && imageFileFrom(event.clipboardData)
+        if (!file) return pasteYoutubeVideo(editor, event.clipboardData)
         event.preventDefault()
         feedImageUpload(file)
         return true
@@ -1184,6 +1186,7 @@ export function mountEditor(mountEl) {
   const groups = imageUpload ? [...TOOLBAR_GROUPS, insertImageToolbarGroup()] : TOOLBAR_GROUPS
   const toolbar = buildToolbar(editor, groups)
   toolbar.appendChild(buildLinkEditor(editor))
+  toolbar.appendChild(buildVideoButton(editor))
   mountEl.insertBefore(toolbar, content)
   buildAltTextEditor(editor, content)
   content.appendChild(buildTableMenu(editor, content))

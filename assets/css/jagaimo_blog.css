@@ -4,6 +4,13 @@
    editorProps.attributes.class in assets/js/post_editor.js. */
 .post { padding-top: 1em; }
 
+[data-youtube-video] { margin-block: 1.25em; }
+[data-youtube-video] iframe { width: 100%; aspect-ratio: 16 / 9; }
+
+/* While editing, a click selects the video instead of playing it. */
+.ProseMirror [data-youtube-video] iframe { pointer-events: none; }
+.ProseMirror [data-youtube-video].ProseMirror-selectednode { outline: 3px solid var(--color-info); }
+
 /* The TipTap editor mounted by assets/js/post_editor.js on
    [data-tiptap-editor] is styled entirely with Tailwind/daisyUI utility
    classes applied directly in that file, so no custom CSS is needed here. */
