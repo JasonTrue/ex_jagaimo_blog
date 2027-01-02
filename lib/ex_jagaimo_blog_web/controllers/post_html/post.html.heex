@@ -15,6 +15,10 @@
     <%= if assigns[:draft],
       do: gettext("Not published yet"),
       else: Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}") %>
+    <% minutes = ReadingTime.minutes(@post.story) %>
+    <span :if={minutes}>
+      &middot; {ngettext("%{count} min read", "%{count} min read", minutes)}
+    </span>
   </div>
   <article class="post prose max-w-none dark:prose-invert">
     <%= story_html(@post.story, lazy_first: assigns[:lazy_first_image] || false) %>
@@ -32,6 +36,19 @@
       <% end %>
     </div>
   </footer>
+  <p :if={!assigns[:draft] && !assigns[:in_list]} class="pt-6">
+    <button
+      type="button"
+      hidden
+      data-share-url={permalink_url(@conn, @post)}
+      data-share-title={@post.title}
+      data-share-copied={gettext("Link copied")}
+      class="btn btn-sm"
+    >
+      <span class="hero-arrow-up-on-square size-4" aria-hidden="true"></span>
+      <span data-share-label aria-live="polite">{gettext("Share")}</span>
+    </button>
+  </p>
   <%= if !assigns[:draft] && can_manage_posts?(@conn) do %>
     <p class="pt-4 space-x-2">
       <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>

@@ -1,6 +1,8 @@
 defmodule ExJagaimoBlogWeb.PostHTML do
   use ExJagaimoBlogWeb, :html
 
+  alias ExJagaimoBlog.ReadingTime
+
   embed_templates "post_html/*"
 
   @doc """

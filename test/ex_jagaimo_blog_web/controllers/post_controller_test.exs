@@ -498,6 +498,38 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "reading time and sharing" do
+    setup %{conn: conn} do
+      blog = insert(:blog, host: "blog.example.com")
+      story = "<p>" <> String.duplicate("soup ", 700) <> "</p>"
+
+      insert(:post,
+        blog: blog,
+        story: story,
+        slug: "soup",
+        publish_at: ~U[2010-04-27 10:00:00Z]
+      )
+
+      %{conn: %{conn | host: blog.host}}
+    end
+
+    test "a post shows how long it takes to read, and can be shared", %{conn: conn} do
+      html = conn |> get("/archive/2010/4/27/soup") |> html_response(200)
+      assert html =~ "3 min read"
+
+      assert [button] = html |> Floki.parse_document!() |> Floki.find("button[data-share-url]")
+
+      assert Floki.attribute(button, "data-share-url") ==
+               ["https://blog.example.com/archive/2010/4/27/soup"]
+    end
+
+    test "lists of posts show the reading time, without a share button for each", %{conn: conn} do
+      html = conn |> get("/archive") |> html_response(200)
+      assert html =~ "3 min read"
+      refute html =~ "data-share-url"
+    end
+  end
+
   describe "previewing a draft" do
     setup %{conn: conn} do
       user = ExJagaimoBlog.AccountsFixtures.user_fixture()

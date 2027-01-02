@@ -7,6 +7,7 @@ import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import S3Uploader from "./s3_uploader"
 import ImagePaste from "./image_paste_hook"
+import "./share"
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 let liveSocket = new LiveSocket("/live", Socket, {
