@@ -3,6 +3,8 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
 
   alias ExJagaimoBlog.Summaries.Claude
 
+  @post %{title: "Title", text: "Body"}
+
   defp respond(status, body) do
     test_pid = self()
 
@@ -29,7 +31,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
 
   test "anthropic: calls the Claude API directly with the api key" do
     assert {:ok, "A summary."} =
-             Claude.summarize("anthropic", "Title", "Body", 130, success("A summary."))
+             Claude.summarize("anthropic", @post, 130, success("A summary."))
 
     assert_received {:request, request}
 
@@ -42,7 +44,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
 
   test "aws: calls Claude Platform on AWS, SigV4-signed and scoped to the workspace" do
     assert {:ok, "A summary."} =
-             Claude.summarize("aws", "Title", "Body", 130, success("A summary."))
+             Claude.summarize("aws", @post, 130, success("A summary."))
 
     assert_received {:request, request}
     assert request.host == "aws-external-anthropic.us-west-2.api.aws"
@@ -58,7 +60,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
   test "both providers send the same request body" do
     bodies =
       for provider <- ~w(anthropic aws) do
-        Claude.summarize(provider, "じゃがいも", "本文", 130, success("要約"))
+        Claude.summarize(provider, %{title: "じゃがいも", text: "本文"}, 130, success("要約"))
         assert_received {:request, request}
         Jason.decode!(request.body)
       end
@@ -71,26 +73,54 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
     assert content =~ "at most 130 characters"
   end
 
+  defp sent_body(post) do
+    Claude.summarize("anthropic", post, 130, success("ok"))
+    assert_received {:request, request}
+    Jason.decode!(request.body)
+  end
+
+  test "asks for the author's own voice and says who they are" do
+    author = %{author_name: "Potato Fan", author_bio: "I grow potatoes."}
+    body = sent_body(Map.merge(@post, author))
+
+    assert body["system"] =~ "first person"
+    assert [%{"content" => content}] = body["messages"]
+    assert content =~ "<author_name>Potato Fan</author_name>"
+    assert content =~ "<author_biography>\nI grow potatoes.\n</author_biography>"
+  end
+
+  test "leaves out author details that are missing" do
+    assert [%{"content" => content}] =
+             sent_body(Map.merge(@post, %{author_name: "Potato Fan", author_bio: nil}))[
+               "messages"
+             ]
+
+    assert content =~ "Potato Fan"
+    refute content =~ "author_biography"
+
+    assert [%{"content" => content}] = sent_body(@post)["messages"]
+    refute content =~ "author_"
+  end
+
   test "temporary failures can be retried" do
     for status <- [408, 429, 500, 529] do
       assert {:error, {:retry, _}} =
                Claude.summarize(
                  "anthropic",
-                 "T",
-                 "B",
+                 @post,
                  130,
                  respond(status, error("overloaded_error"))
                )
     end
 
     failing = fn _request, _finch, _opts -> {:error, %Mint.TransportError{reason: :timeout}} end
-    assert {:error, {:retry, _}} = Claude.summarize("anthropic", "T", "B", 130, failing)
+    assert {:error, {:retry, _}} = Claude.summarize("anthropic", @post, 130, failing)
   end
 
   test "a rejected request is permanent and says why" do
     for status <- [400, 401, 403] do
       assert {:error, {:permanent, reason}} =
-               Claude.summarize("aws", "T", "B", 130, respond(status, error("permission_error")))
+               Claude.summarize("aws", @post, 130, respond(status, error("permission_error")))
 
       assert reason =~ "permission_error"
       assert reason =~ "some detail"
@@ -102,7 +132,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
       {:ok, %Finch.Response{status: 403, body: "<html>Forbidden</html>"}}
     end
 
-    assert {:error, {:permanent, "HTTP 403"}} = Claude.summarize("aws", "T", "B", 130, html)
+    assert {:error, {:permanent, "HTTP 403"}} = Claude.summarize("aws", @post, 130, html)
   end
 
   test "a refused, truncated or empty response is not used as a summary" do
@@ -115,7 +145,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
           %{"stop_reason" => "end_turn", "content" => []}
         ] do
       assert {:error, {:permanent, _}} =
-               Claude.summarize("anthropic", "T", "B", 130, respond(200, body))
+               Claude.summarize("anthropic", @post, 130, respond(200, body))
     end
   end
 end

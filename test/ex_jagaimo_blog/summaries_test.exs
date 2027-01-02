@@ -98,6 +98,24 @@ defmodule ExJagaimoBlog.SummariesTest do
       end
     end
 
+    test "sends the author's name and biography as plain text, but not their email" do
+      use_provider("anthropic")
+      test_pid = self()
+      user = insert(:user, name: "Potato Fan", bio: "<p>I grow <em>potatoes</em>.</p>")
+
+      Process.put(:claude_request_fn, fn request, _finch, _opts ->
+        send(test_pid, {:body, request.body})
+        {:error, :stop_here}
+      end)
+
+      run(insert(:post, user: user))
+
+      assert_received {:body, body}
+      assert body =~ "Potato Fan"
+      assert body =~ "I grow potatoes."
+      refute body =~ user.email
+    end
+
     test "stores the summary for the card without touching the manual field" do
       use_provider("anthropic")
       stub_claude("An AI\n summary.")

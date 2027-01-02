@@ -145,7 +145,8 @@ without a restart:
 
 A provider can only be selected once its variables are set. Summaries are generated in the
 background when a post is saved or published, never for autosaves, and only when its title or
-text has changed. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
+text has changed. They're written in the author's voice, so the author's name and biography are
+sent along with the post. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
 
 ## Image uploads
 

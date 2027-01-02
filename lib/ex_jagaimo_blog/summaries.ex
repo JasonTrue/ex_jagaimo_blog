@@ -58,12 +58,19 @@ defmodule ExJagaimoBlog.Summaries do
 
   # Claude only aims for a length, so ask once more for less if it overshoots.
   defp request_summary(provider, post) do
-    story = SocialCards.plain_text(post.story)
+    author = Repo.preload(post, :user).user
 
-    with {:ok, text} <- Claude.summarize(provider, post.title, story, 130) do
+    details = %{
+      title: post.title,
+      text: SocialCards.plain_text(post.story),
+      author_name: author && author.name,
+      author_bio: author && SocialCards.plain_text(author.bio)
+    }
+
+    with {:ok, text} <- Claude.summarize(provider, details, 130) do
       if SocialCards.fits?(text),
         do: {:ok, text},
-        else: Claude.summarize(provider, post.title, story, 80)
+        else: Claude.summarize(provider, details, 80)
     end
   end
 
