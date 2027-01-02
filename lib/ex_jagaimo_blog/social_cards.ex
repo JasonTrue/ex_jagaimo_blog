@@ -15,18 +15,13 @@ defmodule ExJagaimoBlog.SocialCards do
   the story.
   """
   def description_for(%Post{} = post) do
-    cond do
-      post.summary not in [nil, ""] -> post.summary
-      current_generated_summary?(post) -> post.generated_summary
-      true -> generate_summary(post)
-    end
+    presence(post.summary) || current_generated_summary(post) || generate_summary(post)
   end
 
-  defp current_generated_summary?(%Post{generated_summary: summary}) when summary in [nil, ""],
-    do: false
-
-  defp current_generated_summary?(post),
-    do: post.generated_summary_digest == content_digest(post)
+  @doc "The AI-generated summary, or `nil` if there's none for the post's current title and story."
+  def current_generated_summary(%Post{} = post) do
+    if post.generated_summary_digest == content_digest(post), do: presence(post.generated_summary)
+  end
 
   @doc "Identifies the title and story a generated summary was made from."
   def content_digest(%Post{title: title, story: story}) do
@@ -66,6 +61,26 @@ defmodule ExJagaimoBlog.SocialCards do
   end
 
   @doc """
+  As many complete sentences from the start of `text` as fit a card's
+  description, or `nil` if not even the first one does.
+  """
+  def fit_sentences(text) do
+    text = collapse_whitespace(text)
+
+    if String.length(text) <= @summary_max_length do
+      text
+    else
+      case Regex.run(~r/^.*(?:[.!?](?=\s)|[。！？])/u, String.slice(text, 0, @summary_max_length)) do
+        [sentences] -> sentences
+        nil -> nil
+      end
+    end
+  end
+
+  @doc "Whether `text` fits a card's description without being cut."
+  def fits?(text), do: text |> collapse_whitespace() |> String.length() <= @summary_max_length
+
+  @doc """
   The first embedded image's `src` url in `post.story`, to use as the
   card's representative image -- `nil` if `story` has no `<img>` with a
   non-blank `src` at all.
@@ -87,7 +102,7 @@ defmodule ExJagaimoBlog.SocialCards do
 
   defp collapse_whitespace(text), do: text |> String.trim() |> String.replace(~r/\s+/, " ")
 
-  defp presence(""), do: nil
+  defp presence(blank) when blank in [nil, ""], do: nil
   defp presence(text), do: text
 
   defp truncate_at_word_boundary(text, max_length) do

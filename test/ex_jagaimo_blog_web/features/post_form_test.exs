@@ -1,0 +1,94 @@
+defmodule ExJagaimoBlogWeb.Features.PostFormTest do
+  @moduledoc """
+  Real-browser tests for the post form's own script (`post_editor.js`):
+  copying the AI summary into the Summary box, the unsaved-changes warning,
+  and autosave.
+  """
+  use ExJagaimoBlogWeb.FeatureCase, async: true
+
+  alias ExJagaimoBlog.SocialCards
+
+  setup %{conn: conn} do
+    user = insert(:user)
+    blog = insert(:blog, host: "post-embed-test.example.com")
+    insert(:authorship, user: user, blog: blog)
+    post = insert(:post, blog: blog, user: user, slug: "a-post", title: "A post")
+
+    post
+    |> Ecto.Changeset.change(
+      generated_summary: "An AI summary.",
+      generated_summary_digest: SocialCards.content_digest(post)
+    )
+    |> ExJagaimoBlog.Repo.update!()
+
+    host = "#{blog.host}.localtest.me"
+    token = ExJagaimoBlog.Accounts.generate_user_session_token(user)
+
+    conn =
+      PhoenixTest.Playwright.add_session_cookie(
+        conn,
+        [value: %{user_token: token}, domain: host, path: "/"],
+        ExJagaimoBlogWeb.Endpoint.session_options()
+      )
+
+    %{conn: visit(conn, "http://#{host}:4002/posts/#{post.slug}/edit"), post: post}
+  end
+
+  test "an author can start from the AI summary and make it their own", %{conn: conn, post: post} do
+    conn
+    |> assert_has("#generated-summary", text: "An AI summary.")
+    |> click("#generated-summary button", "Use this text")
+    |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
+
+    assert ExJagaimoBlog.Blogs.get_post!(post.id).summary == "An AI summary."
+  end
+
+  test "leaving with an unsaved summary shows the warning", %{conn: conn} do
+    conn
+    |> refute_has("#unsaved-changes-modal[open]")
+    |> click("#generated-summary button", "Use this text")
+    |> click("a", "Back")
+    |> assert_has("#unsaved-changes-modal[open]")
+    |> click("#unsaved-changes-modal button", "Continue editing")
+    |> refute_has("#unsaved-changes-modal[open]")
+    |> assert_has("#post-form")
+  end
+
+  test "leaving with an unsaved title or tag shows the warning", %{conn: conn} do
+    conn
+    |> fill_in("Title", with: "Changed")
+    |> click("a", "Back")
+    |> assert_has("#unsaved-changes-modal[open]")
+    |> click("#unsaved-changes-modal button", "Continue editing")
+    |> fill_in("Title", with: "A post")
+    |> fill_in("Add a tag", with: "Food")
+    |> press("#tag-editor-input", "Enter")
+    |> assert_has(".badge-warning", text: "Food")
+    |> click("a", "Back")
+    |> assert_has("#unsaved-changes-modal[open]")
+  end
+
+  test "autosaving an edit to the story keeps the title", %{conn: conn, post: post} do
+    type(conn, ".ProseMirror", "Added text. ")
+
+    assert autosaved_title(post, "Added text.") == "A post"
+  end
+
+  # Autosave is debounced and leaves nothing on the page to wait for.
+  defp autosaved_title(post, text, attempts \\ 100) do
+    saved = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
+
+    cond do
+      saved.story =~ text ->
+        saved.title
+
+      attempts == 0 ->
+        flunk("the story was never autosaved")
+
+      true ->
+        Process.sleep(100)
+        autosaved_title(post, text, attempts - 1)
+    end
+  end
+end

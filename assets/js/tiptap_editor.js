@@ -1155,7 +1155,7 @@ export function mountEditor(mountEl) {
   }
 
   const form = mountEl.closest("form")
-  const titleInput = form?.querySelector("#post_title")
+  const titleInput = form?.elements["post[title]"]
   let autosaveTimer = null
   let lastAutosaved = {title: titleInput?.value, story: hiddenInput.value}
 
@@ -1166,7 +1166,7 @@ export function mountEditor(mountEl) {
   }
 
   function autosave() {
-    const title = titleInput?.value ?? ""
+    const title = titleInput?.value
     const story = hiddenInput.value
     if (title === lastAutosaved.title && story === lastAutosaved.story) return
     lastAutosaved = {title, story}

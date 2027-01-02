@@ -28,6 +28,25 @@ defmodule ExJagaimoBlog.SummariesTest do
     end)
   end
 
+  defp stub_claude_replies(replies) do
+    test_pid = self()
+    {:ok, agent} = Agent.start_link(fn -> replies end)
+
+    Process.put(:claude_request_fn, fn request, _finch, _opts ->
+      send(test_pid, {:claude_called, request.host})
+      text = Agent.get_and_update(agent, fn [next | rest] -> {next, rest} end)
+
+      body = %{"stop_reason" => "end_turn", "content" => [%{"type" => "text", "text" => text}]}
+      {:ok, %Finch.Response{status: 200, body: Jason.encode!(body)}}
+    end)
+  end
+
+  defp generated_description do
+    post = insert(:post)
+    assert :ok = run(post)
+    SocialCards.description_for(Blogs.get_post!(post.id))
+  end
+
   defp run(post), do: perform_job(GenerateSummaryWorker, %{post_id: post.id})
 
   describe "saving a post" do
@@ -90,12 +109,30 @@ defmodule ExJagaimoBlog.SummariesTest do
       assert SocialCards.description_for(post) == "An AI summary."
     end
 
-    test "limits an overlong summary" do
+    test "asks again for a shorter summary when one is too long" do
       use_provider("anthropic")
-      stub_claude(String.duplicate("word ", 100))
-      post = insert(:post)
-      assert :ok = run(post)
-      assert String.length(SocialCards.description_for(Blogs.get_post!(post.id))) <= 161
+      stub_claude_replies([String.duplicate("word ", 40), "A short summary."])
+      assert generated_description() == "A short summary."
+      assert_received {:claude_called, _}
+      assert_received {:claude_called, _}
+      refute_received {:claude_called, _}
+    end
+
+    test "ends a summary that stays too long at a complete sentence" do
+      use_provider("anthropic")
+      sentence = "This sentence is the part that fits on the card."
+      long = sentence <> " " <> String.duplicate("word ", 40)
+      stub_claude_replies([long, long])
+      assert generated_description() == sentence
+    end
+
+    test "cuts a summary short only when it has no complete sentence that fits" do
+      use_provider("anthropic")
+      long = String.duplicate("word ", 40)
+      stub_claude_replies([long, long])
+      description = generated_description()
+      assert String.length(description) <= 161
+      assert description =~ "…"
     end
 
     test "makes no request when switched off, deleted or manually summarized meanwhile" do

@@ -544,6 +544,28 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ "A manual summary"
     end
 
+    test "shows the AI summary in the edit form only while it matches the post", %{
+      conn: conn,
+      post: post
+    } do
+      refute html_response(get(conn, ~p"/posts/#{post}/edit"), 200) =~ "generated-summary"
+
+      post =
+        post
+        |> Ecto.Changeset.change(
+          generated_summary: "An AI summary",
+          generated_summary_digest: ExJagaimoBlog.SocialCards.content_digest(post)
+        )
+        |> ExJagaimoBlog.Repo.update!()
+
+      html = html_response(get(conn, ~p"/posts/#{post}/edit"), 200)
+      assert html =~ "generated-summary"
+      assert html =~ "An AI summary"
+
+      {:ok, post} = ExJagaimoBlog.Blogs.autosave_post(post, %{"title" => "Changed"})
+      refute html_response(get(conn, ~p"/posts/#{post}/edit"), 200) =~ "An AI summary"
+    end
+
     test "updates the post's summary", %{conn: conn, post: post} do
       conn = put(conn, ~p"/posts/#{post}", post: %{"summary" => "A new manual summary"})
       assert redirected_to(conn) == ~p"/posts/#{post}"
