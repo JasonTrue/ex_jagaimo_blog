@@ -1,8 +1,6 @@
 defmodule ExJagaimoBlog.Blogs.PostHistoryWorker do
   @moduledoc """
-  Tidies the history of posts nobody has changed for a while. Runs daily in
-  production only (see `config/prod.exs`): a development database can name the
-  live site's image storage.
+  Tidies the history of posts nobody has changed for a while. Runs daily.
   """
   use Oban.Worker, queue: :images, max_attempts: 3
 

@@ -20,11 +20,6 @@ config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,
   # blog hosts.
   check_origin: {ExJagaimoBlogWeb.Helpers.BlogHelper, :valid_origin?, []}
 
-config :ex_jagaimo_blog, Oban,
-  plugins: [
-    {Oban.Plugins.Cron, crontab: [{"@daily", ExJagaimoBlog.Blogs.PostHistoryWorker}]}
-  ]
-
 # Do not print debug messages in production
 config :logger, level: :info
 
