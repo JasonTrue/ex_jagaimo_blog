@@ -2,6 +2,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   use ExJagaimoBlogWeb, :controller
 
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Comments
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.RelatedPosts
@@ -122,8 +123,15 @@ defmodule ExJagaimoBlogWeb.PostController do
       older_post: older_post,
       newer_post: newer_post,
       related_posts: RelatedPosts.list(post),
+      comments: comments_for(conn, post),
       title: post.title
     )
+  end
+
+  defp comments_for(conn, post) do
+    if ExJagaimoBlogWeb.CommonViewHelpers.can_manage_posts?(conn),
+      do: Comments.list_all(post),
+      else: Comments.list_approved(post)
   end
 
   def feed(conn, _params) do

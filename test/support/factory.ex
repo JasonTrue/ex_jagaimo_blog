@@ -61,6 +61,16 @@ defmodule ExJagaimoBlog.Factory do
     }
   end
 
+  def comment_factory do
+    %ExJagaimoBlog.Comments.Comment{
+      commentable_type: "Post",
+      commentable_id: 0,
+      visitor_name: "A reader",
+      comment: "<p>Nice post.</p>",
+      status: "approved"
+    }
+  end
+
   def html_story do
     Faker.Lorem.paragraphs()
     |> Enum.map_join("\n\n", fn p -> "<p>#{p}</p>" end)

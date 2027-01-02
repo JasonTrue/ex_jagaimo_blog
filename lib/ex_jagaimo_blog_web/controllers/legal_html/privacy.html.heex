@@ -28,6 +28,13 @@
     <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
   </p>
 
+  <p :if={@has_comments}>
+    {dgettext(
+      "legal",
+      "Some posts show comments left by readers in the past, with the name each reader gave. You can ask us to remove yours."
+    )}
+  </p>
+
   <h2>{dgettext("legal", "How we use your data, and our legal basis for doing so")}</h2>
   <p>
     {dgettext(
