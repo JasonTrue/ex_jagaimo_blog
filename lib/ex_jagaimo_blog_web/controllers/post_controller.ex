@@ -197,10 +197,16 @@ defmodule ExJagaimoBlogWeb.PostController do
   # next poll. Not called from autosave/2 (that only persists in-progress
   # edits, not a real content change readers should be told about).
   defp ping_websub_hub(conn) do
-    WebSub.ping_async([
-      CommonViewHelpers.absolute_url(conn, ~p"/feed.atom"),
-      CommonViewHelpers.absolute_url(conn, ~p"/archive.atom")
-    ])
+    paths = [~p"/feed.atom", ~p"/archive.atom"]
+
+    # Readers that subscribed before the feeds linked to themselves over https
+    # are still listening on the http address.
+    WebSub.ping_async(
+      Enum.uniq(
+        Enum.map(paths, &CommonViewHelpers.absolute_url(conn, &1)) ++
+          Enum.map(paths, &CommonViewHelpers.feed_id(conn, &1))
+      )
+    )
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)

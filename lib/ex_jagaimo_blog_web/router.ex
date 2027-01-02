@@ -56,6 +56,12 @@ defmodule ExJagaimoBlogWeb.Router do
     end
   end
 
+  # No pipeline: crawlers need neither a session nor an html Accept header.
+  scope "/", ExJagaimoBlogWeb do
+    get "/robots.txt", SearchEngineController, :robots
+    get "/sitemap.xml", SearchEngineController, :sitemap
+  end
+
   # Other scopes may use custom stacks.
   # scope "/api", ExJagaimoBlogWeb do
   #   pipe_through :api

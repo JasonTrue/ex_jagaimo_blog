@@ -24,10 +24,9 @@ ex_jagaimo_blog-*.tar
 
 # Since we are building assets from assets/,
 # we ignore priv/static, except for files that
-# aren't produced by the asset build (e.g. favicon, robots.txt).
+# aren't produced by the asset build (e.g. favicon).
 /priv/static/*
 !/priv/static/favicon.ico
-!/priv/static/robots.txt
 
 /priv/dev/http_ca.crt
 

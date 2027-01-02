@@ -14,6 +14,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.{Blog, Post}
   alias ExJagaimoBlog.{Galleries, Images, SocialCards}
+  alias ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.CommonViewHelpers, only: [absolute_url: 2, permalink_url: 2]
 
   defmodule Card do
@@ -67,7 +68,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       title: title,
       description: website_description(conn.assigns[:blog]),
       image_url: fallback_image_url(conn),
-      url: absolute_url(conn, conn.request_path),
+      url: absolute_url(conn, list_path(conn)),
       site_name: blog_name(conn)
     }
   end
@@ -83,6 +84,19 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       site_name: blog_name(conn)
     }
   end
+
+  # "/posts" shows the same list as "/archive".
+  defp list_path(%{request_path: "/posts"} = conn),
+    do: list_path(%{conn | request_path: "/archive"})
+
+  defp list_path(%{query_params: %{"page" => page}} = conn) do
+    case BlogHelper.parse_page_number(page) do
+      1 -> conn.request_path
+      number -> "#{conn.request_path}?page=#{number}"
+    end
+  end
+
+  defp list_path(conn), do: conn.request_path
 
   defp blog_name(conn) do
     case conn.assigns[:blog] do

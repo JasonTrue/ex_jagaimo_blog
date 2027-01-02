@@ -45,7 +45,7 @@ defmodule ExJagaimoBlogWeb.Endpoint do
     at: "/",
     from: :ex_jagaimo_blog,
     gzip: false,
-    only: ~w(css fonts images js favicon.ico robots.txt)
+    only: ~w(css fonts images js favicon.ico)
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

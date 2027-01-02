@@ -484,6 +484,7 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
 
   def social_card_meta_tags(assigns) do
     ~H"""
+    <link rel="canonical" href={@card.url} />
     <meta property="og:type" content={@card.type} />
     <meta property="og:title" content={@card.title} />
     <meta property="og:url" content={@card.url} />
@@ -502,7 +503,28 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     <meta name="twitter:title" content={@card.title} />
     <meta :if={@card.description} name="twitter:description" content={@card.description} />
     <meta :if={@card.image_url} name="twitter:image" content={@card.image_url} />
+    <script :if={@card.type == "article"} type="application/ld+json">
+      <%= Phoenix.HTML.raw(structured_data(@card)) %>
+    </script>
     """
+  end
+
+  # escape: :html_safe keeps a "</script>" in a title from ending the element.
+  defp structured_data(card) do
+    %{
+      "@context" => "https://schema.org",
+      "@type" => "BlogPosting",
+      "headline" => card.title,
+      "description" => card.description,
+      "image" => card.image_url,
+      "url" => card.url,
+      "mainEntityOfPage" => card.url,
+      "datePublished" => card.published_time,
+      "dateModified" => card.modified_time,
+      "author" => %{"@type" => "Person", "name" => card.author_name, "url" => card.author_url}
+    }
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+    |> Jason.encode!(escape: :html_safe)
   end
 
   @doc """

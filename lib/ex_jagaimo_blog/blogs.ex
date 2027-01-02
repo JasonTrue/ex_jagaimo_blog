@@ -131,6 +131,29 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
+  @doc "Every published post of `blog`, with only the fields a sitemap needs."
+  def list_sitemap_posts(%Blog{} = blog) do
+    query_posts()
+    |> only_published()
+    |> reverse_chronological()
+    |> filter_posts_by_blog(blog)
+    |> where([post], not is_nil(post.publish_at))
+    |> select([post], struct(post, [:id, :slug, :publish_at, :updated_at]))
+    |> Repo.all()
+  end
+
+  @doc "Ids of the authors who have a page on `blog` with at least one post."
+  def list_sitemap_author_ids(%Blog{id: blog_id}) do
+    Repo.all(
+      from a in Authorship,
+        join: p in Post,
+        on: p.user_id == a.user_id and p.blog_id == a.blog_id,
+        where: a.blog_id == ^blog_id and p.status == "published",
+        distinct: true,
+        select: a.user_id
+    )
+  end
+
   @doc """
   Finishes a composed post query for a feed: caps it to `count` entries
   and fetches them. Used for the archive page's atom feed, which applies

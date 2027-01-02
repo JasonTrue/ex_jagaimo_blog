@@ -7,13 +7,13 @@
   <link href="<%= xml_escape(archive_atom_self_url(@conn)) %>" rel="self" type="application/atom+xml"/>
   <link href="<%= xml_escape(archive_html_alternate_url(@conn)) %>" rel="alternate" type="text/html"/>
   <link href="<%= ExJagaimoBlog.WebSub.hub_url() %>" rel="hub"/>
-  <id><%= xml_escape(archive_atom_self_url(@conn)) %></id>
+  <id><%= xml_escape(archive_atom_id(@conn)) %></id>
   <updated><%= (if post = List.first(@posts), do: DateTime.to_iso8601(post.publish_at), else: DateTime.to_iso8601(DateTime.utc_now())) %></updated>
 <%= for post <- @posts do %>
   <entry>
     <title><%= xml_escape(post.title) %></title>
     <link href="<%= permalink_url(@conn, post) %>" rel="alternate" type="text/html"/>
-    <id><%= permalink_url(@conn, post) %></id>
+    <id><%= feed_id(@conn, permalink_path(@conn, post)) %></id>
     <published><%= DateTime.to_iso8601(post.publish_at) %></published>
     <updated><%= DateTime.to_iso8601(post.publish_at) %></updated>
     <author><name><%= xml_escape(post.user.name) %></name></author>
