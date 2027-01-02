@@ -221,6 +221,16 @@ defmodule ExJagaimoBlog.Accounts do
     |> Repo.update()
   end
 
+  @doc "Returns a changeset for replacing the links shown with an author's name."
+  def change_user_links(user, attrs \\ %{}), do: User.links_changeset(user, attrs)
+
+  @doc "Replaces the links shown with an author's name."
+  def update_user_links(user, attrs) do
+    user
+    |> User.links_changeset(attrs)
+    |> Repo.update()
+  end
+
   ## Session
 
   @doc """
