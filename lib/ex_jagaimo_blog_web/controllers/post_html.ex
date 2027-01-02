@@ -7,6 +7,8 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   import ExJagaimoBlogWeb.RelatedPostsList
   import ExJagaimoBlogWeb.ShareDialog
 
+  alias ExJagaimoBlog.TimeZones
+
   embed_templates "post_html/*"
 
   attr :revision, :map, required: true
@@ -18,6 +20,58 @@ defmodule ExJagaimoBlogWeb.PostHTML do
     {saved_time(@revision.updated_at, @blog)}
     <span :if={@revision.user}>&middot; {@revision.user.name}</span>
     <span :if={!@revision.saved}>&middot; {gettext("Autosaved")}</span>
+    """
+  end
+
+  attr :changeset, :map, required: true
+  attr :post, :map, required: true
+  attr :blog, :map, required: true
+
+  @doc "Whether saving a draft publishes it now or at a chosen time."
+  def publish_options(assigns) do
+    params = assigns.changeset.params || %{}
+
+    saved =
+      if at = assigns.post.scheduled_at,
+        do: at |> TimeZones.shift(assigns.blog.time_zone) |> Calendar.strftime("%Y-%m-%dT%H:%M")
+
+    assigns =
+      assign(assigns,
+        later: Map.get(params, "when", if(saved, do: "later")) == "later",
+        value: Map.get(params, "scheduled_at", saved),
+        error: Keyword.has_key?(assigns.changeset.errors, :scheduled_at)
+      )
+
+    ~H"""
+    <fieldset id="publish-options" class="group">
+      <legend class="label mb-1">{gettext("When you save")}</legend>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <label class="flex items-center gap-2 pointer-coarse:min-h-11">
+          <input type="radio" name="post[when]" value="now" checked={!@later} class="radio radio-sm" />
+          {gettext("Publish now")}
+        </label>
+        <label class="flex items-center gap-2 pointer-coarse:min-h-11">
+          <input type="radio" name="post[when]" value="later" checked={@later} class="radio radio-sm" />
+          {gettext("Schedule for later")}
+        </label>
+      </div>
+      <div class="hidden group-has-[[value=later]:checked]:block pt-2">
+        <label for="post_scheduled_at" class="text-sm">
+          {gettext("Date and time (%{zone})", zone: @blog.time_zone)}
+        </label>
+        <input
+          type="datetime-local"
+          id="post_scheduled_at"
+          name="post[scheduled_at]"
+          value={@value}
+          class={["input block mt-1 pointer-coarse:h-11", @error && "input-error"]}
+          aria-describedby={@error && "scheduled-at-error"}
+        />
+        <p :if={@error} id="scheduled-at-error" class="text-sm text-error pt-1">
+          {gettext("Choose a date and time in the future.")}
+        </p>
+      </div>
+    </fieldset>
     """
   end
 

@@ -12,9 +12,11 @@
       <.author_links :if={!assigns[:in_list]} user={@post.user} icons_only />
     </address>
     &middot;
-    <%= if assigns[:draft],
-      do: gettext("Not published yet"),
-      else: published_time(@post) %>
+    <%= cond do
+      !assigns[:draft] -> published_time(@post)
+      @post.scheduled_at && assigns[:scheduled] -> gettext("Scheduled for %{time}", time: scheduled_time(@post, @conn.assigns.blog))
+      true -> gettext("Not published yet")
+    end %>
     <.reading_time story={@post.story} />
   </div>
   <article class="post prose max-w-none dark:prose-invert">

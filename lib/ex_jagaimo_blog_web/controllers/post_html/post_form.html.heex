@@ -67,6 +67,8 @@
     <%= error_tag f, :story %>
   </div>
 
+  <.publish_options :if={@post.status == "draft"} changeset={@changeset} post={@post} blog={@conn.assigns.blog} />
+
   <div class="flex items-center gap-2">
     <.button>Save</.button>
     <.link

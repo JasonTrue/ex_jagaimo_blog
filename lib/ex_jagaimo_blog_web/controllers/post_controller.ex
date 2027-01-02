@@ -7,6 +7,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.Repo
+  alias ExJagaimoBlog.TimeZones
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
   alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
@@ -26,6 +27,7 @@ defmodule ExJagaimoBlogWeb.PostController do
     :unpin,
     :autosave,
     :discard_autosave,
+    :cancel_schedule,
     :history,
     :revision,
     :restore,
@@ -52,6 +54,7 @@ defmodule ExJagaimoBlogWeb.PostController do
               :unpin,
               :autosave,
               :discard_autosave,
+              :cancel_schedule,
               :restore
             ]
 
@@ -232,10 +235,22 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Map.put("blog_id", conn.assigns.blog.id)
       |> Map.delete("user_id")
 
-    case Blogs.update_post(post, post_params, conn.assigns.current_scope.user) do
+    case save_post(post, post_params, conn) do
+      {:ok, %{status: "draft"} = post} ->
+        Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
+
+        conn
+        |> put_flash(
+          :info,
+          gettext("This post will be published on %{time}.",
+            time: CommonViewHelpers.scheduled_time(post, conn.assigns.blog)
+          )
+        )
+        |> redirect(to: ~p"/posts/#{post}/preview")
+
       {:ok, post} ->
         Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
-        ping_websub_hub(conn)
+        WebSub.ping_feeds_async(conn.assigns.blog)
 
         conn
         |> put_flash(:info, "Post updated successfully.")
@@ -249,6 +264,32 @@ defmodule ExJagaimoBlogWeb.PostController do
           title: edit_post_title(post)
         )
     end
+  end
+
+  # A scheduled post keeps its time unless the editor asks for something else.
+  defp save_post(%{status: "draft"} = post, %{"when" => "later"} = params, conn) do
+    at =
+      case TimeZones.from_local(params["scheduled_at"], conn.assigns.blog.time_zone) do
+        {:ok, at} -> at
+        :error -> nil
+      end
+
+    Blogs.schedule_post(post, params, at, conn.assigns.current_scope.user)
+  end
+
+  defp save_post(%{status: "draft", scheduled_at: %{} = at} = post, params, conn)
+       when not is_map_key(params, "when"),
+       do: Blogs.schedule_post(post, params, at, conn.assigns.current_scope.user)
+
+  defp save_post(post, params, conn),
+    do: Blogs.update_post(post, params, conn.assigns.current_scope.user)
+
+  def cancel_schedule(conn, %{"id" => id}) do
+    {:ok, post} = conn |> get_draft!(id) |> Blogs.cancel_schedule()
+
+    conn
+    |> put_flash(:info, gettext("This post is no longer scheduled. It's still a draft."))
+    |> redirect(to: ~p"/posts/#{post}/edit")
   end
 
   def delete(conn, %{"id" => id}) do
@@ -266,7 +307,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
   def unpublish(conn, %{"id" => id}) do
     {:ok, _post} = conn |> get_published_post!(id) |> Blogs.unpublish_post()
-    ping_websub_hub(conn)
+    WebSub.ping_feeds_async(conn.assigns.blog)
 
     conn
     |> put_flash(
@@ -358,7 +399,7 @@ defmodule ExJagaimoBlogWeb.PostController do
         conn |> put_restored_flash() |> redirect(to: ~p"/posts/#{post}/preview")
 
       {:ok, post} ->
-        ping_websub_hub(conn)
+        WebSub.ping_feeds_async(conn.assigns.blog)
         conn |> put_restored_flash() |> redirect(to: CommonViewHelpers.permalink_path(conn, post))
 
       {:error, %Ecto.Changeset{}} ->
@@ -386,24 +427,6 @@ defmodule ExJagaimoBlogWeb.PostController do
       Blogs.list_draft_posts_for_user(conn.assigns.blog.id, conn.assigns.current_scope.user.id)
 
     render(conn, "drafts.html", posts: posts, title: gettext("My drafts"))
-  end
-
-  # Every successful save/publish (update/2) changes what's visible on the
-  # blog's own feed.atom/archive.atom -- notify the WebSub hub so
-  # subscribed readers get pushed the update instead of waiting for their
-  # next poll. Not called from autosave/2 (that only persists in-progress
-  # edits, not a real content change readers should be told about).
-  defp ping_websub_hub(conn) do
-    paths = [~p"/feed.atom", ~p"/archive.atom"]
-
-    # Readers that subscribed before the feeds linked to themselves over https
-    # are still listening on the http address.
-    WebSub.ping_async(
-      Enum.uniq(
-        Enum.map(paths, &CommonViewHelpers.absolute_url(conn, &1)) ++
-          Enum.map(paths, &CommonViewHelpers.feed_id(conn, &1))
-      )
-    )
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
