@@ -9,7 +9,9 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
   alias ExJagaimoBlog.SocialCards
 
   setup %{conn: conn} do
-    user = insert(:user)
+    # The name is a link in the nav bar, so a random one like "General Kilback"
+    # can match a link these tests look for by its text, such as "Back".
+    user = insert(:user, name: "Potato Fan")
     blog = insert(:blog, host: "post-embed-test.example.com")
     insert(:authorship, user: user, blog: blog)
     post = insert(:post, blog: blog, user: user, slug: "a-post", title: "A post")
