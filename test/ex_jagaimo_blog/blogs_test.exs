@@ -407,6 +407,51 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
   end
 
+  describe "post slugs" do
+    setup do
+      blog = insert(:blog)
+      %{blog: blog, user: insert(:user)}
+    end
+
+    defp publish_titled(blog, user, title) do
+      {:ok, draft} = Blogs.create_draft_post(blog.id, user.id)
+      {:ok, post} = Blogs.update_post(draft, %{"title" => title, "story" => "<p>Text</p>"})
+      post
+    end
+
+    test "a title with no Latin letters or digits still gets a usable slug", ctx do
+      assert publish_titled(ctx.blog, ctx.user, "患者付き合い").slug == "post"
+      assert publish_titled(ctx.blog, ctx.user, "花見").slug == "post-2"
+      assert publish_titled(ctx.blog, ctx.user, "!!!").slug == "post-3"
+    end
+
+    test "posts on one blog can share a title", ctx do
+      assert publish_titled(ctx.blog, ctx.user, "Weekly notes").slug == "weekly-notes"
+      assert publish_titled(ctx.blog, ctx.user, "Weekly notes").slug == "weekly-notes-2"
+      assert publish_titled(ctx.blog, ctx.user, "Weekly notes").slug == "weekly-notes-3"
+      assert publish_titled(insert(:blog), ctx.user, "Weekly notes").slug == "weekly-notes"
+    end
+
+    test "a number that's part of another title isn't mistaken for a clash", ctx do
+      assert publish_titled(ctx.blog, ctx.user, "Part 2").slug == "part-2"
+      assert publish_titled(ctx.blog, ctx.user, "Part").slug == "part"
+      assert publish_titled(ctx.blog, ctx.user, "Part").slug == "part-3"
+    end
+
+    test "drafts can be autosaved with a title that's already in use", ctx do
+      publish_titled(ctx.blog, ctx.user, "花見")
+      {:ok, draft} = Blogs.create_draft_post(ctx.blog.id, ctx.user.id)
+
+      assert {:ok, saved} = Blogs.autosave_post(draft, %{"title" => "花見"})
+      assert saved.slug == "post-2"
+    end
+
+    test "an existing slug never changes", ctx do
+      post = publish_titled(ctx.blog, ctx.user, "Weekly notes")
+      assert {:ok, %{slug: "weekly-notes"}} = Blogs.update_post(post, %{"title" => "花見"})
+    end
+  end
+
   describe "update_post/2 (publish)" do
     test "requires title/story" do
       post = insert(:post, status: "draft", title: nil, story: nil)

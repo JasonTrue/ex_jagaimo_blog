@@ -7,6 +7,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
   @timestamps_opts [type: :utc_datetime]
 
   import Ecto.Changeset
+  import Ecto.Query, only: [from: 2]
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.Blog
 
@@ -91,8 +92,11 @@ defmodule ExJagaimoBlog.Blogs.Post do
     case get_field(changeset, :slug) do
       slug when slug in [nil, ""] ->
         case get_field(changeset, :title) do
-          nil -> changeset
-          title -> put_change(changeset, :slug, slugify(title))
+          nil ->
+            changeset
+
+          title ->
+            changeset |> put_change(:slug, slugify(title)) |> prepare_changes(&number_slug/1)
         end
 
       _slug ->
@@ -100,11 +104,38 @@ defmodule ExJagaimoBlog.Blogs.Post do
     end
   end
 
+  # A title with no Latin letters or digits, such as an all-Japanese one,
+  # leaves nothing to build a slug from.
   defp slugify(title) do
     title
     |> String.downcase()
     |> String.replace(~r/[^a-z0-9]+/, "-")
     |> String.trim("-")
+    |> case do
+      "" -> "post"
+      slug -> slug
+    end
+  end
+
+  defp number_slug(changeset) do
+    slug = get_field(changeset, :slug)
+    blog_id = get_field(changeset, :blog_id)
+
+    taken =
+      from(p in __MODULE__,
+        where: p.blog_id == ^blog_id and (p.slug == ^slug or like(p.slug, ^"#{slug}-%")),
+        select: p.slug
+      )
+      |> changeset.repo.all()
+      |> MapSet.new()
+
+    put_change(changeset, :slug, first_free(slug, taken))
+  end
+
+  defp first_free(slug, taken) do
+    [slug]
+    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{slug}-#{&1}"))
+    |> Enum.find(&(&1 not in taken))
   end
 
   defp maybe_put_publish_at(changeset) do
