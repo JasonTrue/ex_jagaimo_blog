@@ -33,10 +33,9 @@ defmodule ExJagaimoBlog.Tags do
       |> Enum.map(fn {count, _} -> count end)
       |> Enum.min_max()
 
-    {target_min, target_max} = {0, 10}
-
+    # Every tag may be used equally often, as on a blog with a single tag.
     Enum.map(items, fn {count, name} ->
-      {name, target_min + (count - target_min) / (max - min) * (target_max - target_min)}
+      {name, if(max == min, do: 5.0, else: count / (max - min) * 10)}
     end)
   end
 
