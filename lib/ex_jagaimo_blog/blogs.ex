@@ -134,6 +134,7 @@ defmodule ExJagaimoBlog.Blogs do
     |> only_published()
     |> filter_posts_by_blog(blog)
     |> where([post], not is_nil(post.pinned_at))
+    |> preload_post_associations([:blog, :images])
     |> order_by([post], desc: post.pinned_at)
     |> Repo.all()
   end
@@ -250,7 +251,7 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
-  def preload_post_associations(post_query, preload_argument \\ [:blog, :tags, :user]) do
+  def preload_post_associations(post_query, preload_argument \\ [:blog, :images, :tags, :user]) do
     from post in post_query, preload: ^preload_argument
   end
 

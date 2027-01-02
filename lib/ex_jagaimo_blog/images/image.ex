@@ -41,11 +41,11 @@ defmodule ExJagaimoBlog.Images.Image do
     field :byte_size, :integer
     field :active, :boolean, default: false
 
-    # Resized favicon variants -- %{"32" => s3_key, "180" => s3_key, ...},
-    # keyed by edge length in pixels. Populated asynchronously by
-    # ExJagaimoBlog.Images.FaviconVariantsWorker after upload; empty for
-    # every non-favicon type and briefly empty for a just-uploaded
-    # favicon too.
+    # Resized copies -- %{"32" => s3_key, "180" => s3_key, ...}, keyed by
+    # width in pixels. Filled in shortly after upload, by
+    # ExJagaimoBlog.Images.FaviconVariantsWorker for a favicon and
+    # ExJagaimoBlog.Images.PostImageSizesWorker for an image in a post.
+    # Always empty for other types.
     field :variants, :map, default: %{}
 
     timestamps()

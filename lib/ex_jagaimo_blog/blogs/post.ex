@@ -44,6 +44,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
     # Set while the post is pinned to the landing page. Never cast from a request.
     field :pinned_at, :utc_datetime_usec
 
+    has_many :images, ExJagaimoBlog.Images.Image
+
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,
       on_replace: :delete

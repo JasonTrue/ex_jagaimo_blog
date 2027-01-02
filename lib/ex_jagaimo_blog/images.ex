@@ -16,6 +16,7 @@ defmodule ExJagaimoBlog.Images do
   alias ExJagaimoBlog.Images.DeleteImageWorker
   alias ExJagaimoBlog.Images.FaviconVariantsWorker
   alias ExJagaimoBlog.Images.Image
+  alias ExJagaimoBlog.Images.PostImageSizesWorker
   alias ExJagaimoBlog.Images.Sts
 
   @favicon_variant_sizes [32, 180, 192, 512]
@@ -126,7 +127,7 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Deletes every resized favicon variant object (if any), then `image`'s
+  Deletes every resized copy (if any), then `image`'s
   own underlying S3 object, then its DB row. The S3 deletes happen first
   -- if any fails, the rest (including the DB row) are left untouched
   (so the delete is safely retriable, and never leaves an orphaned S3
@@ -163,7 +164,8 @@ defmodule ExJagaimoBlog.Images do
     end)
   end
 
-  defp default_request_fn do
+  @doc false
+  def default_request_fn do
     Process.get(:aws_request_fn) ||
       Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
   end
@@ -324,7 +326,22 @@ defmodule ExJagaimoBlog.Images do
     end
   end
 
-  @doc "Persists `image`'s generated favicon variant keys."
+  @doc """
+  The `srcset` of each image that has smaller copies, by the image's own url.
+  A browser picks the copy that suits the reader's screen.
+  """
+  def srcsets(images, blog) do
+    for %Image{variants: variants} = image <- images, variants != %{}, into: %{} do
+      srcset =
+        variants
+        |> Enum.sort_by(fn {width, _key} -> String.to_integer(width) end)
+        |> Enum.map_join(", ", fn {width, key} -> "#{url_for_key(key, blog)} #{width}w" end)
+
+      {public_url(image, blog), srcset}
+    end
+  end
+
+  @doc "Persists the keys of `image`'s resized copies, by size."
   def put_variants(%Image{} = image, variants) when is_map(variants) do
     image
     |> Image.changeset(%{variants: variants})
@@ -332,15 +349,16 @@ defmodule ExJagaimoBlog.Images do
   end
 
   @doc """
-  Enqueues background resizing (see
-  `ExJagaimoBlog.Images.FaviconVariantsWorker`) of `image`'s favicon
-  variants -- a no-op for every non-favicon type.
+  Has smaller copies of a favicon, or of an image in a post, made in the
+  background. Other images only have their original.
   """
-  def enqueue_favicon_variants(%Image{type: "favicon", id: id}) do
-    %{image_id: id} |> FaviconVariantsWorker.new() |> Oban.insert()
-  end
+  def enqueue_variants(%Image{type: "favicon", id: id}),
+    do: %{image_id: id} |> FaviconVariantsWorker.new() |> Oban.insert()
 
-  def enqueue_favicon_variants(%Image{}), do: :ok
+  def enqueue_variants(%Image{type: "post_embed", id: id}),
+    do: %{image_id: id} |> PostImageSizesWorker.new() |> Oban.insert()
+
+  def enqueue_variants(%Image{}), do: :ok
 
   defp url_for_key(key, %{image_cdn_url_pattern: pattern} = blog) when is_binary(pattern) do
     case String.trim(pattern) do

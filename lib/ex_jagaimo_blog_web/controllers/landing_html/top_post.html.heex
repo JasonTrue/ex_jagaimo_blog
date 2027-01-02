@@ -12,7 +12,7 @@
   </div>
 
   <div class="post prose max-w-none dark:prose-invert">
-    <%= story_html(@post.story) %>
+    <%= story_html(@post.story, srcsets: image_srcsets(@post)) %>
   </div>
 
   <div class="pt-6">

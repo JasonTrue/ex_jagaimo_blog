@@ -21,6 +21,18 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpersTest do
                ~s(<img loading="lazy" src="1"><img src="2" loading="eager">)
     end
 
+    test "offers the smaller copies of an image that has them" do
+      srcsets = %{"/a" => "/a-640.webp 640w"}
+      sizes = ~s( srcset="/a-640.webp 640w" sizes="(min-width: 768px\) 736px, 100vw")
+
+      assert story(~s(<img src="/a"><img src="/b"><img src='/a' alt="">), srcsets: srcsets) ==
+               ~s(<img#{sizes} src="/a"><img loading="lazy" src="/b">) <>
+                 ~s(<img loading="lazy"#{sizes} src='/a' alt="">)
+
+      own = ~s(<img srcset="/c 1x" src="/a">)
+      assert story(own, srcsets: srcsets) == own
+    end
+
     test "a blank story is blank", do: assert(story(nil) == "")
   end
 

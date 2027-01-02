@@ -664,29 +664,36 @@ defmodule ExJagaimoBlog.ImagesTest do
     end
   end
 
-  describe "enqueue_favicon_variants/1" do
-    test "enqueues a FaviconVariantsWorker job for a favicon image" do
-      user = insert(:user)
-      blog = insert(:blog)
+  describe "enqueue_variants/1" do
+    test "resizes favicons and images in posts in the background, and nothing else" do
+      post = insert(:post)
+      attrs = %{user_id: post.user_id, blog_id: post.blog_id}
 
-      {:ok, image} =
-        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "favicon"})
+      [favicon, embed, hero] =
+        for attrs <-
+              [%{type: "favicon"}, %{type: "post_embed", post_id: post.id}, %{type: "hero"}]
+              |> Enum.map(&Map.merge(attrs, &1)) do
+          {:ok, image} = Images.create_image(attrs)
+          Images.enqueue_variants(image)
+          image
+        end
 
-      Images.enqueue_favicon_variants(image)
-
-      assert_enqueued(worker: Images.FaviconVariantsWorker, args: %{image_id: image.id})
+      assert_enqueued(worker: Images.FaviconVariantsWorker, args: %{image_id: favicon.id})
+      assert_enqueued(worker: Images.PostImageSizesWorker, args: %{image_id: embed.id})
+      refute_enqueued(args: %{image_id: hero.id})
     end
+  end
 
-    test "is a no-op for every other image type" do
-      user = insert(:user)
-      blog = insert(:blog)
+  describe "srcsets/2" do
+    test "lists each resized image's copies, smallest first" do
+      blog = build(:blog, image_cdn_url_pattern: "cdn.example.com")
+      variants = %{"1280" => "a-1280.webp", "640" => "a-640.webp"}
+      images = [%Image{s3_key: "a", variants: variants}, %Image{s3_key: "b"}]
 
-      {:ok, image} =
-        Images.create_image(%{user_id: user.id, blog_id: blog.id, type: "hero"})
-
-      Images.enqueue_favicon_variants(image)
-
-      refute_enqueued(worker: Images.FaviconVariantsWorker)
+      assert Images.srcsets(images, blog) == %{
+               "https://cdn.example.com/a" =>
+                 "https://cdn.example.com/a-640.webp 640w, https://cdn.example.com/a-1280.webp 1280w"
+             }
     end
   end
 
