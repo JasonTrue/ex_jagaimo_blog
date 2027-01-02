@@ -4,6 +4,26 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpersTest do
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlogWeb.CommonViewHelpers
 
+  describe "story_html/2" do
+    defp story(html, opts \\ []),
+      do: html |> CommonViewHelpers.story_html(opts) |> Phoenix.HTML.safe_to_string()
+
+    test "only adds lazy loading, and only after the first image" do
+      html = ~s(<p>a<br/><img src="1"><IMG src="2" /><imgx>&lt;img&gt;\n<img\nsrc="3"></p>)
+
+      assert story(html) ==
+               ~s(<p>a<br/><img src="1"><IMG loading="lazy" src="2" /><imgx>&lt;img&gt;\n) <>
+                 ~s(<img loading="lazy"\nsrc="3"></p>)
+    end
+
+    test "can include the first image, and keeps an image's own setting" do
+      assert story(~s(<img src="1"><img src="2" loading="eager">), lazy_first: true) ==
+               ~s(<img loading="lazy" src="1"><img src="2" loading="eager">)
+    end
+
+    test "a blank story is blank", do: assert(story(nil) == "")
+  end
+
   describe "random_active_hero_image/1" do
     test "returns nil when the conn has no active blog" do
       conn = build_conn()

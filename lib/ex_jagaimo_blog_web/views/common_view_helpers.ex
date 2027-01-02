@@ -68,6 +68,38 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     Images.variant_url(image, conn.assigns.blog, size)
   end
 
+  @doc """
+  A post's story, with its images set to load only when a reader scrolls near
+  them. The first image is left alone unless `:lazy_first` is true, because
+  it's often on screen straight away and waiting would make it appear later.
+
+  Works on the text rather than parsing it, so old hand-written HTML comes out
+  exactly as it was written.
+  """
+  def story_html(story, opts \\ []) do
+    lazy? = Keyword.get(opts, :lazy_first, false)
+
+    {html, _lazy?} =
+      ~r/<img(?=[\s\/])[^>]*>/i
+      |> Regex.split(story || "", include_captures: true)
+      |> Enum.map_reduce(lazy?, &maybe_lazy_image/2)
+
+    Phoenix.HTML.raw(html)
+  end
+
+  defp maybe_lazy_image(part, lazy?) do
+    case Regex.run(~r/\A<img(?=[\s\/])/i, part) do
+      nil -> {part, lazy?}
+      [tag] -> {if(lazy?, do: lazy_image(part, tag), else: part), true}
+    end
+  end
+
+  defp lazy_image(image, tag) do
+    if image =~ ~r/\sloading\s*=/i,
+      do: image,
+      else: tag <> ~s( loading="lazy") <> binary_part(image, 4, byte_size(image) - 4)
+  end
+
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"
   end

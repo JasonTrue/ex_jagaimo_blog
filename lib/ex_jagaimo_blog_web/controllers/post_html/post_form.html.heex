@@ -67,7 +67,18 @@
     <%= error_tag f, :story %>
   </div>
 
-  <.button>Save</.button>
+  <div class="flex items-center gap-2">
+    <.button>Save</.button>
+    <.link
+      :if={@post.status == "draft"}
+      href={~p"/posts/#{@post}/preview"}
+      target="_blank"
+      data-preview-draft
+      class="btn btn-ghost"
+    >
+      {gettext("Preview")}
+    </.link>
+  </div>
 </.form>
 
 <!--

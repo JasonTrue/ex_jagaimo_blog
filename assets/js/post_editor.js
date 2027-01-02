@@ -94,10 +94,22 @@ function setupGeneratedSummary() {
   })
 }
 
+// The tab is opened before saving finishes, because browsers block tabs that
+// don't open directly from a click.
+function setupPreview(saveNow) {
+  document.querySelector("[data-preview-draft]")?.addEventListener("click", event => {
+    const tab = window.open("", "draft-preview")
+    if (!tab) return
+    event.preventDefault()
+    saveNow().then(() => { tab.location.href = event.target.href })
+  })
+}
+
 setupGeneratedSummary()
 
 const editors = mountAllEditors()
 
-editors.forEach(({editor, hiddenInput, form}) => {
+editors.forEach(({editor, hiddenInput, form, saveNow}) => {
   if (form) setupUnsavedChangesGuard(form, editor, hiddenInput)
+  setupPreview(saveNow)
 })

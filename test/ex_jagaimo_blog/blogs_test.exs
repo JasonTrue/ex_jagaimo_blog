@@ -407,6 +407,34 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
   end
 
+  describe "adjacent_posts/1" do
+    test "finds the nearest published posts on the same blog" do
+      blog = insert(:blog)
+      at = &DateTime.new!(Date.new!(2010, 4, &1), ~T[10:00:00])
+
+      [_, older, post, newer, _] =
+        for d <- 1..5, do: insert(:post, blog: blog, publish_at: at.(d * 3))
+
+      insert(:post, blog: blog, publish_at: at.(8), status: "draft")
+      insert(:post, blog: blog, publish_at: nil)
+      insert(:post, publish_at: at.(10))
+
+      assert {%{id: older_id}, %{id: newer_id}} = Blogs.adjacent_posts(post)
+      assert {older_id, newer_id} == {older.id, newer.id}
+    end
+
+    test "posts published at the same moment are still visited one by one" do
+      blog = insert(:blog)
+      posts = for _ <- 1..3, do: insert(:post, blog: blog, publish_at: ~U[2010-04-27 10:00:00Z])
+      [a, b, c] = Enum.sort_by(posts, & &1.id)
+
+      assert {nil, %{id: id}} = Blogs.adjacent_posts(a)
+      assert id == b.id
+      assert {%{id: id}, nil} = Blogs.adjacent_posts(c)
+      assert id == b.id
+    end
+  end
+
   describe "post slugs" do
     setup do
       blog = insert(:blog)

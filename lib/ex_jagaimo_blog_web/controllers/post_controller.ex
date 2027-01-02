@@ -12,13 +12,13 @@ defmodule ExJagaimoBlogWeb.PostController do
   plug :put_blog_assign
 
   plug :require_blog
-       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
+       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
 
   plug :require_authenticated_user
-       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
+       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
 
   plug :require_blog_author
-       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
+       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
 
   plug :reject_when_readonly when action in [:new, :update, :delete, :unpublish, :autosave]
 
@@ -81,9 +81,16 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
       |> Blogs.select_post!(id)
 
+    {older_post, newer_post} = Blogs.adjacent_posts(post)
+
     conn
     |> assign(:social_card, SocialCardHelper.for_post(conn, post))
-    |> render("show.html", post: post, title: post.title)
+    |> render("show.html",
+      post: post,
+      older_post: older_post,
+      newer_post: newer_post,
+      title: post.title
+    )
   end
 
   def feed(conn, _params) do
@@ -119,6 +126,20 @@ defmodule ExJagaimoBlogWeb.PostController do
       tags_input: Enum.map_join(post.tags, ", ", & &1.name),
       title: edit_post_title(post)
     )
+  end
+
+  def preview(conn, %{"id" => id}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.preload_post_associations()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    if post.status == "draft" do
+      render(conn, "preview.html", post: post, title: gettext("Draft preview"))
+    else
+      redirect(conn, to: CommonViewHelpers.permalink_path(conn, post))
+    end
   end
 
   def update(conn, %{"id" => id, "post" => post_params}) do

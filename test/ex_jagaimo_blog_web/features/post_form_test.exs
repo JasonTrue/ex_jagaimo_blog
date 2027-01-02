@@ -102,6 +102,26 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
     assert saved.slug == "my-trip-to-kyoto"
   end
 
+  test "previewing a draft saves it first, so the newest text is shown", %{conn: conn, post: post} do
+    conn =
+      conn
+      |> evaluate("window.location.href = '/posts/new'")
+      |> assert_has("h1", text: "New post")
+      |> fill_in("Title", with: "Nearly there")
+      |> type(".ProseMirror", "Just typed.")
+      # Following the new tab isn't supported, so open the preview in this one.
+      |> evaluate("window.open = () => window")
+      |> click("a", "Preview")
+      |> assert_has("h1", text: "Nearly there")
+      |> assert_has("article", text: "Just typed.")
+
+    draft =
+      ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, blog_id: post.blog_id, status: "draft")
+
+    assert draft.title == "Nearly there"
+    click(conn, "a", "Edit")
+  end
+
   defp autosaved_title(post, text, attempts \\ 100) do
     saved = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
 

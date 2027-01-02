@@ -1,15 +1,22 @@
 <div>
   <h1 class="text-4xl pb-2">
-    <%= link @post.title, to: permalink_path(@conn, @post), class: "hover:underline" %>
+    <%= if assigns[:draft] do %>
+      <%= if @post.title in [nil, ""], do: gettext("(untitled draft)"), else: @post.title %>
+    <% else %>
+      <%= link @post.title, to: permalink_path(@conn, @post), class: "hover:underline" %>
+    <% end %>
   </h1>
   <div class="text-sm text-base-content/70 pb-4">
     <address class="not-italic inline">
       <%= link @post.user.name, to: ~p"/authors/#{@post.user}", class: "hover:underline" %>
     </address>
-    &middot; <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
+    &middot;
+    <%= if assigns[:draft],
+      do: gettext("Not published yet"),
+      else: Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}") %>
   </div>
   <article class="post prose max-w-none dark:prose-invert">
-    <%= raw @post.story %>
+    <%= story_html(@post.story, lazy_first: assigns[:lazy_first_image] || false) %>
   </article>
   <footer :if={@post.tags != []} class="bg-warning/10 rounded-box p-4 mt-6">
     <div class="pb-3 font-bold text-warning">
@@ -24,7 +31,7 @@
       <% end %>
     </div>
   </footer>
-  <%= if can_manage_posts?(@conn) do %>
+  <%= if !assigns[:draft] && can_manage_posts?(@conn) do %>
     <p class="pt-4 space-x-2">
       <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>
       <%= link gettext("Unpublish"),
