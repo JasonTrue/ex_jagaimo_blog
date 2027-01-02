@@ -429,8 +429,10 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> log_in_user(user)
     |> visit(~p"/blogs/#{blog}/edit")
     |> click(".tab", "Appearance")
-    |> assert_has(".phx-connected", timeout: 10_000)
+    |> assert_has(".phx-connected #image-upload-form-#{blog.id}-favicon", timeout: 10_000)
     |> click("input[type='radio'][phx-value-id='#{second.id}']")
+    # The click alone doesn't set this attribute; the server's reply does.
+    |> assert_has("input[type='radio'][phx-value-id='#{second.id}'][checked]")
 
     assert [%{id: id}] = Images.active_images_for(blog.id, "favicon")
     assert id == second.id

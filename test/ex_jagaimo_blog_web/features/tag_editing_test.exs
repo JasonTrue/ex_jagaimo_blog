@@ -42,6 +42,8 @@ defmodule ExJagaimoBlogWeb.Features.TagEditingTest do
     |> visit_new_post(blog, user)
     |> fill_in("Title", with: "A trip report")
     |> type(".ProseMirror", "We went somewhere nice.")
+    # Tags entered before the tag editor has connected are lost.
+    |> assert_has(".phx-connected #tag-editor-form")
     |> fill_in("Add a tag", with: "Food")
     |> press("#tag-editor-input", "Enter")
     |> assert_has(".badge-warning", text: "Food")

@@ -64,6 +64,8 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
     |> assert_has("#unsaved-changes-modal[open]")
     |> click("#unsaved-changes-modal button", "Continue editing")
     |> fill_in("Title", with: "A post")
+    # Tags entered before the tag editor has connected are lost.
+    |> assert_has(".phx-connected #tag-editor-form")
     |> fill_in("Add a tag", with: "Food")
     |> press("#tag-editor-input", "Enter")
     |> assert_has(".badge-warning", text: "Food")
