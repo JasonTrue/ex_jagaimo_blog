@@ -120,6 +120,7 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
     test "shows a Blog Settings icon link to the active blog's edit page when one is active" do
       user = insert(:user)
       blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
 
       conn =
         conn_with_endpoint_context()

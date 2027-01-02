@@ -33,6 +33,17 @@ defmodule ExJagaimoBlog.Blogs do
   def author?(_user, _blog), do: false
 
   @doc """
+  Whether `user` may see and change `blog`'s settings: its authors and site
+  admins can. Anyone can register an account, so being logged in isn't enough.
+  """
+  def can_manage?(%User{is_admin: true}, %Blog{}), do: true
+  def can_manage?(user, blog), do: author?(user, blog)
+
+  @doc "The blogs whose settings `user` may see and change."
+  def list_manageable_blogs(%User{is_admin: true}), do: list_blogs()
+  def list_manageable_blogs(%User{} = user), do: list_authored_blogs(user)
+
+  @doc """
   Gets the user with the given id, raising unless they have an
   authorship for the given blog.
   """
