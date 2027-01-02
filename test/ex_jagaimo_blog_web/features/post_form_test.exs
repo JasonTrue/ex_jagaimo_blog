@@ -150,6 +150,59 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
     click(conn, "a", "Edit")
   end
 
+  test "saving waits for an autosave that's still being sent", %{conn: conn, post: post} do
+    conn
+    |> evaluate("""
+      const send = window.fetch
+      window.fetch = async (...args) => {
+        sessionStorage.autosaves = (sessionStorage.autosaves || "") + "sent "
+        await new Promise(resolve => setTimeout(resolve, 4000))
+        const response = await send(...args)
+        sessionStorage.autosaves += "stored"
+        return response
+      }
+    """)
+    |> type(".ProseMirror", "First. ")
+    |> evaluate(wait_for_autosave())
+    |> type(".ProseMirror", "Second. ")
+    |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form", timeout: 10_000)
+    |> evaluate("sessionStorage.autosaves", &assert(&1 == "sent stored"))
+
+    post = ExJagaimoBlog.Repo.reload!(post)
+    assert post.story =~ "Second."
+    assert %{saved: true, story: story} = post |> ExJagaimoBlog.Blogs.PostHistory.list() |> hd()
+    assert story == post.story
+  end
+
+  test "saving doesn't wait forever for an autosave", %{conn: conn, post: post} do
+    conn
+    |> evaluate("""
+      window.fetch = () => {
+        sessionStorage.autosaves = "sent"
+        return new Promise(() => {})
+      }
+    """)
+    |> type(".ProseMirror", "First. ")
+    |> evaluate(wait_for_autosave())
+    |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form", timeout: 10_000)
+
+    assert ExJagaimoBlog.Repo.reload!(post).story =~ "First."
+  end
+
+  defp wait_for_autosave do
+    """
+    new Promise(resolve => {
+      const timer = setInterval(() => {
+        if (!sessionStorage.autosaves) return
+        clearInterval(timer)
+        resolve()
+      }, 50)
+    })
+    """
+  end
+
   defp autosaved_title(post, text, attempts \\ 100) do
     saved = post |> ExJagaimoBlog.Blogs.PostHistory.list() |> List.first()
 

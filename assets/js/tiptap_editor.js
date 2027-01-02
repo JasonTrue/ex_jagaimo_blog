@@ -1097,6 +1097,7 @@ function buildToolbar(editor, groups) {
 }
 
 const AUTOSAVE_DEBOUNCE_MS = 2500
+const MAX_WAIT_FOR_AUTOSAVE_MS = 5000
 
 // Returns an "image-ready" listener that inserts each uploaded image.
 //
@@ -1198,9 +1199,11 @@ export function mountEditor(mountEl) {
   let autosaveTimer = null
   let lastAutosaved = {title: titleInput?.value, story: hiddenInput.value}
   let lastRequest = Promise.resolve()
+  let requestsPending = 0
+  let submitting = false
 
   function scheduleAutosave() {
-    if (!autosaveUrl) return
+    if (!autosaveUrl || submitting) return
     if (autosaveTimer) clearTimeout(autosaveTimer)
     autosaveTimer = setTimeout(autosave, AUTOSAVE_DEBOUNCE_MS)
   }
@@ -1213,11 +1216,12 @@ export function mountEditor(mountEl) {
 
     const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content")
     // One at a time, so an earlier autosave can't arrive last.
-    lastRequest = lastRequest.then(() => fetch(autosaveUrl, {
+    requestsPending += 1
+    lastRequest = lastRequest.then(() => submitting ? null : fetch(autosaveUrl, {
       method: "PATCH",
       headers: {"content-type": "application/json", "x-csrf-token": csrfToken},
       body: JSON.stringify({post: {title, story}})
-    })).catch(() => {})
+    })).catch(() => {}).finally(() => { requestsPending -= 1 })
   }
 
   // Saves anything still waiting for the autosave delay, and resolves once
@@ -1231,9 +1235,28 @@ export function mountEditor(mountEl) {
   titleInput?.addEventListener("input", scheduleAutosave)
 
   if (form) {
-    form.addEventListener("submit", () => {
+    // An autosave that arrived after the form would look like newer changes, so
+    // the form waits for one that's being sent.
+    let waited = false
+    form.addEventListener("submit", event => {
       hiddenInput.value = editor.getHTML()
       if (autosaveTimer) clearTimeout(autosaveTimer)
+      if (requestsPending === 0 || waited) return
+
+      event.preventDefault()
+      if (submitting) return
+      submitting = true
+      const timeout = new Promise(resolve => setTimeout(resolve, MAX_WAIT_FOR_AUTOSAVE_MS))
+      Promise.race([lastRequest, timeout]).then(() => {
+        waited = true
+        form.requestSubmit()
+      })
+    })
+
+    // Browsers can bring the page back as it was when the author returns to it.
+    window.addEventListener("pageshow", () => {
+      submitting = false
+      waited = false
     })
   }
 
