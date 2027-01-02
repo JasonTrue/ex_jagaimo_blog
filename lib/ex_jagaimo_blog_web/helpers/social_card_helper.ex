@@ -13,7 +13,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
 
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.{Blog, Post}
-  alias ExJagaimoBlog.{Galleries, Images, SocialCards}
+  alias ExJagaimoBlog.{Galleries, Images, Pages, SocialCards}
   alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.CommonViewHelpers, only: [absolute_url: 2, permalink_url: 2]
@@ -121,8 +121,9 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
     end
   end
 
-  defp website_description(%Blog{description: description, subheading: subheading}) do
-    SocialCards.summarize_text(description) || non_blank(subheading)
+  defp website_description(%Blog{} = blog) do
+    about_page = Pages.get_about_page(blog)
+    (about_page && SocialCards.summarize_text(about_page.body)) || non_blank(blog.subheading)
   end
 
   defp website_description(_no_blog), do: nil

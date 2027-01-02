@@ -235,21 +235,12 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       assert Floki.attribute([save_button], "form") == [form_id]
     end
 
-    test "mounts a TipTap editor on the Description field", %{conn: conn, blog: blog} do
-      conn = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit")
-      document = conn |> html_response(200) |> Floki.parse_document!()
+    test "has no Description field, since that's the About page now", %{conn: conn, blog: blog} do
+      html = conn |> as_admin() |> get(~p"/blogs/#{blog}/edit") |> html_response(200)
+      document = Floki.parse_document!(html)
 
-      [hidden] = Floki.find(document, ~s(input#blog_description[type="hidden"]))
-      assert Floki.attribute([hidden], "name") == ["blog[description]"]
-
-      mount_points = Floki.find(document, "[data-tiptap-editor]")
-
-      assert Enum.any?(
-               mount_points,
-               &(Floki.attribute(&1, "data-tiptap-target") == ["#blog_description"])
-             )
-
-      assert Floki.find(document, ~s(script[src="/js/blog_editor.js"])) != []
+      assert Floki.find(document, ~s([name="blog[name]"])) != []
+      assert Floki.find(document, ~s([name="blog[description]"])) == []
     end
   end
 
