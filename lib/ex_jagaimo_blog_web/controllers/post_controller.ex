@@ -20,6 +20,8 @@ defmodule ExJagaimoBlogWeb.PostController do
     :update,
     :delete,
     :unpublish,
+    :pin,
+    :unpin,
     :autosave,
     :discard_autosave,
     :history,
@@ -44,6 +46,8 @@ defmodule ExJagaimoBlogWeb.PostController do
               :update,
               :delete,
               :unpublish,
+              :pin,
+              :unpin,
               :autosave,
               :discard_autosave,
               :restore
@@ -239,13 +243,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   end
 
   def unpublish(conn, %{"id" => id}) do
-    post =
-      Blogs.query_posts()
-      |> Blogs.only_published()
-      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
-      |> Blogs.select_post!(id)
-
-    {:ok, _post} = Blogs.unpublish_post(post)
+    {:ok, _post} = conn |> get_published_post!(id) |> Blogs.unpublish_post()
     ping_websub_hub(conn)
 
     conn
@@ -254,6 +252,29 @@ defmodule ExJagaimoBlogWeb.PostController do
       gettext("Post unpublished. It's now a draft; saving it from the editor publishes it again.")
     )
     |> redirect(to: ~p"/posts/drafts")
+  end
+
+  def pin(conn, %{"id" => id}) do
+    :ok = conn |> get_published_post!(id) |> Blogs.pin_post()
+
+    conn
+    |> put_flash(:info, gettext("Post pinned to the front page."))
+    |> redirect(to: ~p"/")
+  end
+
+  def unpin(conn, %{"id" => id}) do
+    :ok = conn |> get_published_post!(id) |> Blogs.unpin_post()
+
+    conn
+    |> put_flash(:info, gettext("Post unpinned."))
+    |> redirect(to: ~p"/")
+  end
+
+  defp get_published_post!(conn, id) do
+    Blogs.query_posts()
+    |> Blogs.only_published()
+    |> Blogs.maybe_filter_posts_by_blog(conn.assigns.blog)
+    |> Blogs.select_post!(id)
   end
 
   # Background autosave while drafting or editing -- no flash, no redirect, no search reindex, and title/story

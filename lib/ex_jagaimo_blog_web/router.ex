@@ -41,6 +41,8 @@ defmodule ExJagaimoBlogWeb.Router do
     patch "/posts/:id/autosave", PostController, :autosave
     delete "/posts/:id/autosave", PostController, :discard_autosave
     put "/posts/:id/unpublish", PostController, :unpublish
+    put "/posts/:id/pin", PostController, :pin
+    delete "/posts/:id/pin", PostController, :unpin
     resources "/blogs", BlogController
     resources "/pages", PageController, param: "slug"
     get "/admin/settings", SiteSettingsController, :edit

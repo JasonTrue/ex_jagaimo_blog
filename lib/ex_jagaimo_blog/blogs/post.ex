@@ -36,6 +36,9 @@ defmodule ExJagaimoBlog.Blogs.Post do
     # In the address of a draft's private link. Never cast from a request.
     field :share_token, :string, redact: true
 
+    # Set while the post is pinned to the landing page. Never cast from a request.
+    field :pinned_at, :utc_datetime_usec
+
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,
       on_replace: :delete
@@ -95,7 +98,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
   again restores the same date and address. A private link made before it was
   published stops working, rather than showing a draft nobody chose to share.
   """
-  def unpublish_changeset(post), do: change(post, status: "draft", share_token: nil)
+  def unpublish_changeset(post),
+    do: change(post, status: "draft", share_token: nil, pinned_at: nil)
 
   # A draft is autosaved while its title is still being typed, so it has no
   # slug of its own until it's first published.

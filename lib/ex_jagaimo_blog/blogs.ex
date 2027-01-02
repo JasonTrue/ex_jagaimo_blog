@@ -116,6 +116,25 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
+  @doc "The posts pinned to the blog's landing page, most recently pinned first."
+  def list_pinned_posts(%Blog{} = blog) do
+    query_posts()
+    |> only_published()
+    |> filter_posts_by_blog(blog)
+    |> where([post], not is_nil(post.pinned_at))
+    |> order_by([post], desc: post.pinned_at)
+    |> Repo.all()
+  end
+
+  def pin_post(%Post{status: "published"} = post), do: set_pinned_at(post, DateTime.utc_now())
+  def unpin_post(%Post{} = post), do: set_pinned_at(post, nil)
+
+  # Leaves `updated_at` alone, because the post itself hasn't changed.
+  defp set_pinned_at(%Post{id: id}, time) do
+    Repo.update_all(from(p in Post, where: p.id == ^id), set: [pinned_at: time])
+    :ok
+  end
+
   def query_posts() do
     from(post in Post)
   end
