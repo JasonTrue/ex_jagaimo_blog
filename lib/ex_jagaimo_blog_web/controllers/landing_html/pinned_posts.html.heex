@@ -1,7 +1,15 @@
-<aside data-pinned-posts aria-labelledby="pinned-posts" class="lg:w-72 lg:shrink-0">
+<aside data-pinned-posts aria-labelledby="pinned-posts" class="mt-8 lg:mt-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
   <h2 id="pinned-posts" class="text-lg font-bold pb-3">{gettext("Pinned")}</h2>
   <ul class="space-y-4">
-    <li :for={post <- @posts} class="relative rounded-box border border-base-300 p-4 hover:bg-base-200">
+    <li :for={post <- @posts} class="relative flow-root rounded-box border border-base-300 p-4 hover:bg-base-200">
+      <img
+        :if={image_url = SocialCards.image_url_for(post)}
+        src={image_url}
+        alt=""
+        loading="lazy"
+        onerror="this.hidden = true"
+        class="float-right size-20 ml-3 mb-1 rounded object-cover"
+      />
       <h3 class="font-bold wrap-anywhere">
         <.link href={permalink_path(@conn, post)} class="hover:underline after:absolute after:inset-0">
           {post.title}

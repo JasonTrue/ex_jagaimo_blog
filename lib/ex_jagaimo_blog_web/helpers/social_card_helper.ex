@@ -47,9 +47,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       type: "article",
       title: post.title,
       description: SocialCards.description_for(post),
-      image_url:
-        non_blank(post.social_image_url) || SocialCards.pick_representative_image_url(post) ||
-          fallback_image_url(conn),
+      image_url: SocialCards.image_url_for(post) || fallback_image_url(conn),
       url: permalink_url(conn, post),
       site_name: blog_name(conn),
       published_time: post.publish_at,

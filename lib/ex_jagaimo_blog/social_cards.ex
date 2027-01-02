@@ -80,6 +80,10 @@ defmodule ExJagaimoBlog.SocialCards do
   @doc "Whether `text` fits a card's description without being cut."
   def fits?(text), do: text |> collapse_whitespace() |> String.length() <= @summary_max_length
 
+  @doc "The card image for `post`: its chosen one, else the first in its story, else `nil`."
+  def image_url_for(%Post{} = post),
+    do: presence(post.social_image_url) || pick_representative_image_url(post)
+
   @doc """
   The first embedded image's `src` url in `post.story`, to use as the
   card's representative image -- `nil` if `story` has no `<img>` with a

@@ -5,12 +5,17 @@
     <.page_links blog={@blog} class="justify-center" />
   </header>
 
-  <div class="flex flex-col lg:flex-row gap-8">
-    <main class="grow min-w-0">
-      <%= if @top_post do %>
-        <.top_post conn={@conn} post={@top_post} offer_related={@offer_related} />
-      <% end %>
+  <main class={
+    @pinned_posts != [] &&
+      "lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr] lg:gap-x-8"
+  }>
+    <%= if @top_post do %>
+      <.top_post conn={@conn} post={@top_post} offer_related={@offer_related} />
+    <% end %>
 
+    <.pinned_posts :if={@pinned_posts != []} conn={@conn} posts={@pinned_posts} />
+
+    <div>
       <section :if={@highlights != []} class="card bg-success/10 mt-8">
         <div class="card-body">
           <h2 class="card-title text-lg text-success"><%= gettext("More posts") %></h2>
@@ -19,9 +24,8 @@
       </section>
 
       <.tag_cloud tag_cloud={@tag_cloud} class="mt-6" />
-    </main>
-    <.pinned_posts :if={@pinned_posts != []} conn={@conn} posts={@pinned_posts} />
-  </div>
+    </div>
+  </main>
 
   <footer class="mt-8 pt-4 border-t border-base-300 text-sm text-center text-base-content/70">
     <.link navigate={~p"/privacy-policy"} class="underline">{dgettext("legal", "Privacy Policy")}</.link>

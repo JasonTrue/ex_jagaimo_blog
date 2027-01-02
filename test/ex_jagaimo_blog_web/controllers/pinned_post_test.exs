@@ -60,6 +60,27 @@ defmodule ExJagaimoBlogWeb.PinnedPostTest do
     assert pinned(ctx.conn) == ["Middle"]
   end
 
+  test "a pinned post's card has its social card image, if it has one", ctx do
+    {:ok, chosen} =
+      Blogs.update_post(ctx.old, %{"social_image_url" => "https://example.com/a.jpg"})
+
+    in_story =
+      insert(:post, blog: ctx.blog, story: ~s(<p>Hi</p><img src="https://example.com/b.jpg">))
+
+    for post <- [chosen, in_story, insert(:post, blog: ctx.blog, story: "<p>No image</p>")],
+        do: :ok = Blogs.pin_post(post)
+
+    images = ctx.conn |> landing() |> Floki.find("aside[data-pinned-posts] li img")
+
+    assert Floki.attribute(images, "src") == [
+             "https://example.com/b.jpg",
+             "https://example.com/a.jpg"
+           ]
+
+    # The title says what the card is about.
+    assert Floki.attribute(images, "alt") == ["", ""]
+  end
+
   test "another blog's pinned posts aren't shown", ctx do
     :ok = Blogs.pin_post(insert(:post))
     assert pinned(ctx.conn) == []
