@@ -1,6 +1,7 @@
 defmodule ExJagaimoBlogWeb.PostHTML do
   use ExJagaimoBlogWeb, :html
 
+  import ExJagaimoBlogWeb.PageLinks
   import ExJagaimoBlogWeb.ReadingTimeLabel
   import ExJagaimoBlogWeb.RelatedPostsList
   import ExJagaimoBlogWeb.ShareDialog

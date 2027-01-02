@@ -1,7 +1,7 @@
 defmodule ExJagaimoBlogWeb.Features.PagesTest do
   use ExJagaimoBlogWeb.FeatureCase, async: true
 
-  test "an author writes a page, and it's linked from the footer", %{conn: conn} do
+  test "an author writes a page, and it's linked from the blog's header", %{conn: conn} do
     user = insert(:user, name: "Potato Fan")
     blog = insert(:blog, name: "Potato Blog", host: "post-embed-test.example.com")
     insert(:authorship, user: user, blog: blog)
@@ -24,7 +24,7 @@ defmodule ExJagaimoBlogWeb.Features.PagesTest do
     |> assert_has("h1", text: "About")
     |> assert_has("article", text: "I like soup.")
     |> visit("http://#{host}:4002/archive")
-    |> click("footer[data-site-pages] a", "About")
+    |> click("header nav a", "About")
     |> assert_has("article", text: "I like soup.")
   end
 end
