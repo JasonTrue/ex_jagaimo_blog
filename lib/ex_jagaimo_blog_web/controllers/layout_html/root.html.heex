@@ -119,11 +119,11 @@
 <%= if (blog = @conn.assigns[:blog]) && ExJagaimoBlog.Blogs.Blog.cookie_consent_required?(blog) &&
       is_nil(@conn.assigns[:cookie_consent]) do %>
   <div
-    class="bg-base-200 border-t border-base-300 px-4 py-3 flex items-center gap-4 flex-wrap text-sm"
+    class="bg-base-200 border-t border-base-300 px-4 py-3 flex items-center gap-x-4 gap-y-3 flex-wrap text-sm max-md:[&_form]:w-full max-md:[&_button]:grow max-md:[&_button[value=rejected]]:border-base-content/30 pointer-coarse:[&_button]:h-11"
     data-cookie-consent-section
     data-cookie-consent-banner
   >
-    <p class="flex-1 min-w-0">
+    <p class="basis-full md:basis-0 md:grow min-w-0">
       {dgettext(
         "legal",
         "This site uses cookies. Read our"
