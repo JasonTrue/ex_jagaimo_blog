@@ -1,27 +1,35 @@
-// Opens the device's share menu where there is one, else copies the link.
-function setUpShareButton(button) {
-  const label = button.querySelector("[data-share-label]")
+// The share dialog's "Other" button, which copies the post's link.
+async function copy(text, button) {
+  // Missing on plain http, and may be refused by the reader's settings.
+  if (navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch { /* try the older way */ }
+  }
+
+  const field = document.createElement("textarea")
+  field.value = text
+  field.readOnly = true
+  field.className = "fixed opacity-0"
+  button.after(field)
+  field.select()
+  const copied = document.execCommand("copy")
+  field.remove()
+  button.focus()
+  return copied
+}
+
+document.querySelectorAll("button[data-copy]").forEach(button => {
+  const label = button.querySelector("[data-copy-label]")
   const original = label.textContent
 
   button.hidden = false
   button.addEventListener("click", async () => {
-    const {shareUrl: url, shareTitle: title, shareCopied: copied} = button.dataset
-
-    if (navigator.share) {
-      // Rejects when the reader closes the menu without sharing.
-      await navigator.share({url, title}).catch(() => {})
-      return
-    }
-
-    try {
-      await navigator.clipboard.writeText(url)
-      label.textContent = copied
-      setTimeout(() => { label.textContent = original }, 3000)
-    } catch {
-      // The clipboard is refused on plain http, or by the reader's settings.
-      window.prompt(original, url)
-    }
+    const copied = await copy(button.dataset.copy, button)
+    label.textContent = copied ? button.dataset.copied : button.dataset.copy
   })
-}
-
-document.querySelectorAll("button[data-share-url]").forEach(setUpShareButton)
+  button.closest("[popover]").addEventListener("toggle", event => {
+    if (event.newState === "open") label.textContent = original
+  })
+})
