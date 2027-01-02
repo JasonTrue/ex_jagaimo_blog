@@ -19,13 +19,12 @@ defmodule ExJagaimoBlog.Images do
 
   @doc """
   The S3 key an image should be stored at:
-  `uploads/${user_id}/${blog_id}/${type}/${slug_or_uuid}` (no leading slash,
-  the normal S3 key convention) -- `slug_or_uuid` is the owning Post/Gallery's
-  slug when one is available, otherwise a freshly generated uuid (renaming
-  once a slug exists later is deferred).
+  `uploads/${user_id}/${blog_id}/${type}/${uuid}` (no leading slash, the normal
+  S3 key convention). Always the image's own uuid: a post can have many images,
+  so a key built from the post's slug would make them overwrite each other.
   """
-  def path_for(user_id, blog_id, type, slug_or_uuid) do
-    "uploads/#{user_id}/#{blog_id}/#{type}/#{slug_or_uuid}"
+  def path_for(user_id, blog_id, type, uuid) do
+    "uploads/#{user_id}/#{blog_id}/#{type}/#{uuid}"
   end
 
   def create_image(attrs) do
