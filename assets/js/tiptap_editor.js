@@ -1098,6 +1098,47 @@ function buildToolbar(editor, groups) {
 
 const AUTOSAVE_DEBOUNCE_MS = 2500
 
+// Returns an "image-ready" listener that inserts each uploaded image.
+//
+// Inserting an image leaves it selected, and inserting at a selected image
+// replaces it. That's right when the author selected it, but not when it's
+// only selected because it was just uploaded. So until the selection next
+// changes, further uploads go beside the previous ones, in the order they
+// were picked.
+function insertUploadedImages(editor) {
+  let recent = []
+  let inserting = false
+  editor.on("selectionUpdate", () => { if (!inserting) recent = [] })
+
+  function positionBesideRecent(order) {
+    const next = recent.find(image => image.order > order)
+    const neighbour = next || recent[recent.length - 1]
+    let position = null
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "imagePlus" || node.attrs.src !== neighbour?.url) return
+      position = next ? pos : pos + node.nodeSize
+    })
+    return position
+  }
+
+  return ({detail: {url, alt, order}}) => {
+    const attrs = {src: url, alt: alt || ""}
+    const position = positionBesideRecent(order)
+    const chain = editor.chain().focus()
+
+    inserting = true
+    if (position === null) {
+      recent = []
+      chain.setImage(attrs).run()
+    } else {
+      chain.insertContentAt(position, {type: "imagePlus", attrs}).run()
+    }
+    inserting = false
+
+    recent = [...recent, {url, order}].sort((a, b) => a.order - b.order)
+  }
+}
+
 export function mountEditor(mountEl) {
   const imageUpload = mountEl.dataset.tiptapImageUpload === "true"
   const hiddenInput = document.querySelector(mountEl.dataset.tiptapTarget)
@@ -1149,9 +1190,7 @@ export function mountEditor(mountEl) {
 
   if (imageUpload) {
     const uploadContainer = document.querySelector("[data-post-embed-upload]")
-    uploadContainer?.addEventListener("image-ready", ({detail: {url, alt}}) => {
-      editor.chain().focus().setImage({src: url, alt: alt || ""}).run()
-    })
+    uploadContainer?.addEventListener("image-ready", insertUploadedImages(editor))
   }
 
   const form = mountEl.closest("form")

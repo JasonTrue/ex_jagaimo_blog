@@ -366,7 +366,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
             socket
             |> assign(images: [image | socket.assigns.images], upload_error: nil)
             |> seed_alt_text_state()
-            |> maybe_push_image_ready(image)
+            |> maybe_push_image_ready(image, entry)
 
           {:noreply, socket}
 
@@ -541,14 +541,21 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
     """
   end
 
-  defp maybe_push_image_ready(%{assigns: %{type: "post_embed", blog: blog}} = socket, image) do
+  # Uploads can finish out of order. The browser numbers entry refs in the
+  # order files are picked, so `order` lets the editor keep that order.
+  defp maybe_push_image_ready(
+         %{assigns: %{type: "post_embed", blog: blog}} = socket,
+         image,
+         entry
+       ) do
     push_event(socket, "image-ready", %{
       url: Images.public_url(image, blog),
-      alt: image.alt_text || ""
+      alt: image.alt_text || "",
+      order: String.to_integer(entry.ref)
     })
   end
 
-  defp maybe_push_image_ready(socket, _image), do: socket
+  defp maybe_push_image_ready(socket, _image, _entry), do: socket
 
   defp alt_text_state_for_render(alt_text_state, image) do
     Map.get(alt_text_state, to_string(image.id), %{
