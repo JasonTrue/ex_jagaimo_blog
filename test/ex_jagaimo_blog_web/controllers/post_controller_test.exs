@@ -533,6 +533,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert Enum.map(links, &(&1 |> Floki.text() |> String.trim())) ==
                ~w(Facebook X Bluesky Threads Mastodon LinkedIn Reddit WhatsApp LINE Email)
 
+      assert length(Floki.find(links, "svg")) == 9
+
       for link <- links do
         [href] = Floki.attribute(link, "href")
         assert URI.decode_www_form(href) =~ url

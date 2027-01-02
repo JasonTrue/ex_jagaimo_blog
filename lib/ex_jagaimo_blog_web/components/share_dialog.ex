@@ -41,7 +41,7 @@ defmodule ExJagaimoBlogWeb.ShareDialog do
       <ul class="grid grid-cols-2 gap-1">
         <li :for={{service, name, href} <- services(@url, @title)}>
           <a href={href} target="_blank" rel="noopener nofollow" class={item_class()}>
-            <.brand_icon service={service} fallback="hero-chat-bubble-left" class="size-5 shrink-0" />
+            <.brand_icon service={service} class="size-5 shrink-0" />
             {name}
           </a>
         </li>

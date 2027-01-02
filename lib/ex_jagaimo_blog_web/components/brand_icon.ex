@@ -20,14 +20,13 @@ defmodule ExJagaimoBlogWeb.BrandIcon do
          end)
 
   attr :service, :atom, required: true
-  attr :fallback, :string, default: "hero-globe-alt", doc: "for a service with no icon"
   attr :class, :string, default: "size-4"
 
   def brand_icon(assigns) do
     case @icons[to_string(assigns.service)] do
       nil ->
         ~H"""
-        <.icon name={@fallback} class={@class} />
+        <.icon name="hero-globe-alt" class={@class} />
         """
 
       {view_box, shape} ->
