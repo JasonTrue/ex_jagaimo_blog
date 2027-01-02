@@ -30,6 +30,29 @@ if (!window.__imageUploadBeforeUnloadBound) {
   })
 }
 
+// LiveView silently drops a file picked while it isn't connected: it clears
+// the input, then discards the event. So until a widget's hook says it's
+// connected, hold its files here, keyed by the widget's id, and stop
+// LiveView seeing the event. Capture phase on window, to run before
+// LiveView's own listeners.
+const connectedWidgets = new Set()
+const heldFiles = new Map()
+
+function holdFilesUntilConnected(event) {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement) || input.type !== "file") return
+
+  const widget = input.closest("[phx-hook='ImagePaste']")
+  if (!widget || connectedWidgets.has(widget.id)) return
+
+  event.stopImmediatePropagation()
+  heldFiles.set(widget.id, [...(heldFiles.get(widget.id) || []), ...input.files])
+  input.value = ""
+}
+
+window.addEventListener("input", holdFilesUntilConnected, true)
+window.addEventListener("change", holdFilesUntilConnected, true)
+
 const ImagePaste = {
   mounted() {
     this.handlePaste = event => {
@@ -74,6 +97,30 @@ const ImagePaste = {
     this.handleEvent("image-ready", ({url, alt}) => {
       this.el.dispatchEvent(new CustomEvent("image-ready", { detail: { url, alt }, bubbles: true }))
     })
+
+    this.uploadHeldFiles()
+  },
+
+  disconnected() {
+    connectedWidgets.delete(this.el.id)
+  },
+
+  reconnected() {
+    this.uploadHeldFiles()
+  },
+
+  uploadHeldFiles() {
+    connectedWidgets.add(this.el.id)
+
+    const files = heldFiles.get(this.el.id)
+    const input = this.el.querySelector("input[type='file']")
+    if (!files || !input) return
+
+    heldFiles.delete(this.el.id)
+    const dataTransfer = new DataTransfer()
+    files.forEach(file => dataTransfer.items.add(file))
+    input.files = dataTransfer.files
+    input.dispatchEvent(new Event("input", { bubbles: true }))
   },
 
   updated() {
@@ -89,6 +136,7 @@ const ImagePaste = {
   },
 
   destroyed() {
+    connectedWidgets.delete(this.el.id)
     this.el.removeEventListener("paste", this.handlePaste)
     window.__dirtyImageUploads.delete(this.el.id)
 

@@ -85,9 +85,9 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     assert Enum.uniq(Enum.map(images, & &1.gallery_id)) |> length() == 1
   end
 
-  test "an author can insert an uploaded image into a brand-new, not-yet-saved post", %{
-    conn: conn
-  } do
+  # Returns the blog, its url for a new post, and a conn logged in there,
+  # with S3 mocked.
+  defp new_post_page(conn) do
     user = insert(:user)
 
     # /posts/new resolves its blog from the request Host header, so this
@@ -161,8 +161,16 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
         ExJagaimoBlogWeb.Endpoint.session_options()
       )
 
+    {blog, "http://#{blog_host}:4002/posts/new", conn}
+  end
+
+  test "an author can insert an uploaded image into a brand-new, not-yet-saved post", %{
+    conn: conn
+  } do
+    {blog, url, conn} = new_post_page(conn)
+
     conn
-    |> visit("http://#{blog_host}:4002/posts/new")
+    |> visit(url)
     |> assert_has("button[aria-label='Insert image']")
     # Driving the hidden file input directly, same as a real OS file picker
     # resolving after a click on the editor's "Insert image" toolbar
@@ -202,6 +210,79 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
 
     assert [image] = Images.list_images_for(blog.id, type: "post_embed")
     assert post.story =~ image.s3_key
+  end
+
+  # Holds each connected ImageUploadLive mount for this blog until it's sent
+  # :continue, so a test can act while the page isn't connected yet.
+  defp hold_upload_connection(blog) do
+    test_pid = self()
+    id = "hold-upload-#{blog.id}"
+
+    :telemetry.attach(
+      id,
+      [:phoenix, :live_view, :mount, :start],
+      fn _event, _measurements, metadata, _config ->
+        if metadata.socket.view == ExJagaimoBlogWeb.ImageUploadLive and
+             Phoenix.LiveView.connected?(metadata.socket) and
+             metadata.session["blog_id"] == blog.id do
+          send(test_pid, {:connecting, self()})
+
+          receive do
+            :continue -> :ok
+          after
+            20_000 -> :ok
+          end
+        end
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(id) end)
+  end
+
+  test "an image picked before the editor has connected is still inserted", %{conn: conn} do
+    {blog, url, conn} = new_post_page(conn)
+    hold_upload_connection(blog)
+
+    conn =
+      conn
+      |> visit(url)
+      |> assert_has("button[aria-label='Insert image']")
+
+    assert_receive {:connecting, live_view}, 10_000
+    conn = upload(conn, "Upload post_embed", @one)
+    send(live_view, :continue)
+
+    assert_has(conn, "img.image-plus-img", timeout: 10_000)
+  end
+
+  test "every image picked before the page has connected is uploaded", %{conn: conn} do
+    {blog, url, conn} = new_post_page(conn)
+    hold_upload_connection(blog)
+    conn = visit(conn, URI.merge(url, "/users/settings") |> to_string())
+
+    assert_receive {:connecting, live_view}, 10_000
+
+    conn =
+      conn
+      |> upload("Upload author_bio", @one)
+      |> upload("Upload author_bio", @two)
+
+    send(live_view, :continue)
+
+    assert_has(conn, @saved_image, count: 2, timeout: 10_000)
+  end
+
+  test "an image picked while the connection is down is uploaded once it's back", %{conn: conn} do
+    {_blog, url, conn} = new_post_page(conn)
+
+    conn
+    |> visit(url)
+    |> assert_has("body[data-post-embed-upload-ready]")
+    |> evaluate("new Promise(resolve => window.liveSocket.disconnect(resolve))")
+    |> upload("Upload post_embed", @one)
+    |> evaluate("window.liveSocket.connect()")
+    |> assert_has("img.image-plus-img", timeout: 10_000)
   end
 
   test "activating a favicon in the browser deactivates the previously active one", %{
