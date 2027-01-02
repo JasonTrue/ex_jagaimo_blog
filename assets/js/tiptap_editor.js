@@ -1197,6 +1197,7 @@ export function mountEditor(mountEl) {
   const titleInput = form?.elements["post[title]"]
   let autosaveTimer = null
   let lastAutosaved = {title: titleInput?.value, story: hiddenInput.value}
+  let lastRequest = Promise.resolve()
 
   function scheduleAutosave() {
     if (!autosaveUrl) return
@@ -1211,11 +1212,19 @@ export function mountEditor(mountEl) {
     lastAutosaved = {title, story}
 
     const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content")
-    fetch(autosaveUrl, {
+    lastRequest = fetch(autosaveUrl, {
       method: "PATCH",
       headers: {"content-type": "application/json", "x-csrf-token": csrfToken},
       body: JSON.stringify({post: {title, story}})
     }).catch(() => {})
+  }
+
+  // Saves anything still waiting for the autosave delay, and resolves once
+  // it's stored.
+  function saveNow() {
+    if (autosaveTimer) clearTimeout(autosaveTimer)
+    if (autosaveUrl) autosave()
+    return lastRequest
   }
 
   titleInput?.addEventListener("input", scheduleAutosave)
@@ -1227,7 +1236,7 @@ export function mountEditor(mountEl) {
     })
   }
 
-  return {editor, hiddenInput, form}
+  return {editor, hiddenInput, form, saveNow}
 }
 
 export function mountAllEditors() {

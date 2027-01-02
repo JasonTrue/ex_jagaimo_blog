@@ -251,6 +251,38 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
     end
 
+    test "links to the posts before and after it on the same blog", %{conn: conn} do
+      blog = insert(:blog)
+      at = &DateTime.new!(Date.new!(2010, 4, &1), ~T[10:00:00])
+      insert(:post, blog: blog, slug: "older", title: "Older post", publish_at: at.(1))
+      post = insert(:post, blog: blog, publish_at: at.(3))
+      insert(:post, blog: blog, slug: "newer", title: "Newer post", publish_at: at.(5))
+
+      nav =
+        %{conn | host: blog.host}
+        |> get(~p"/posts/#{post}")
+        |> html_response(200)
+        |> Floki.parse_document!()
+        |> Floki.find("nav[data-post-neighbours]")
+
+      assert Floki.attribute(nav, "a[rel=prev]", "href") == ["/archive/2010/4/1/older"]
+      assert Floki.attribute(nav, "a[rel=next]", "href") == ["/archive/2010/4/5/newer"]
+      assert Floki.text(nav) =~ "Older post"
+      assert Floki.text(nav) =~ "Newer post"
+    end
+
+    test "a blog's only post has no previous or next links", %{conn: conn} do
+      html = conn |> get(~p"/posts/#{insert(:post)}") |> html_response(200)
+      refute html =~ "data-post-neighbours"
+    end
+
+    test "images after the first load only when they're scrolled to", %{conn: conn} do
+      post = insert(:post, story: ~s(<p><img src="/1.jpg"> <img src="/2.jpg"></p>))
+      html = conn |> get(~p"/posts/#{post}") |> html_response(200)
+
+      assert html =~ ~s(<img src="/1.jpg"> <img loading="lazy" src="/2.jpg">)
+    end
+
     test "renders an og:type=article social card", %{conn: conn} do
       post =
         insert(:post,
@@ -463,6 +495,68 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ mine.title
       refute html =~ "My published post"
       refute html =~ "Someone else's"
+    end
+  end
+
+  describe "previewing a draft" do
+    setup %{conn: conn} do
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+      draft = [blog: blog, user: user, status: "draft", publish_at: nil, slug: nil]
+      conn = %{conn | host: blog.host}
+      %{conn: log_in_user(conn, user), visitor: conn, blog: blog, draft: draft}
+    end
+
+    test "shows the author the saved draft, with a way back to editing", ctx do
+      post = insert(:post, ctx.draft ++ [title: "Half done", story: "<p>So far.</p>"])
+      html = ctx.conn |> get(~p"/posts/#{post}/preview") |> html_response(200)
+
+      assert html =~ "Half done"
+      assert html =~ "<p>So far.</p>"
+      assert html =~ "Not published yet"
+      assert html =~ ~s(href="/posts/#{post.id}/edit")
+      refute html =~ "Unpublish"
+    end
+
+    test "works before the draft has a title or any text", ctx do
+      post = insert(:post, ctx.draft ++ [title: nil, story: nil])
+      html = ctx.conn |> get(~p"/posts/#{post}/preview") |> html_response(200)
+      assert html =~ "(untitled draft)"
+    end
+
+    test "is only for the blog's authors", ctx do
+      post = insert(:post, ctx.draft)
+      outsider = ExJagaimoBlog.AccountsFixtures.user_fixture()
+
+      assert ctx.visitor |> get(~p"/posts/#{post}/preview") |> redirected_to() ==
+               ~p"/users/log-in"
+
+      assert ctx.visitor
+             |> log_in_user(outsider)
+             |> get(~p"/posts/#{post}/preview")
+             |> response(403)
+
+      elsewhere = insert(:post, Keyword.put(ctx.draft, :blog, insert(:blog)))
+
+      assert_error_sent 404, fn -> get(ctx.conn, ~p"/posts/#{elsewhere}/preview") end
+    end
+
+    test "a published post's preview is the post itself", ctx do
+      post = insert(:post, blog: ctx.blog, publish_at: ~U[2010-04-27 10:00:00Z], slug: "live")
+
+      assert ctx.conn |> get(~p"/posts/#{post}/preview") |> redirected_to() ==
+               "/archive/2010/4/27/live"
+    end
+
+    test "is linked from the editor and the drafts list, but only for drafts", ctx do
+      post = insert(:post, ctx.draft)
+      live = insert(:post, blog: ctx.blog)
+      link = ~s(href="/posts/#{post.id}/preview")
+
+      assert ctx.conn |> get(~p"/posts/#{post}/edit") |> html_response(200) =~ link
+      assert ctx.conn |> get(~p"/posts/drafts") |> html_response(200) =~ link
+      refute ctx.conn |> get(~p"/posts/#{live}/edit") |> html_response(200) =~ "/preview"
     end
   end
 

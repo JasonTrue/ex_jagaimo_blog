@@ -12,6 +12,7 @@
           <% end %>
           <div class="text-sm text-base-content/70">
             <%= gettext("Last saved %{time}", time: Calendar.strftime(post.updated_at, "%Y-%m-%d %H:%M")) %>
+            &middot; <%= link gettext("Preview"), to: ~p"/posts/#{post}/preview", class: "link" %>
           </div>
         </li>
       <% end %>

@@ -1,3 +1,28 @@
 <div class="max-w-3xl mx-auto p-4">
   <.post conn={@conn} post={@post} />
+  <nav
+    :if={@older_post || @newer_post}
+    data-post-neighbours
+    aria-label={gettext("More posts")}
+    class="flex flex-col sm:flex-row justify-between gap-4 pt-6 mt-6 border-t border-base-300"
+  >
+    <.link
+      :if={@older_post}
+      href={permalink_path(@conn, @older_post)}
+      rel="prev"
+      class="group sm:max-w-1/2"
+    >
+      <span class="block text-sm text-base-content/70">{gettext("Older post")}</span>
+      <span class="group-hover:underline">{@older_post.title}</span>
+    </.link>
+    <.link
+      :if={@newer_post}
+      href={permalink_path(@conn, @newer_post)}
+      rel="next"
+      class="group sm:max-w-1/2 sm:ml-auto sm:text-right"
+    >
+      <span class="block text-sm text-base-content/70">{gettext("Newer post")}</span>
+      <span class="group-hover:underline">{@newer_post.title}</span>
+    </.link>
+  </nav>
 </div>

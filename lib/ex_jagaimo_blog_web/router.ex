@@ -31,6 +31,7 @@ defmodule ExJagaimoBlogWeb.Router do
     # /posts/:id (:show) would swallow "drafts" as the :id param.
     get "/posts/drafts", PostController, :drafts
     resources "/posts", PostController, except: [:create]
+    get "/posts/:id/preview", PostController, :preview
     patch "/posts/:id/autosave", PostController, :autosave
     put "/posts/:id/unpublish", PostController, :unpublish
     resources "/blogs", BlogController

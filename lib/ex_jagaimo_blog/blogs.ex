@@ -131,6 +131,33 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
+  @doc """
+  The published posts just before and after `post` on its blog, as
+  `{older, newer}`. Either is `nil` at the end of the list.
+  """
+  def adjacent_posts(%Post{id: id, blog_id: blog_id, publish_at: %DateTime{} = at}) do
+    posts =
+      query_posts()
+      |> only_published()
+      |> where([post], post.blog_id == ^blog_id and not is_nil(post.publish_at))
+      |> select([post], struct(post, [:id, :slug, :title, :publish_at]))
+      |> limit(1)
+
+    older =
+      posts
+      |> where([p], p.publish_at < ^at or (p.publish_at == ^at and p.id < ^id))
+      |> order_by([p], desc: p.publish_at, desc: p.id)
+
+    newer =
+      posts
+      |> where([p], p.publish_at > ^at or (p.publish_at == ^at and p.id > ^id))
+      |> order_by([p], asc: p.publish_at, asc: p.id)
+
+    {Repo.one(older), Repo.one(newer)}
+  end
+
+  def adjacent_posts(%Post{}), do: {nil, nil}
+
   @doc "Every published post of `blog`, with only the fields a sitemap needs."
   def list_sitemap_posts(%Blog{} = blog) do
     query_posts()
