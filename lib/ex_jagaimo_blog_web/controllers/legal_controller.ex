@@ -16,7 +16,7 @@ defmodule ExJagaimoBlogWeb.LegalController do
   def privacy(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
     render(conn, "privacy.html",
       blog: blog,
-      has_videos: Blogs.has_videos?(blog),
+      has_youtube_videos: Blogs.has_youtube_videos?(blog),
       title: gettext("Privacy Policy")
     )
   end
@@ -24,7 +24,7 @@ defmodule ExJagaimoBlogWeb.LegalController do
   def cookies(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
     render(conn, "cookies.html",
       blog: blog,
-      has_videos: Blogs.has_videos?(blog),
+      has_youtube_videos: Blogs.has_youtube_videos?(blog),
       title: gettext("Cookie Policy")
     )
   end
