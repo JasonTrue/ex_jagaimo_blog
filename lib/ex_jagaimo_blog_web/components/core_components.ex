@@ -503,7 +503,7 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
     <meta name="twitter:title" content={@card.title} />
     <meta :if={@card.description} name="twitter:description" content={@card.description} />
     <meta :if={@card.image_url} name="twitter:image" content={@card.image_url} />
-    <script :if={@card.type == "article"} type="application/ld+json">
+    <script :if={@card.type in ["article", "profile"]} type="application/ld+json">
       <%= Phoenix.HTML.raw(structured_data(@card)) %>
     </script>
     """
@@ -511,8 +511,27 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
 
   # escape: :html_safe keeps a "</script>" in a title from ending the element.
   defp structured_data(card) do
+    card
+    |> structured_page()
+    |> Map.put("@context", "https://schema.org")
+    |> reject_nil()
+    |> Jason.encode!(escape: :html_safe)
+  end
+
+  defp structured_page(%{type: "profile"} = card) do
     %{
-      "@context" => "https://schema.org",
+      "@type" => "ProfilePage",
+      "url" => card.url,
+      "mainEntity" =>
+        card.title
+        |> structured_person(card.url, card.author_links)
+        |> Map.merge(%{"description" => card.description, "image" => card.image_url})
+        |> reject_nil()
+    }
+  end
+
+  defp structured_page(card) do
+    %{
       "@type" => "BlogPosting",
       "headline" => card.title,
       "description" => card.description,
@@ -521,11 +540,20 @@ defmodule ExJagaimoBlogWeb.CoreComponents do
       "mainEntityOfPage" => card.url,
       "datePublished" => card.published_time,
       "dateModified" => card.modified_time,
-      "author" => %{"@type" => "Person", "name" => card.author_name, "url" => card.author_url}
+      "author" => structured_person(card.author_name, card.author_url, card.author_links)
     }
-    |> Map.reject(fn {_key, value} -> is_nil(value) end)
-    |> Jason.encode!(escape: :html_safe)
   end
+
+  defp structured_person(name, url, links) do
+    reject_nil(%{
+      "@type" => "Person",
+      "name" => name,
+      "url" => url,
+      "sameAs" => if(links != [], do: links)
+    })
+  end
+
+  defp reject_nil(map), do: Map.reject(map, fn {_key, value} -> is_nil(value) end)
 
   @doc """
   Renders a tag cloud as a set of linked badges, sized by weight, wrapped

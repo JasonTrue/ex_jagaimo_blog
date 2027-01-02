@@ -13,6 +13,7 @@ defmodule ExJagaimoBlog.Accounts.User do
     field :authenticated_at, :naive_datetime, virtual: true
     field :is_admin, :boolean, default: false
     field :bio, :string
+    embeds_many :links, ExJagaimoBlog.Accounts.Link, on_replace: :delete
 
     timestamps()
   end
@@ -110,6 +111,14 @@ defmodule ExJagaimoBlog.Accounts.User do
   """
   def bio_changeset(user, attrs) do
     cast(user, attrs, [:bio])
+  end
+
+  @doc "A user changeset for replacing the links shown on their author page and posts."
+  def links_changeset(user, attrs) do
+    user
+    |> cast(attrs, [])
+    |> cast_embed(:links)
+    |> validate_length(:links, max: 20)
   end
 
   @doc """

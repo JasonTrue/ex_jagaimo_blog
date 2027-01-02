@@ -9,6 +9,7 @@
   <div class="text-sm text-base-content/70 pb-4">
     <address class="not-italic inline">
       <%= link @post.user.name, to: ~p"/authors/#{@post.user}", class: "hover:underline" %>
+      <.author_links :if={!assigns[:in_list]} user={@post.user} icons_only />
     </address>
     &middot;
     <%= if assigns[:draft],

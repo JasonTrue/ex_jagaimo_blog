@@ -39,6 +39,14 @@
     <.button>Save biography</.button>
   </.form>
 
+  <div :if={@authored_blogs != []} class="pt-6">
+    <h2 class="text-xl pb-2"><%= gettext("Social media and website links") %></h2>
+    {live_render(@conn, ExJagaimoBlogWeb.AuthorLinksLive,
+      id: "author-links",
+      session: %{"user_id" => @current_scope.user.id}
+    )}
+  </div>
+
   <div :if={@authored_blogs != []} class="pt-6 space-y-4">
     <h2 class="text-xl pb-2"><%= gettext("Author bio image") %></h2>
 

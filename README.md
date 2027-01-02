@@ -45,6 +45,8 @@ in leveraging this code for your own projects please file an [issue](https://git
 I'm probably open to converting this to a MIT or similar license but I'm only
 likely to do that if a couple of people show interest in the code.
 
+Most of the social media icons are from [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0).
+
 # Running
 
 If you want full text search, you'll need to run a copy of Meilisearch (open-source edition) that

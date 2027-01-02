@@ -31,6 +31,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       :modified_time,
       :author_name,
       :author_url,
+      author_links: [],
       tag_names: []
     ]
   end
@@ -54,6 +55,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       modified_time: post.updated_at,
       author_name: post.user.name,
       author_url: absolute_url(conn, ~p"/authors/#{post.user}"),
+      author_links: Enum.map(post.user.links, & &1.url),
       tag_names: Enum.map(post.tags, & &1.name)
     }
   end
@@ -81,6 +83,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       description: SocialCards.summarize_text(user.bio),
       image_url: author_bio_image_url(conn, user) || fallback_image_url(conn),
       url: absolute_url(conn, ~p"/authors/#{user}"),
+      author_links: Enum.map(user.links, & &1.url),
       site_name: blog_name(conn)
     }
   end
