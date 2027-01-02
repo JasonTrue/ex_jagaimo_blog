@@ -2,6 +2,9 @@ defmodule ExJagaimoBlog.Blogs.PostRevision do
   @moduledoc """
   What a post said at one point. `saved` is false for an autosave. `user` is
   whoever made the change, when that's known.
+
+  Most versions are stored as `story_delta`, the difference from the next newer
+  one. `ExJagaimoBlog.Blogs.PostHistory` fills in `story` when reading them.
   """
   use Ecto.Schema
 
@@ -10,6 +13,7 @@ defmodule ExJagaimoBlog.Blogs.PostRevision do
     belongs_to :user, ExJagaimoBlog.Accounts.User
     field :title, :string
     field :story, :string
+    field :story_delta, :map
     field :summary, :string
     field :saved, :boolean, default: false
 

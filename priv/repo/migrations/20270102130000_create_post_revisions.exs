@@ -7,6 +7,7 @@ defmodule ExJagaimoBlog.Repo.Migrations.CreatePostRevisions do
       add :user_id, references(:users, on_delete: :nilify_all)
       add :title, :text
       add :story, :text
+      add :story_delta, :map
       add :summary, :text
       add :saved, :boolean, null: false, default: false
 

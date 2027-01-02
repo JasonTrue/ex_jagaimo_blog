@@ -18,7 +18,7 @@ defmodule ExJagaimoBlog.PostHistoryTest do
     time = DateTime.utc_now() |> DateTime.add(-minutes, :minute) |> DateTime.truncate(:second)
 
     Repo.update_all(from(r in PostRevision, where: r.post_id == ^post.id),
-      set: [inserted_at: time]
+      set: [inserted_at: time, updated_at: time]
     )
   end
 
@@ -140,5 +140,104 @@ defmodule ExJagaimoBlog.PostHistoryTest do
 
     refute_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: used.id})
     assert_enqueued(worker: Images.DeleteImageWorker, args: %{image_id: unused.id})
+  end
+
+  defp long_story(ending), do: String.duplicate("<p>Some long paragraph.</p>", 50) <> ending
+
+  test "only the newest version is stored in full", %{post: post, user: user} do
+    for n <- 1..3, do: {:ok, _} = Blogs.update_post(post, %{"story" => long_story("#{n}")}, user)
+    {:ok, _} = Blogs.autosave_post(post, %{"story" => long_story("4")}, user)
+    {:ok, _} = Blogs.autosave_post(post, %{"story" => long_story("5")}, user)
+
+    assert stories(post) == Enum.map([5, 3, 2, 1], &long_story("#{&1}")) ++ ["<p>one</p>"]
+
+    rows = Repo.all(from r in PostRevision, where: r.post_id == ^post.id, order_by: [desc: r.id])
+    assert [true, false, false, false, true] == Enum.map(rows, &(&1.story != nil))
+
+    for revision <- PostHistory.list(post) do
+      assert PostHistory.get!(post, revision.id).story == revision.story
+    end
+  end
+
+  describe "clean-up" do
+    @weeks_4 4 * 7 * 24 * 60
+
+    defp image(post) do
+      {:ok, image} =
+        Images.create_image(%{
+          user_id: post.user_id,
+          blog_id: post.blog_id,
+          type: "post_embed",
+          post_id: post.id
+        })
+
+      image
+    end
+
+    defp tag(image, post), do: ~s(<img src="#{Images.public_url(image, post.blog)}">)
+    defp clean_up, do: perform_job(ExJagaimoBlog.Blogs.PostHistoryWorker, %{})
+
+    defp deleting?(image),
+      do:
+        image.id in Enum.map(
+          all_enqueued(worker: Images.DeleteImageWorker),
+          & &1.args["image_id"]
+        )
+
+    setup %{post: post, user: user} do
+      [removed, kept] = [image(post), image(post)]
+      story = tag(removed, post) <> tag(kept, post)
+      {:ok, _} = Blogs.update_post(post, %{"story" => story}, user)
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => long_story("draft")}, user)
+      {:ok, post} = Blogs.update_post(post, %{"story" => long_story(tag(kept, post))}, user)
+      %{post: post, removed: removed, kept: kept, first: story}
+    end
+
+    test "waits until nothing has changed for four weeks", %{post: post, user: user} = ctx do
+      age(post, @weeks_4 - 60)
+      assert :ok = clean_up()
+      assert length(stories(post)) == 4
+
+      age(post, @weeks_4 + 60)
+      {:ok, _} = Blogs.update_post(post, %{"title" => "New"}, user)
+      assert :ok = clean_up()
+      assert length(stories(post)) == 5
+      refute deleting?(ctx.removed)
+    end
+
+    test "then removes autosaves and images the post no longer uses", %{post: post} = ctx do
+      age(post, @weeks_4 + 60)
+      assert :ok = clean_up()
+
+      assert stories(post) == [post.story, ctx.first, "<p>one</p>"]
+      assert deleting?(ctx.removed)
+      refute deleting?(ctx.kept)
+      assert Repo.reload!(post).story == post.story
+    end
+
+    test "keeps the current text even if it was only autosaved, and draft posts", ctx do
+      {:ok, draft} = Blogs.create_draft_post(ctx.post.blog_id, ctx.user.id)
+      {:ok, _} = Blogs.autosave_post(draft, %{"story" => "<p>a</p>"}, ctx.user)
+      age(draft, 6)
+      {:ok, _} = Blogs.autosave_post(draft, %{"story" => "<p>b</p>"}, ctx.user)
+      age(draft, @weeks_4 + 60)
+
+      assert :ok = clean_up()
+      assert stories(draft) == ["<p>b</p>"]
+      assert %{status: "draft", story: "<p>b</p>"} = Repo.reload!(draft)
+    end
+
+    test "keeps an image that's used somewhere else", %{post: post} = ctx do
+      insert(:post, blog: post.blog, story: tag(ctx.removed, post))
+      on_page = image(post)
+      insert(:page, blog: post.blog, body: tag(on_page, post))
+      on_card = image(post)
+
+      insert(:post, blog: post.blog, social_image_url: Images.public_url(on_card, post.blog))
+
+      age(post, @weeks_4 + 60)
+      assert :ok = clean_up()
+      for image <- [ctx.removed, on_page, on_card], do: refute(deleting?(image))
+    end
   end
 end

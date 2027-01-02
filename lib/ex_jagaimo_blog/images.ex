@@ -7,8 +7,11 @@ defmodule ExJagaimoBlog.Images do
   import Ecto.Query
 
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Blogs.Post
+  alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Galleries.Gallery
+  alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlog.Repo
   alias ExJagaimoBlog.Images.DeleteImageWorker
   alias ExJagaimoBlog.Images.FaviconVariantsWorker
@@ -177,8 +180,14 @@ defmodule ExJagaimoBlog.Images do
   S3 object still backing the post's current, published story.
   """
   def enqueue_removed_post_embeds(%Blog{} = blog, story_html, opts) do
-    stories = [story_html | ExJagaimoBlog.Blogs.PostHistory.stories(opts[:post_id])]
+    enqueue_unused_post_embeds(blog, [story_html | PostHistory.stories(opts[:post_id])], opts)
+  end
 
+  @doc """
+  Like `enqueue_removed_post_embeds/3`, but only the given stories count as
+  using an image, along with other posts, pages and social cards.
+  """
+  def enqueue_unused_post_embeds(%Blog{} = blog, stories, opts) do
     case referenced_urls(stories) do
       :unknown ->
         :ok
@@ -187,6 +196,7 @@ defmodule ExJagaimoBlog.Images do
         blog.id
         |> list_images_for(Keyword.put(opts, :type, "post_embed"))
         |> Enum.reject(&(public_url(&1, blog) in referenced))
+        |> Enum.reject(&used_elsewhere?(public_url(&1, blog), opts[:post_id]))
         |> Enum.each(&enqueue_delete/1)
     end
   end
@@ -205,6 +215,15 @@ defmodule ExJagaimoBlog.Images do
           {:halt, :unknown}
       end
     end)
+  end
+
+  defp used_elsewhere?(url, post_id) do
+    Repo.exists?(
+      from p in Post,
+        where:
+          (p.id != ^post_id and fragment("strpos(?, ?) > 0", p.story, ^url)) or
+            p.social_image_url == ^url
+    ) or Repo.exists?(from p in Page, where: fragment("strpos(?, ?) > 0", p.body, ^url))
   end
 
   defp enqueue_delete(%Image{id: id}) do
