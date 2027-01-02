@@ -1,0 +1,31 @@
+<div class="max-w-3xl mx-auto p-4">
+  <div class="alert alert-info mb-6 flex flex-col items-stretch sm:flex-row sm:items-center">
+    <div class="grow">
+      <p>
+        {if @current,
+          do: gettext("This is what the post says now."),
+          else: gettext("This is an earlier version of the post.")}
+      </p>
+      <p class="text-sm"><.revision_details revision={@revision} /></p>
+    </div>
+    <div class="flex gap-2 shrink-0">
+      <.link href={~p"/posts/#{@post}/history"} class="btn btn-sm">{gettext("History")}</.link>
+      <%= unless @current do %>
+        <%= link gettext("Restore this version"),
+          to: ~p"/posts/#{@post}/history/#{@revision}/restore",
+          method: :post,
+          class: "btn btn-sm" %>
+      <% end %>
+    </div>
+  </div>
+
+  <h1 class="text-4xl pb-4">
+    {if @revision.title in [nil, ""], do: gettext("(no title)"), else: @revision.title}
+  </h1>
+  <p :if={@revision.summary not in [nil, ""]} class="pb-4 text-base-content/70">
+    <span class="font-semibold">{gettext("Summary")}:</span> {@revision.summary}
+  </p>
+  <article class="post prose max-w-none dark:prose-invert">
+    {story_html(@revision.story)}
+  </article>
+</div>

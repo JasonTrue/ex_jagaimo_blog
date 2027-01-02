@@ -9,6 +9,8 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.Authorship
   alias ExJagaimoBlog.Blogs.Post
+  alias ExJagaimoBlog.Blogs.PostHistory
+  alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Blogs.Blog
   alias ExJagaimoBlog.SocialCards
   alias ExJagaimoBlog.Summaries
@@ -384,14 +386,14 @@ defmodule ExJagaimoBlog.Blogs do
   post is still a draft or already published (see
   `assets/js/tiptap_editor.js`).
   """
-  def autosave_post(%Post{} = post, attrs) do
+  def autosave_post(%Post{} = post, attrs, editor \\ nil) do
     {tag_names, attrs} = pop_tag_names(attrs)
 
     post
     |> Repo.preload(:tags)
     |> Post.draft_changeset(attrs)
     |> maybe_put_tags_assoc(tag_names)
-    |> Repo.update()
+    |> PostHistory.update(user: editor, saved: false)
   end
 
   @doc """
@@ -408,16 +410,30 @@ defmodule ExJagaimoBlog.Blogs do
       {:error, %Ecto.Changeset{}}
 
   """
-  def update_post(%Post{} = post, attrs) do
+  def update_post(%Post{} = post, attrs, editor \\ nil) do
     {tag_names, attrs} = pop_tag_names(attrs)
 
     post
     |> Repo.preload(:tags)
     |> Post.publish_changeset(attrs)
     |> maybe_put_tags_assoc(tag_names)
-    |> Repo.update()
+    |> PostHistory.update(user: editor, saved: true)
     |> index_post_for_search()
     |> enqueue_summary()
+  end
+
+  @doc """
+  Puts a post's title, story and summary back to an earlier version, which
+  becomes its newest one. A draft stays a draft.
+  """
+  def restore_post(%Post{id: id} = post, %PostRevision{post_id: id} = revision, editor) do
+    attrs = Map.take(revision, [:title, :story, :summary])
+
+    if post.status == "draft" do
+      post |> Post.draft_changeset(attrs) |> PostHistory.update(user: editor, saved: true)
+    else
+      update_post(post, attrs, editor)
+    end
   end
 
   @doc "Makes a draft's private link, keeping the one it has."

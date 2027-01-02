@@ -2,6 +2,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   use ExJagaimoBlogWeb, :controller
 
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
@@ -19,6 +20,9 @@ defmodule ExJagaimoBlogWeb.PostController do
     :delete,
     :unpublish,
     :autosave,
+    :history,
+    :revision,
+    :restore,
     :drafts
   ]
 
@@ -31,7 +35,16 @@ defmodule ExJagaimoBlogWeb.PostController do
   plug :require_blog_author when action in @author_actions
 
   plug :reject_when_readonly
-       when action in [:new, :share, :stop_sharing, :update, :delete, :unpublish, :autosave]
+       when action in [
+              :new,
+              :share,
+              :stop_sharing,
+              :update,
+              :delete,
+              :unpublish,
+              :autosave,
+              :restore
+            ]
 
   def index(conn, params) do
     atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
@@ -186,7 +199,7 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Map.put("blog_id", conn.assigns.blog.id)
       |> Map.delete("user_id")
 
-    case Blogs.update_post(post, post_params) do
+    case Blogs.update_post(post, post_params, conn.assigns.current_scope.user) do
       {:ok, post} ->
         Images.enqueue_removed_post_embeds(conn.assigns.blog, post.story, post_id: post.id)
         ping_websub_hub(conn)
@@ -247,13 +260,65 @@ defmodule ExJagaimoBlogWeb.PostController do
       |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
       |> Blogs.select_post!(id)
 
-    case Blogs.autosave_post(post, post_params) do
+    case Blogs.autosave_post(post, post_params, conn.assigns.current_scope.user) do
       {:ok, _post} ->
         json(conn, %{ok: true})
 
       {:error, %Ecto.Changeset{}} ->
         conn |> put_status(:unprocessable_entity) |> json(%{ok: false})
     end
+  end
+
+  def history(conn, %{"id" => id}) do
+    post = get_blog_post!(conn, id)
+
+    render(conn, "history.html",
+      post: post,
+      revisions: PostHistory.list(post),
+      title: gettext("History")
+    )
+  end
+
+  def revision(conn, %{"id" => id, "revision_id" => revision_id}) do
+    post = get_blog_post!(conn, id)
+    revision = PostHistory.get!(post, revision_id)
+
+    render(conn, "revision.html",
+      post: post,
+      revision: revision,
+      current: PostHistory.current?(revision, post),
+      title: gettext("Earlier version")
+    )
+  end
+
+  def restore(conn, %{"id" => id, "revision_id" => revision_id}) do
+    post = get_blog_post!(conn, id)
+    revision = PostHistory.get!(post, revision_id)
+
+    case Blogs.restore_post(post, revision, conn.assigns.current_scope.user) do
+      {:ok, %{status: "draft"} = post} ->
+        conn |> put_restored_flash() |> redirect(to: ~p"/posts/#{post}/preview")
+
+      {:ok, post} ->
+        ping_websub_hub(conn)
+        conn |> put_restored_flash() |> redirect(to: CommonViewHelpers.permalink_path(conn, post))
+
+      {:error, %Ecto.Changeset{}} ->
+        conn
+        |> put_flash(
+          :error,
+          gettext("A published post needs a title and a story, and this version is missing one.")
+        )
+        |> redirect(to: ~p"/posts/#{post}/history/#{revision}")
+    end
+  end
+
+  defp put_restored_flash(conn), do: put_flash(conn, :info, gettext("Earlier version restored."))
+
+  defp get_blog_post!(conn, id) do
+    Blogs.query_posts()
+    |> Blogs.maybe_filter_posts_by_blog(conn.assigns.blog)
+    |> Blogs.select_post!(id)
   end
 
   # "My Drafts": a logged-in author's own not-yet-published posts for

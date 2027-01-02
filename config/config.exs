@@ -17,7 +17,10 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 config :ex_jagaimo_blog, Oban,
   engine: Oban.Engines.Basic,
   repo: ExJagaimoBlog.Repo,
-  queues: [images: 5, summaries: 2]
+  queues: [images: 5, summaries: 2],
+  plugins: [
+    {Oban.Plugins.Cron, crontab: [{"@daily", ExJagaimoBlog.Blogs.PostHistoryWorker}]}
+  ]
 
 # The AddObanMet migration creates the function Oban Web's job counts use.
 config :oban_met, reporter: [auto_migrate: false]
