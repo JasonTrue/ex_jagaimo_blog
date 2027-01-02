@@ -18,12 +18,16 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   whether the request actually arrived via that param or an Accept
   header, so the link still resolves to atom if fetched plainly later.
   """
-  def archive_atom_self_url(conn) do
+  def archive_atom_self_url(conn), do: absolute_url(conn, archive_atom_path(conn))
+
+  def archive_atom_id(conn), do: feed_id(conn, archive_atom_path(conn))
+
+  defp archive_atom_path(conn) do
     if String.ends_with?(conn.request_path, ".atom") do
-      absolute_url(conn, conn.request_path <> query_suffix(conn, drop: ["_format"]))
+      conn.request_path <> query_suffix(conn, drop: ["_format"])
     else
       query = conn.query_params |> Map.put("_format", "atom") |> URI.encode_query()
-      absolute_url(conn, conn.request_path <> "?" <> query)
+      conn.request_path <> "?" <> query
     end
   end
 

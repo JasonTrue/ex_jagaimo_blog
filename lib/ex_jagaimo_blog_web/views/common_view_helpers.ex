@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
+  alias ExJagaimoBlogWeb.Helpers.BlogHelper
 
   @doc """
   Whether the current session's logged-in user is allowed to create, edit,
@@ -75,7 +76,24 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     absolute_url(conn, permalink_path(conn, post))
   end
 
+  @doc """
+  The public address of `path`: https on the blog's own host. The app sits
+  behind a proxy, so the request itself always looks like plain http. Local
+  dev/test addresses keep the request's own scheme, host and port.
+  """
   def absolute_url(conn, path) do
+    if BlogHelper.localtest_deployment?(conn.host),
+      do: request_url(conn, path),
+      else: "https://#{BlogHelper.blog_host(conn) || conn.host}#{path}"
+  end
+
+  @doc """
+  The id of a feed or feed entry. Feed readers treat an entry with a new id as
+  a new post, so this keeps the http form that ids have always had.
+  """
+  def feed_id(conn, path), do: request_url(%{conn | scheme: :http}, path)
+
+  defp request_url(conn, path) do
     scheme = to_string(conn.scheme)
     port = if conn.port == URI.default_port(scheme), do: nil, else: conn.port
 

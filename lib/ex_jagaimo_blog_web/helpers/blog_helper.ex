@@ -62,10 +62,12 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
     end
   end
 
-  defp blog_host(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host), do: host
-  defp blog_host(%Plug.Conn{}), do: nil
+  @doc "The active blog's own host, if this request has a blog."
+  def blog_host(%Plug.Conn{assigns: %{blog: %Blog{host: host}}}) when is_binary(host), do: host
+  def blog_host(%Plug.Conn{}), do: nil
 
-  defp localtest_deployment?(host) do
+  @doc "Whether `host` is a local dev/test address, served over plain http."
+  def localtest_deployment?(host) do
     case host_suffix() do
       "" -> false
       suffix -> String.ends_with?(host, suffix)

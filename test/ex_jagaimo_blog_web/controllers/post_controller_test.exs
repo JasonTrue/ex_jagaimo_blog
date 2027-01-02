@@ -15,7 +15,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = get(conn, ~p"/archive")
 
       assert html_response(conn, 200) =~
-               ~s(<link rel="alternate" type="application/atom+xml" title="Posts" href="http://www.example.com/archive?_format=atom">)
+               ~s(<link rel="alternate" type="application/atom+xml" title="Posts" href="https://www.example.com/archive?_format=atom">)
     end
 
     test "a year-filtered archive page's feed discovery link includes the year filter", %{
@@ -24,7 +24,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = get(conn, ~p"/archive/2010")
 
       assert html_response(conn, 200) =~
-               ~s(href="http://www.example.com/archive/2010?_format=atom")
+               ~s(href="https://www.example.com/archive/2010?_format=atom")
     end
 
     test "a tag-filtered archive page's feed discovery link includes the tag filter", %{
@@ -33,7 +33,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = get(conn, "/archive/tags/Food")
 
       assert html_response(conn, 200) =~
-               ~s(href="http://www.example.com/archive/tags/Food?_format=atom")
+               ~s(href="https://www.example.com/archive/tags/Food?_format=atom")
     end
 
     test "renders an og:type=website social card", %{conn: conn} do
@@ -137,8 +137,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = get(conn, ~p"/archive?_format=atom")
       body = response(conn, 200)
 
-      assert body =~ ~s(href="http://www.example.com/archive?_format=atom" rel="self")
-      assert body =~ ~s(href="http://www.example.com/archive" rel="alternate")
+      assert body =~ ~s(href="https://www.example.com/archive?_format=atom" rel="self")
+      assert body =~ ~s(href="https://www.example.com/archive" rel="alternate")
     end
 
     test "content negotiation via an Accept header works without the _format param", %{
@@ -164,8 +164,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert response_content_type(conn, :atom) =~ "application/atom+xml"
       body = response(conn, 200)
       assert body =~ post.title
-      assert body =~ ~s(href="http://www.example.com/archive.atom" rel="self")
-      assert body =~ ~s(href="http://www.example.com/archive" rel="alternate")
+      assert body =~ ~s(href="https://www.example.com/archive.atom" rel="self")
+      assert body =~ ~s(href="https://www.example.com/archive" rel="alternate")
     end
 
     test "a .atom path extension filters by year just like the html page does", %{conn: conn} do
@@ -178,8 +178,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert response_content_type(conn, :atom) =~ "application/atom+xml"
       assert body =~ matching.title
       refute body =~ other.title
-      assert body =~ ~s(href="http://www.example.com/archive/2010.atom" rel="self")
-      assert body =~ ~s(href="http://www.example.com/archive/2010" rel="alternate")
+      assert body =~ ~s(href="https://www.example.com/archive/2010.atom" rel="self")
+      assert body =~ ~s(href="https://www.example.com/archive/2010" rel="alternate")
     end
 
     test "a .atom path extension filters by tag just like the html page does", %{conn: conn} do
@@ -192,8 +192,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
 
       assert body =~ tagged.title
       refute body =~ untagged.title
-      assert body =~ ~s(href="http://www.example.com/archive/tags/Food.atom" rel="self")
-      assert body =~ ~s(href="http://www.example.com/archive/tags/Food" rel="alternate")
+      assert body =~ ~s(href="https://www.example.com/archive/tags/Food.atom" rel="self")
+      assert body =~ ~s(href="https://www.example.com/archive/tags/Food" rel="alternate")
     end
 
     test "a .atom path extension on the last of several tag segments still filters correctly",
@@ -605,17 +605,17 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       conn = put(conn, ~p"/posts/#{post}", post: %{"title" => "An updated title"})
       assert redirected_to(conn) == ~p"/posts/#{post}"
 
-      assert_receive {:pinged, body_a}, 500
-      assert_receive {:pinged, body_b}, 500
-
       pinged_urls =
-        for body <- [body_a, body_b] do
+        for _ <- 1..4 do
+          assert_receive {:pinged, body}, 500
           %{"hub.topic" => topic} = URI.decode_query(body)
           topic
         end
 
       assert Enum.sort(pinged_urls) ==
                Enum.sort([
+                 "https://#{blog.host}/feed.atom",
+                 "https://#{blog.host}/archive.atom",
                  "http://#{blog.host}/feed.atom",
                  "http://#{blog.host}/archive.atom"
                ])
