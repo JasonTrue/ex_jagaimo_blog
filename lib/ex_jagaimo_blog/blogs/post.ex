@@ -33,6 +33,9 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :generated_summary, :string
     field :generated_summary_digest, :string
 
+    # In the address of a draft's private link. Never cast from a request.
+    field :share_token, :string, redact: true
+
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,
       on_replace: :delete
@@ -92,9 +95,10 @@ defmodule ExJagaimoBlog.Blogs.Post do
 
   @doc """
   Returns a post to draft. Keeps `publish_at` and the slug, so publishing it
-  again restores the same date and address.
+  again restores the same date and address. A private link made before it was
+  published stops working, rather than showing a draft nobody chose to share.
   """
-  def unpublish_changeset(post), do: change(post, status: "draft")
+  def unpublish_changeset(post), do: change(post, status: "draft", share_token: nil)
 
   # A draft is autosaved while its title is still being typed, so it has no
   # slug of its own until it's first published.

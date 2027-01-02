@@ -1,7 +1,37 @@
 <div class="max-w-3xl mx-auto p-4">
-  <div class="alert alert-info mb-6">
-    <p>{gettext("This is a preview of your last saved draft. Only this blog's authors can see it.")}</p>
-    <.link href={~p"/posts/#{@post}/edit"} class="btn btn-sm">{gettext("Edit")}</.link>
+  <div class="alert alert-info mb-6 flex flex-col items-stretch sm:flex-row sm:items-center">
+    <p :if={!@post.share_token}>
+      {gettext("This is a preview of your last saved draft. Only this blog's authors can see it.")}
+    </p>
+    <div :if={@post.share_token} class="grow min-w-0">
+      <label for="share-link">
+        {gettext(
+          "This is a preview of your last saved draft. Anyone with this private link can read it, including changes you save later:"
+        )}
+      </label>
+      <input
+        id="share-link"
+        type="text"
+        readonly
+        value={absolute_url(@conn, ~p"/drafts/#{@post.share_token}")}
+        onfocus="this.select()"
+        class="input input-sm w-full mt-2 text-base-content"
+      />
+    </div>
+    <div class="flex gap-2 shrink-0 sm:ml-auto">
+      <.link href={~p"/posts/#{@post}/edit"} class="btn btn-sm">{gettext("Edit")}</.link>
+      <%= if @post.share_token do %>
+        <%= link gettext("Stop sharing"),
+          to: ~p"/posts/#{@post}/share",
+          method: :delete,
+          class: "btn btn-sm" %>
+      <% else %>
+        <%= link gettext("Create private link"),
+          to: ~p"/posts/#{@post}/share",
+          method: :post,
+          class: "btn btn-sm" %>
+      <% end %>
+    </div>
   </div>
   <.post conn={@conn} post={@post} draft />
 </div>

@@ -126,6 +126,8 @@ defmodule ExJagaimoBlog.Blogs do
     from post in post_query, where: post.status == "published"
   end
 
+  def only_drafts(post_query), do: from(post in post_query, where: post.status == "draft")
+
   @doc """
   Returns the latest posts for a feed, filtered by blog when one is given.
 
@@ -416,6 +418,28 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.update()
     |> index_post_for_search()
     |> enqueue_summary()
+  end
+
+  @doc "Makes a draft's private link, keeping the one it has."
+  def share_draft(%Post{status: "draft", share_token: nil} = post) do
+    token = 24 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+    post |> Ecto.Changeset.change(share_token: token) |> Repo.update()
+  end
+
+  def share_draft(%Post{status: "draft"} = post), do: {:ok, post}
+
+  @doc "Ends a draft's private link."
+  def stop_sharing_draft(%Post{} = post),
+    do: post |> Ecto.Changeset.change(share_token: nil) |> Repo.update()
+
+  @doc "The post on `blog` with the given private link, whether or not it's been published since."
+  def get_shared_post!(blog, token) do
+    blog_id = blog && blog.id
+
+    from(post in Post, where: post.share_token == ^token)
+    |> where([post], post.blog_id == ^(blog_id || 0))
+    |> preload_post_associations()
+    |> Repo.one!()
   end
 
   @doc "Returns a published post to draft, and removes it from search."

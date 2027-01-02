@@ -560,6 +560,107 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "a private link to a draft" do
+    setup %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog, google_analytics: "G-TEST123")
+      insert(:authorship, user: user, blog: blog)
+      conn = %{conn | host: blog.host}
+
+      draft =
+        insert(:post,
+          blog: blog,
+          user: user,
+          status: "draft",
+          publish_at: nil,
+          slug: nil,
+          title: "Half done"
+        )
+
+      %{author: log_in_user(conn, user), visitor: conn, blog: blog, draft: draft}
+    end
+
+    defp share_path(ctx) do
+      post(ctx.author, ~p"/posts/#{ctx.draft}/share")
+      "/drafts/" <> ExJagaimoBlog.Repo.reload!(ctx.draft).share_token
+    end
+
+    test "lets someone without an account read it, until it's turned off", ctx do
+      html = ctx.author |> get(~p"/posts/#{ctx.draft}/preview") |> html_response(200)
+      refute html =~ "/drafts/"
+
+      path = share_path(ctx)
+      html = ctx.author |> get(~p"/posts/#{ctx.draft}/preview") |> html_response(200)
+      assert html =~ path
+
+      html = ctx.visitor |> get(path) |> html_response(200)
+      assert html =~ "Half done"
+      refute html =~ "/posts/#{ctx.draft.id}"
+
+      delete(ctx.author, ~p"/posts/#{ctx.draft}/share")
+      assert_error_sent 404, fn -> get(ctx.visitor, path) end
+    end
+
+    test "stays the same when asked for twice, and is new after being turned off", ctx do
+      path = share_path(ctx)
+      assert share_path(ctx) == path
+      delete(ctx.author, ~p"/posts/#{ctx.draft}/share")
+      refute share_path(ctx) == path
+    end
+
+    test "is kept from search engines, caches and analytics", ctx do
+      conn =
+        ctx.visitor |> put_req_cookie("cookie_consent", "accepted") |> get(share_path(ctx))
+
+      assert get_resp_header(conn, "x-robots-tag") == ["noindex, nofollow"]
+      assert get_resp_header(conn, "referrer-policy") == ["no-referrer"]
+      refute html_response(conn, 200) =~ "G-TEST123"
+    end
+
+    test "leads to the post once it's published, and ends if it's unpublished", ctx do
+      path = share_path(ctx)
+      draft = ExJagaimoBlog.Repo.reload!(ctx.draft)
+      {:ok, post} = ExJagaimoBlog.Blogs.update_post(draft, %{"title" => "Done", "story" => "Hi"})
+      assert ctx.visitor |> get(path) |> redirected_to() =~ ~r"^/archive/.*/done$"
+
+      {:ok, _} = ExJagaimoBlog.Blogs.unpublish_post(post)
+      assert_error_sent 404, fn -> get(ctx.visitor, path) end
+    end
+
+    test "works only on the draft's own blog", ctx do
+      path = share_path(ctx)
+      other = insert(:blog)
+      assert_error_sent 404, fn -> get(%{ctx.visitor | host: other.host}, path) end
+      assert_error_sent 404, fn -> get(%{ctx.visitor | host: "unknown.example"}, path) end
+      assert_error_sent 404, fn -> get(ctx.visitor, "/drafts/guess") end
+    end
+
+    test "can only be made or ended by the blog's authors", ctx do
+      outsider = log_in_user(ctx.visitor, insert(:user))
+
+      for attempt <- [&post(&1, &2), &delete(&1, &2)] do
+        path = ~p"/posts/#{ctx.draft}/share"
+        assert ctx.visitor |> attempt.(path) |> redirected_to() == ~p"/users/log-in"
+        assert outsider |> attempt.(path) |> response(403)
+      end
+
+      refute ExJagaimoBlog.Repo.reload!(ctx.draft).share_token
+    end
+
+    test "can't be set by autosaving, or made in read-only mode", ctx do
+      patch(ctx.author, ~p"/posts/#{ctx.draft}/autosave", post: %{"share_token" => "guess"})
+      on_exit(fn -> ExJagaimoBlog.Readonly.reset!() end)
+      ExJagaimoBlog.Readonly.enable()
+      post(ctx.author, ~p"/posts/#{ctx.draft}/share")
+      refute ExJagaimoBlog.Repo.reload!(ctx.draft).share_token
+    end
+
+    test "isn't offered for a post that's already published", ctx do
+      live = insert(:post, blog: ctx.blog)
+      assert_error_sent 404, fn -> post(ctx.author, ~p"/posts/#{live}/share") end
+    end
+  end
+
   describe "edit post" do
     setup %{conn: conn} do
       blog = insert(:blog)
