@@ -10,11 +10,12 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   embed_templates "post_html/*"
 
   attr :revision, :map, required: true
+  attr :blog, :map, required: true
 
   @doc "When a version was written, by whom, and whether it was saved or autosaved."
   def revision_details(assigns) do
     ~H"""
-    {Calendar.strftime(@revision.updated_at, "%Y-%m-%d %H:%M")}
+    {saved_time(@revision.updated_at, @blog)}
     <span :if={@revision.user}>&middot; {@revision.user.name}</span>
     <span :if={!@revision.saved}>&middot; {gettext("Autosaved")}</span>
     """

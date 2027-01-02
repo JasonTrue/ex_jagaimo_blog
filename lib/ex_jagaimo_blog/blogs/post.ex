@@ -8,6 +8,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
 
   import Ecto.Changeset
 
+  alias ExJagaimoBlog.TimeZones
   alias ExJagaimoBlog.YoutubeVideos
   import Ecto.Query, only: [from: 2]
   alias ExJagaimoBlog.Accounts.User
@@ -19,6 +20,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :title, :string
     field :story, :string
     field :publish_at, :utc_datetime
+    field :time_zone, :string
     field :approved, :boolean
     field :slug, :string
     field :alternate_id, :integer
@@ -165,10 +167,25 @@ defmodule ExJagaimoBlog.Blogs.Post do
 
   defp maybe_put_publish_at(changeset) do
     case get_field(changeset, :publish_at) do
-      nil -> put_change(changeset, :publish_at, DateTime.utc_now() |> DateTime.truncate(:second))
-      _publish_at -> changeset
+      nil ->
+        changeset
+        |> put_change(:publish_at, DateTime.utc_now() |> DateTime.truncate(:second))
+        |> prepare_changes(&put_time_zone/1)
+
+      _publish_at ->
+        changeset
     end
   end
+
+  defp put_time_zone(changeset) do
+    blog_id = get_field(changeset, :blog_id)
+    zone = changeset.repo.one(from b in "blogs", where: b.id == ^blog_id, select: b.time_zone)
+    put_change(changeset, :time_zone, zone)
+  end
+
+  @doc "When `post` was published, on the clock where it was written."
+  def local_publish_at(%{publish_at: publish_at, time_zone: zone}),
+    do: TimeZones.shift(publish_at, zone)
 
   defp maybe_put_status(changeset, status) do
     case get_field(changeset, :status) do
@@ -212,6 +229,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
            },
            author: post.user.name,
            publish_at: post.publish_at && DateTime.to_unix(post.publish_at),
+           time_zone: post.time_zone,
            story_text: Floki.text(story_parsed),
            tags: post.tags |> Enum.map(& &1.name)
          }}

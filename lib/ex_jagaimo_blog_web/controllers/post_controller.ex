@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.RelatedPosts
+  alias ExJagaimoBlog.Repo
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
   alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
@@ -106,14 +107,27 @@ defmodule ExJagaimoBlogWeb.PostController do
   def show(conn, %{"id" => id} = params) do
     ymd = params |> convert_date_params_to_fields()
 
-    post =
+    query =
       Blogs.query_posts()
       |> Blogs.only_published()
       |> Blogs.preload_post_associations()
       |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
       |> Blogs.maybe_filter_post_by_year_month_day(ymd)
-      |> Blogs.select_post!(id)
+      |> Blogs.select_post(id)
 
+    with nil <- Repo.one(query),
+         %{} = post <- Blogs.get_published_post_by_slug(conn.assigns[:blog], id) do
+      # The address has a date the post doesn't.
+      conn
+      |> put_status(:moved_permanently)
+      |> redirect(to: CommonViewHelpers.permalink_path(conn, post))
+    else
+      nil -> raise Ecto.NoResultsError, queryable: query
+      post -> show_post(conn, post)
+    end
+  end
+
+  defp show_post(conn, post) do
     {older_post, newer_post} = Blogs.adjacent_posts(post)
 
     conn

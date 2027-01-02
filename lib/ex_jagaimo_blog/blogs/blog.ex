@@ -10,6 +10,7 @@ defmodule ExJagaimoBlog.Blogs.Blog do
   import Ecto.Changeset
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.EncryptedBinary
+  alias ExJagaimoBlog.TimeZones
 
   @s3_auth_modes ~w(instance_profile explicit_keys)
   @google_analytics_format ~r/^(G-[A-Z0-9]+|UA-\d+-\d+)$/
@@ -32,6 +33,7 @@ defmodule ExJagaimoBlog.Blogs.Blog do
     field :privacy_contact_email, :string
     field :jurisdiction, :string
     field :cookie_consent_enabled, :boolean, default: false
+    field :time_zone, :string, default: "Etc/UTC"
     has_many :posts, Post
     timestamps()
   end
@@ -67,9 +69,13 @@ defmodule ExJagaimoBlog.Blogs.Blog do
       :company_address,
       :privacy_contact_email,
       :jurisdiction,
-      :cookie_consent_enabled
+      :cookie_consent_enabled,
+      :time_zone
     ])
-    |> validate_required([:name])
+    |> validate_required([:name, :time_zone])
+    |> validate_change(:time_zone, fn :time_zone, zone ->
+      if TimeZones.valid?(zone), do: [], else: [time_zone: "isn't a known time zone"]
+    end)
     |> drop_blank_secret()
     |> validate_format(:google_analytics, @google_analytics_format,
       message:

@@ -12,7 +12,7 @@ defmodule ExJagaimoBlogWeb.BlogHTML do
   def blog_form(assigns)
 
   @tab_fields %{
-    "Basic Settings" => ~w(name subheading)a,
+    "Basic Settings" => ~w(name subheading time_zone)a,
     "Analytics" => ~w(google_analytics)a,
     "Privacy & Legal" =>
       ~w(company_name company_address privacy_contact_email jurisdiction cookie_consent_enabled)a,

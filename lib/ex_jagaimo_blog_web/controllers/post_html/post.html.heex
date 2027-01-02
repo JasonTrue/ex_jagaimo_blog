@@ -14,7 +14,7 @@
     &middot;
     <%= if assigns[:draft],
       do: gettext("Not published yet"),
-      else: Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}") %>
+      else: published_time(@post) %>
     <.reading_time story={@post.story} />
   </div>
   <article class="post prose max-w-none dark:prose-invert">

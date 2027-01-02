@@ -6,7 +6,7 @@
           do: gettext("This is what the post says now."),
           else: gettext("This is an earlier version of the post.")}
       </p>
-      <p class="text-sm"><.revision_details revision={@revision} /></p>
+      <p class="text-sm"><.revision_details revision={@revision} blog={@conn.assigns.blog} /></p>
     </div>
     <div class="flex gap-2 shrink-0">
       <.link href={~p"/posts/#{@post}/history"} class="btn btn-sm">{gettext("History")}</.link>

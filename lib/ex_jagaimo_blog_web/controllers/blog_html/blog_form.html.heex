@@ -18,6 +18,15 @@
     <div class="tab-content border-base-300 bg-base-100 p-4 space-y-3">
       <.input field={f[:name]} label="Name" />
       <.input field={f[:subheading]} label="Subheading" />
+      <.input
+        field={f[:time_zone]}
+        type="select"
+        label={gettext("Time zone")}
+        options={ExJagaimoBlog.TimeZones.names()}
+      />
+      <p class="text-sm opacity-70">
+        {gettext("Used for the dates of posts published from now on. Earlier posts keep theirs.")}
+      </p>
     </div>
 
     <label class="tab gap-1">

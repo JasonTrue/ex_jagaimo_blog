@@ -20,6 +20,7 @@ The current features:
 
 - Models blogs, posts, comments.
 - Shows readers' comments from the old blog, which its authors can hide. New comments can't be added yet.
+- Keeps each post's date in the time zone its blog used when it was published.
 - Has a sort of "magazine" view see (LandingController) that's routed by
 domain name.
 - Has some sort of historical archive view (organized by year/month/day)

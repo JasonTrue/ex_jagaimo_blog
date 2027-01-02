@@ -31,7 +31,7 @@ defmodule ExJagaimoBlog.RelatedPosts do
         on: r.related_post_id == p.id,
         where: r.post_id == ^id and p.status == "published",
         order_by: [desc: r.score, desc: p.publish_at],
-        select: struct(p, [:id, :slug, :title, :publish_at])
+        select: struct(p, [:id, :slug, :title, :publish_at, :time_zone])
     )
   end
 

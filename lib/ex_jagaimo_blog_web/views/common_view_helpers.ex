@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
+  alias ExJagaimoBlog.TimeZones
   alias ExJagaimoBlogWeb.Helpers.BlogHelper
 
   @doc """
@@ -129,8 +130,18 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   @doc "The smaller copies of `post`'s images, for `story_html/2`."
   def image_srcsets(%Blogs.Post{images: images, blog: blog}), do: Images.srcsets(images, blog)
 
-  def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
-    "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"
+  @doc "When `post` was published, in its own time zone."
+  def published_time(post, format \\ "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}"),
+    do: post |> Blogs.Post.local_publish_at() |> Timex.format!(format)
+
+  @doc "When something was saved, in the blog's time zone."
+  def saved_time(datetime, blog) do
+    datetime |> TimeZones.shift(blog && blog.time_zone) |> Calendar.strftime("%Y-%m-%d %H:%M")
+  end
+
+  def permalink_path(_conn, %Blogs.Post{slug: slug} = post) do
+    date = Blogs.Post.local_publish_at(post)
+    "/archive/#{date.year}/#{date.month}/#{date.day}/#{slug}"
   end
 
   def permalink_url(conn, %Blogs.Post{} = post) do
