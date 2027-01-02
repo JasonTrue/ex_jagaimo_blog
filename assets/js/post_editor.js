@@ -6,13 +6,17 @@ import { mountAllEditors } from "./tiptap_editor"
 // plus a real Save/Revert/Continue modal for any same-page link click,
 // since that case we can actually intercept and control.
 function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
-  const titleInput = form.querySelector("#post_title")
-  const tagsInput = form.querySelector("#post_tags")
+  // form.elements, not form.querySelector: TagEditorLive renders the tags
+  // input outside the form, tied to it only by its `form` attribute.
+  const titleInput = form.elements["post[title]"]
+  const summaryInput = form.elements["post[summary]"]
+  const tagsInput = form.elements["post[tags]"]
   const modal = document.getElementById("unsaved-changes-modal")
-  if (!titleInput || !tagsInput || !modal) return
+  if (!titleInput || !summaryInput || !tagsInput || !modal) return
 
   const initial = {
     title: titleInput.value,
+    summary: summaryInput.value,
     tags: tagsInput.value,
     story: hiddenStoryInput.value
   }
@@ -22,6 +26,7 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
 
   function isDirty() {
     return titleInput.value !== initial.title ||
+      summaryInput.value !== initial.summary ||
       tagsInput.value !== initial.tags ||
       hiddenStoryInput.value !== initial.story
   }
@@ -61,6 +66,7 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
 
   document.getElementById("unsaved-changes-revert").addEventListener("click", () => {
     titleInput.value = initial.title
+    summaryInput.value = initial.summary
     tagsInput.value = initial.tags
     editor.commands.setContent(initial.story)
     hiddenStoryInput.value = initial.story
@@ -74,6 +80,21 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput) {
     form.requestSubmit()
   })
 }
+
+function setupGeneratedSummary() {
+  const button = document.querySelector("[data-use-generated-summary]")
+  const text = document.querySelector("[data-generated-summary-text]")
+  if (!button || !text) return
+
+  const summaryInput = button.closest("form").elements["post[summary]"]
+
+  button.addEventListener("click", () => {
+    summaryInput.value = text.textContent.trim()
+    summaryInput.focus()
+  })
+}
+
+setupGeneratedSummary()
 
 const editors = mountAllEditors()
 

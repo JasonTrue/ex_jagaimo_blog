@@ -43,16 +43,27 @@ defmodule ExJagaimoBlog.Summaries do
   defp generate_with("none", _post), do: {:error, {:permanent, "summaries are turned off"}}
 
   defp generate_with(provider, post) do
-    with {:ok, text} <- Claude.summarize(provider, post.title, SocialCards.plain_text(post.story)) do
+    with {:ok, text} <- request_summary(provider, post) do
       # update_all leaves updated_at alone: the post's own content didn't change.
       Repo.update_all(from(p in Post, where: p.id == ^post.id),
         set: [
-          generated_summary: SocialCards.truncate_text(text),
+          generated_summary: SocialCards.fit_sentences(text) || SocialCards.truncate_text(text),
           generated_summary_digest: SocialCards.content_digest(post)
         ]
       )
 
       :ok
+    end
+  end
+
+  # Claude only aims for a length, so ask once more for less if it overshoots.
+  defp request_summary(provider, post) do
+    story = SocialCards.plain_text(post.story)
+
+    with {:ok, text} <- Claude.summarize(provider, post.title, story, 130) do
+      if SocialCards.fits?(text),
+        do: {:ok, text},
+        else: Claude.summarize(provider, post.title, story, 80)
     end
   end
 

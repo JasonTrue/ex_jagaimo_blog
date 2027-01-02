@@ -29,7 +29,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
 
   test "anthropic: calls the Claude API directly with the api key" do
     assert {:ok, "A summary."} =
-             Claude.summarize("anthropic", "Title", "Body", success("A summary."))
+             Claude.summarize("anthropic", "Title", "Body", 130, success("A summary."))
 
     assert_received {:request, request}
 
@@ -41,7 +41,8 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
   end
 
   test "aws: calls Claude Platform on AWS, SigV4-signed and scoped to the workspace" do
-    assert {:ok, "A summary."} = Claude.summarize("aws", "Title", "Body", success("A summary."))
+    assert {:ok, "A summary."} =
+             Claude.summarize("aws", "Title", "Body", 130, success("A summary."))
 
     assert_received {:request, request}
     assert request.host == "aws-external-anthropic.us-west-2.api.aws"
@@ -57,7 +58,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
   test "both providers send the same request body" do
     bodies =
       for provider <- ~w(anthropic aws) do
-        Claude.summarize(provider, "じゃがいも", "本文", success("要約"))
+        Claude.summarize(provider, "じゃがいも", "本文", 130, success("要約"))
         assert_received {:request, request}
         Jason.decode!(request.body)
       end
@@ -67,22 +68,29 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
     assert [%{"role" => "user", "content" => content}] = body["messages"]
     assert content =~ "じゃがいも"
     assert content =~ "本文"
+    assert content =~ "at most 130 characters"
   end
 
   test "temporary failures can be retried" do
     for status <- [408, 429, 500, 529] do
       assert {:error, {:retry, _}} =
-               Claude.summarize("anthropic", "T", "B", respond(status, error("overloaded_error")))
+               Claude.summarize(
+                 "anthropic",
+                 "T",
+                 "B",
+                 130,
+                 respond(status, error("overloaded_error"))
+               )
     end
 
     failing = fn _request, _finch, _opts -> {:error, %Mint.TransportError{reason: :timeout}} end
-    assert {:error, {:retry, _}} = Claude.summarize("anthropic", "T", "B", failing)
+    assert {:error, {:retry, _}} = Claude.summarize("anthropic", "T", "B", 130, failing)
   end
 
   test "a rejected request is permanent and says why" do
     for status <- [400, 401, 403] do
       assert {:error, {:permanent, reason}} =
-               Claude.summarize("aws", "T", "B", respond(status, error("permission_error")))
+               Claude.summarize("aws", "T", "B", 130, respond(status, error("permission_error")))
 
       assert reason =~ "permission_error"
       assert reason =~ "some detail"
@@ -94,7 +102,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
       {:ok, %Finch.Response{status: 403, body: "<html>Forbidden</html>"}}
     end
 
-    assert {:error, {:permanent, "HTTP 403"}} = Claude.summarize("aws", "T", "B", html)
+    assert {:error, {:permanent, "HTTP 403"}} = Claude.summarize("aws", "T", "B", 130, html)
   end
 
   test "a refused, truncated or empty response is not used as a summary" do
@@ -107,7 +115,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
           %{"stop_reason" => "end_turn", "content" => []}
         ] do
       assert {:error, {:permanent, _}} =
-               Claude.summarize("anthropic", "T", "B", respond(200, body))
+               Claude.summarize("anthropic", "T", "B", 130, respond(200, body))
     end
   end
 end

@@ -55,6 +55,20 @@ defmodule ExJagaimoBlog.SocialCardsTest do
     end
   end
 
+  describe "fit_sentences/1" do
+    test "keeps the complete sentences that fit, in any punctuation" do
+      assert SocialCards.fit_sentences("One. Two! " <> String.duplicate("x", 160)) == "One. Two!"
+
+      assert SocialCards.fit_sentences("じゃがいもの話です。" <> String.duplicate("あ", 160)) ==
+               "じゃがいもの話です。"
+    end
+
+    test "leaves text that fits alone, and returns nil when no sentence does" do
+      assert SocialCards.fit_sentences("No full stop") == "No full stop"
+      assert SocialCards.fit_sentences("Costs 3.5 " <> String.duplicate("x", 160)) == nil
+    end
+  end
+
   describe "pick_representative_image_url/1" do
     test "returns the first img's src" do
       story =

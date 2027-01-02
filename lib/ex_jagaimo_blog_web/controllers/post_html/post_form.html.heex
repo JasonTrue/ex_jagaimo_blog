@@ -38,6 +38,19 @@
         "Used as the description on social media cards (OpenGraph/Twitter/Pinterest). Leave blank to auto-generate one from the story instead."
       )}
     </p>
+    <div
+      :if={generated = ExJagaimoBlog.SocialCards.current_generated_summary(@post)}
+      id="generated-summary"
+      class="mt-2 rounded border border-base-300 p-3 text-sm"
+    >
+      <p class="text-xs font-semibold opacity-70">
+        {gettext("AI-generated, used while Summary is blank")}
+      </p>
+      <p data-generated-summary-text>{generated}</p>
+      <button type="button" class="btn btn-ghost btn-xs mt-1" data-use-generated-summary>
+        {gettext("Use this text")}
+      </button>
+    </div>
   </div>
 
   <div>
