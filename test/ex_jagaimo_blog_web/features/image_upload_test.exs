@@ -14,6 +14,12 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
   @one Path.expand("../../support/fixtures/images/one.png", __DIR__)
   @two Path.expand("../../support/fixtures/images/two.png", __DIR__)
 
+  # The alt text field is rendered only for a persisted Image. A bare "img"
+  # also matches an in-flight upload's preview, and "no Cancel button" is
+  # also true before the upload's entry has rendered at all, so neither
+  # proves that an upload finished.
+  @saved_image "input[name^='alt_text[']"
+
   setup do
     Application.put_env(:ex_jagaimo_blog, :aws_request_fn, &fake_s3_request/2)
     on_exit(fn -> Application.delete_env(:ex_jagaimo_blog, :aws_request_fn) end)
@@ -68,11 +74,11 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     |> visit(~p"/users/settings")
     |> assert_has(".phx-connected", timeout: 10_000)
     |> upload("Upload author_bio", @one)
-    |> refute_has("button", text: "Cancel", timeout: 20_000)
-    |> assert_has("img", count: 1)
+    |> assert_has(@saved_image, count: 1, timeout: 20_000)
+    |> refute_has("button", text: "Cancel")
     |> upload("Upload author_bio", @two)
-    |> refute_has("button", text: "Cancel", timeout: 45_000)
-    |> assert_has("img", count: 2)
+    |> assert_has(@saved_image, count: 2, timeout: 45_000)
+    |> refute_has("button", text: "Cancel")
 
     images = Images.list_images_for(blog.id, type: "author_bio")
     assert length(images) == 2
