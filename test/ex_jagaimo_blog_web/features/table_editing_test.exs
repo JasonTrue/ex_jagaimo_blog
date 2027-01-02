@@ -42,6 +42,7 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> type(".ProseMirror", "Price")
     |> fill_in("Title", with: "A post with a table")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with a table")
 
@@ -213,6 +214,7 @@ defmodule ExJagaimoBlogWeb.Features.TableEditingTest do
     |> assert_has(".ProseMirror table tr:first-child th:first-child", text: "top")
     |> assert_has(".ProseMirror table tr:last-child td:first-child", text: "bottom")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post =
       ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with row handle edits")

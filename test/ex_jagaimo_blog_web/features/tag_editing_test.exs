@@ -55,6 +55,7 @@ defmodule ExJagaimoBlogWeb.Features.TagEditingTest do
     |> refute_has(".badge-warning", text: "Food")
     |> assert_has(".badge-warning", text: "Travel")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post =
       ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A trip report")
