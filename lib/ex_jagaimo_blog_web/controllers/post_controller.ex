@@ -4,6 +4,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Images
+  alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
   alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
@@ -85,6 +86,7 @@ defmodule ExJagaimoBlogWeb.PostController do
           Map.merge(paginated_posts, %{
             ymd: ymd,
             selected_tags: selected_tags,
+            ids_with_related: RelatedPosts.ids_with_any(paginated_posts.entries),
             years: Blogs.list_post_years_for_blog(conn.assigns[:blog]),
             tag_cloud: tag_cloud_for_blog(conn.assigns[:blog]),
             feed_url: ExJagaimoBlogWeb.PostHTML.archive_atom_self_url(conn)
@@ -115,6 +117,7 @@ defmodule ExJagaimoBlogWeb.PostController do
       post: post,
       older_post: older_post,
       newer_post: newer_post,
+      related_posts: RelatedPosts.list(post),
       title: post.title
     )
   end

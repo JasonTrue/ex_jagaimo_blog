@@ -3,6 +3,7 @@ defmodule ExJagaimoBlogWeb.LandingController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
@@ -30,6 +31,7 @@ defmodule ExJagaimoBlogWeb.LandingController do
     |> assign(:social_card, SocialCardHelper.for_website(conn, blog.name))
     |> render("index.html",
       top_post: top_post,
+      offer_related: RelatedPosts.ids_with_any(List.wrap(top_post)) != [],
       highlights: highlights,
       title: blog.name,
       tag_cloud: tag_cloud

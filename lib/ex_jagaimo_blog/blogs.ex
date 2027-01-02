@@ -12,6 +12,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.SocialCards
   alias ExJagaimoBlog.Summaries
   alias ExJagaimoBlog.Tags
@@ -425,6 +426,7 @@ defmodule ExJagaimoBlog.Blogs do
     |> PostHistory.update(user: editor, saved: true)
     |> index_post_for_search()
     |> enqueue_summary()
+    |> refresh_related_posts()
   end
 
   @doc """
@@ -467,7 +469,7 @@ defmodule ExJagaimoBlog.Blogs do
   def unpublish_post(%Post{} = post) do
     with {:ok, post} <- post |> Post.unpublish_changeset() |> Repo.update() do
       ExJagaimoBlog.Search.delete_post_async(post.id)
-      {:ok, post}
+      refresh_related_posts({:ok, post})
     end
   end
 
@@ -582,6 +584,11 @@ defmodule ExJagaimoBlog.Blogs do
 
   defp enqueue_summary(other), do: other
 
+  defp refresh_related_posts(result) do
+    with {:ok, %Post{}} <- result, do: RelatedPosts.refresh_soon()
+    result
+  end
+
   @doc """
   Deletes a post.
 
@@ -610,7 +617,7 @@ defmodule ExJagaimoBlog.Blogs do
       ExJagaimoBlog.Search.delete_post_async(post_id)
     end
 
-    result
+    refresh_related_posts(result)
   end
 
   @doc """

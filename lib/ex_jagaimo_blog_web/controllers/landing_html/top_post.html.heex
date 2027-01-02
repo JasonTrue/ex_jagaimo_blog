@@ -22,4 +22,9 @@
       title={@post.title}
     />
   </div>
+  <div :if={@offer_related} id={"related-posts-#{@post.id}"} class="pt-4">
+    {live_render(@conn, ExJagaimoBlogWeb.RelatedPostsLive,
+      session: %{"post_id" => @post.id, "path" => permalink_path(@conn, @post)}
+    )}
+  </div>
 </article>

@@ -1,5 +1,14 @@
 <div class="max-w-3xl mx-auto p-4">
   <.post conn={@conn} post={@post} />
+  <section
+    :if={@related_posts != []}
+    data-related-posts
+    aria-labelledby="related-posts"
+    class="pt-6 mt-6 border-t border-base-300"
+  >
+    <h2 id="related-posts" class="text-xl font-bold pb-2">{gettext("Related posts")}</h2>
+    <.related_posts_list posts={@related_posts} />
+  </section>
   <nav
     :if={@older_post || @newer_post}
     data-post-neighbours
