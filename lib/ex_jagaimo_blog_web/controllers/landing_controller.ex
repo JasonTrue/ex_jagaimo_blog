@@ -14,7 +14,7 @@ defmodule ExJagaimoBlogWeb.LandingController do
   end
 
   def index(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
-    posts = Blogs.list_latest_posts_for_blog(blog, 6)
+    posts = Blogs.list_landing_posts(blog, 6)
 
     tag_cloud =
       ExJagaimoBlog.Tags.list_ranked_tags_by_blog(blog)

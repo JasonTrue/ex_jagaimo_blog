@@ -1024,6 +1024,8 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       ExJagaimoBlog.Readonly.enable()
 
       assert conn |> put(~p"/posts/#{post}/unpublish") |> redirected_to() == ~p"/posts"
+      assert conn |> put(~p"/posts/#{post}/pin") |> redirected_to() == ~p"/posts"
+      assert conn |> delete(~p"/posts/#{post}/pin") |> redirected_to() == ~p"/posts"
       assert ExJagaimoBlog.Blogs.get_post!(post.id).status == "published"
     end
   end

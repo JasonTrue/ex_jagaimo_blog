@@ -33,6 +33,7 @@ defmodule ExJagaimoBlog.Blogs.Blog do
     field :jurisdiction, :string
     field :cookie_consent_enabled, :boolean, default: false
     has_many :posts, Post
+    belongs_to :pinned_post, Post
     timestamps()
   end
 
