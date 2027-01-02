@@ -22,7 +22,6 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
       there's no separate owner/subject distinction.
     * `"blog_id"`
     * `"type"` -- one of `ExJagaimoBlog.Images.Image.types/0`
-    * `"slug"` -- the owning Post/Gallery's slug, when one already exists
     * `"post_id"` -- for `post_embed` uploads; always set, since
       `ExJagaimoBlogWeb.PostController.new/2` creates a real draft post
       before this LiveView is ever mounted.
@@ -64,7 +63,6 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
           user: user,
           blog: blog,
           type: type,
-          slug: session["slug"],
           post_id: session["post_id"],
           gallery: gallery,
           images: list_images(gallery, blog.id, type, session["post_id"]),
@@ -140,8 +138,8 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
         socket,
         request_fn \\ Application.get_env(:ex_jagaimo_blog, :aws_request_fn, &ExAws.request/2)
       ) do
-    %{user: user, blog: blog, type: type, slug: slug} = socket.assigns
-    key = Images.path_for(user.id, blog.id, type, slug || entry.uuid)
+    %{user: user, blog: blog, type: type} = socket.assigns
+    key = Images.path_for(user.id, blog.id, type, entry.uuid)
 
     case Images.Sts.presigned_upload_url(blog, key, request_fn) do
       {:ok, result} ->

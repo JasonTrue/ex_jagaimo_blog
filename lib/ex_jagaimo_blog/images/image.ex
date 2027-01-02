@@ -48,10 +48,6 @@ defmodule ExJagaimoBlog.Images.Image do
     # favicon too.
     field :variants, :map, default: %{}
 
-    # Not a column -- the owning Post/Gallery's own slug, used only to
-    # compute s3_key at creation time. See ExJagaimoBlog.Images.path_for/4.
-    field :slug, :string, virtual: true
-
     timestamps()
   end
 
@@ -71,8 +67,7 @@ defmodule ExJagaimoBlog.Images.Image do
       :content_type,
       :byte_size,
       :active,
-      :variants,
-      :slug
+      :variants
     ])
     |> validate_required([:user_id, :blog_id, :type])
     |> validate_inclusion(:type, @types)
@@ -101,8 +96,8 @@ defmodule ExJagaimoBlog.Images.Image do
       type = get_field(changeset, :type)
 
       if user_id && blog_id && type do
-        slug_or_uuid = get_field(changeset, :slug) || get_field(changeset, :uuid)
-        put_change(changeset, :s3_key, Images.path_for(user_id, blog_id, type, slug_or_uuid))
+        uuid = get_field(changeset, :uuid)
+        put_change(changeset, :s3_key, Images.path_for(user_id, blog_id, type, uuid))
       else
         changeset
       end

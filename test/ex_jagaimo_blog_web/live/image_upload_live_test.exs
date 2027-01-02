@@ -544,7 +544,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
   end
 
   describe "presign_entry/2" do
-    test "computes the key from a slug when one is given" do
+    test "stores the upload under its own uuid" do
       user = insert(:user)
 
       blog =
@@ -555,38 +555,17 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
         )
 
       socket = %Phoenix.LiveView.Socket{
-        assigns: %{user: user, blog: blog, type: "gallery", slug: "summer-trip"}
-      }
-
-      entry = %Phoenix.LiveView.UploadEntry{uuid: "should-not-be-used"}
-
-      assert {:ok, meta, ^socket} =
-               ImageUploadLive.presign_entry(entry, socket, &fake_request/2)
-
-      assert meta.key == "uploads/#{user.id}/#{blog.id}/gallery/summer-trip"
-      assert meta.uploader == "S3"
-      assert meta.url =~ "my-bucket"
-    end
-
-    test "falls back to the upload entry's own uuid when there's no slug" do
-      user = insert(:user)
-
-      blog =
-        insert(:blog,
-          s3_bucket_name: "my-bucket",
-          s3_auth_mode: "instance_profile",
-          s3_region: "ap-northeast-1"
-        )
-
-      socket = %Phoenix.LiveView.Socket{
-        assigns: %{user: user, blog: blog, type: "favicon", slug: nil}
+        assigns: %{user: user, blog: blog, type: "post_embed"}
       }
 
       entry = %Phoenix.LiveView.UploadEntry{uuid: "entry-uuid-123"}
 
-      assert {:ok, meta, _socket} = ImageUploadLive.presign_entry(entry, socket, &fake_request/2)
+      assert {:ok, meta, ^socket} =
+               ImageUploadLive.presign_entry(entry, socket, &fake_request/2)
 
-      assert meta.key == "uploads/#{user.id}/#{blog.id}/favicon/entry-uuid-123"
+      assert meta.key == "uploads/#{user.id}/#{blog.id}/post_embed/entry-uuid-123"
+      assert meta.uploader == "S3"
+      assert meta.url =~ "my-bucket"
     end
 
     test "returns a map error (not a string) when STS fails, as :external requires" do
@@ -594,7 +573,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLiveTest do
       blog = insert(:blog, s3_bucket_name: "my-bucket", s3_auth_mode: "instance_profile")
 
       socket = %Phoenix.LiveView.Socket{
-        assigns: %{user: user, blog: blog, type: "favicon", slug: nil}
+        assigns: %{user: user, blog: blog, type: "favicon"}
       }
 
       entry = %Phoenix.LiveView.UploadEntry{uuid: "entry-uuid-123"}

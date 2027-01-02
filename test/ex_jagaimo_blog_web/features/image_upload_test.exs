@@ -212,6 +212,27 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     assert post.story =~ image.s3_key
   end
 
+  test "images added to a published post are stored separately", %{conn: conn} do
+    {blog, url, conn} = new_post_page(conn)
+    post = insert(:post, blog: blog, slug: "already-published")
+
+    conn
+    |> visit(URI.merge(url, "/posts/already-published/edit") |> to_string())
+    |> assert_has("button[aria-label='Insert image']")
+    |> upload("Upload post_embed", @one)
+    |> assert_has("img.image-plus-img", count: 1, timeout: 30_000)
+    |> upload("Upload post_embed", @two)
+    |> assert_has("img.image-plus-img", count: 2, timeout: 30_000)
+    |> click("button.btn-soft", "Save")
+    |> assert_has("h1", text: post.title)
+
+    keys = blog.id |> Images.list_images_for(type: "post_embed") |> Enum.map(& &1.s3_key)
+    assert [_, _] = Enum.uniq(keys)
+
+    story = ExJagaimoBlog.Blogs.get_post!(post.id).story
+    for key <- keys, do: assert(story =~ key)
+  end
+
   # Holds each connected ImageUploadLive mount for this blog until it's sent
   # :continue, so a test can act while the page isn't connected yet.
   defp hold_upload_connection(blog) do

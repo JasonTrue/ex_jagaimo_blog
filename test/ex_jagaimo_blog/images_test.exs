@@ -8,34 +8,13 @@ defmodule ExJagaimoBlog.ImagesTest do
   alias ExJagaimoBlog.Repo
 
   describe "path_for/4" do
-    test "uses the given slug when present" do
-      assert Images.path_for(1, 2, "gallery", "summer-trip") ==
-               "uploads/1/2/gallery/summer-trip"
-    end
-
-    test "uses the given uuid when no slug is available" do
+    test "ends with the uuid" do
       assert Images.path_for(1, 2, "favicon", "a1b2c3") == "uploads/1/2/favicon/a1b2c3"
     end
   end
 
   describe "create_image/1" do
-    test "computes s3_key from the given slug" do
-      user = insert(:user)
-      blog = insert(:blog)
-
-      assert {:ok, image} =
-               Images.create_image(%{
-                 user_id: user.id,
-                 blog_id: blog.id,
-                 type: "gallery",
-                 slug: "summer-trip"
-               })
-
-      assert image.s3_key == "uploads/#{user.id}/#{blog.id}/gallery/summer-trip"
-      assert image.uuid
-    end
-
-    test "falls back to a generated uuid for s3_key when no slug is given" do
+    test "computes s3_key from a generated uuid" do
       user = insert(:user)
       blog = insert(:blog)
 
@@ -344,8 +323,7 @@ defmodule ExJagaimoBlog.ImagesTest do
           user_id: insert(:user).id,
           blog_id: blog.id,
           type: "gallery",
-          gallery_id: gallery.id,
-          slug: "one"
+          gallery_id: gallery.id
         })
         |> Repo.insert()
 
@@ -355,8 +333,7 @@ defmodule ExJagaimoBlog.ImagesTest do
           user_id: insert(:user).id,
           blog_id: blog.id,
           type: "gallery",
-          gallery_id: gallery.id,
-          slug: "two"
+          gallery_id: gallery.id
         })
         |> Repo.insert()
 
