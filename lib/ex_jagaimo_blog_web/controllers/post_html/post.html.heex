@@ -44,7 +44,7 @@
   <%= if !assigns[:draft] && can_manage_posts?(@conn) do %>
     <p class="pt-4 flex flex-wrap gap-2">
       <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>
-      <%= if @post.id == @conn.assigns.blog.pinned_post_id do %>
+      <%= if @post.pinned_at do %>
         <%= link gettext("Unpin"), to: ~p"/posts/#{@post}/pin", method: :delete, class: "btn btn-sm" %>
       <% else %>
         <%= link gettext("Pin to front page"), to: ~p"/posts/#{@post}/pin", method: :put, class: "btn btn-sm" %>

@@ -1,7 +1,4 @@
 <article>
-  <p :if={@post.id == @conn.assigns.blog.pinned_post_id} class="pb-1 text-sm text-base-content/70">
-    {gettext("Pinned")}
-  </p>
   <h1 class="text-4xl font-bold pb-1">
     <%= link @post.title, to: permalink_path(@conn, @post), class: "hover:underline" %>
   </h1>

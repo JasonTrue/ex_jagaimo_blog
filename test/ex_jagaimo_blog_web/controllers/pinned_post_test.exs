@@ -31,57 +31,51 @@ defmodule ExJagaimoBlogWeb.PinnedPostTest do
     }
   end
 
-  # The top post's title, then those under "More posts".
-  defp landing(conn) do
-    document = conn |> get(~p"/") |> html_response(200) |> Floki.parse_document!()
+  defp landing(conn), do: conn |> get(~p"/") |> html_response(200) |> Floki.parse_document!()
 
-    {document |> Floki.find("main article h1") |> Floki.text() |> String.trim(),
-     for(
-       link <- Floki.find(document, "main section li a"),
-       do: link |> Floki.text() |> String.trim()
-     )}
-  end
+  defp pinned(conn), do: conn |> landing() |> texts("aside[data-pinned-posts] h3 a")
 
-  test "a pinned post stays at the top of the landing page, listed once", ctx do
-    assert landing(ctx.conn) == {"New", ["Middle", "Old"]}
+  defp texts(document, selector),
+    do: for(node <- Floki.find(document, selector), do: node |> Floki.text() |> String.trim())
 
-    assert ctx.author |> put(~p"/posts/#{ctx.middle}/pin") |> redirected_to() == ~p"/"
-    assert landing(ctx.conn) == {"Middle", ["New", "Old"]}
-    assert ctx.conn |> get(~p"/") |> html_response(200) =~ "Pinned"
+  test "pinned posts are summary cards beside the latest posts, newest pin first", ctx do
+    assert ctx.conn |> landing() |> Floki.find("[data-pinned-posts]") == []
 
-    # Pinning another replaces it.
-    put(ctx.author, ~p"/posts/#{ctx.old}/pin")
-    assert landing(ctx.conn) == {"Old", ["New", "Middle"]}
+    {:ok, _} = Blogs.update_post(ctx.old, %{"summary" => "All about soup."})
+    assert ctx.author |> put(~p"/posts/#{ctx.old}/pin") |> redirected_to() == ~p"/"
+    put(ctx.author, ~p"/posts/#{ctx.middle}/pin")
+
+    document = landing(ctx.conn)
+    assert texts(document, "aside[data-pinned-posts] h3 a") == ["Middle", "Old"]
+    assert [_, "All about soup."] = texts(document, "aside[data-pinned-posts] h3 + p")
+
+    assert ["/archive/2011/2/2/middle", "/archive/2011/2/1/old"] =
+             Floki.attribute(document, "aside[data-pinned-posts] h3 a", "href")
+
+    # The latest posts are as they were.
+    assert texts(document, "main article h1") == ["New"]
+    assert texts(document, "main section li a") == ["Middle", "Old"]
 
     assert ctx.author |> delete(~p"/posts/#{ctx.old}/pin") |> redirected_to() == ~p"/"
-    assert landing(ctx.conn) == {"New", ["Middle", "Old"]}
-    refute ctx.conn |> get(~p"/") |> html_response(200) =~ "Pinned"
+    assert pinned(ctx.conn) == ["Middle"]
   end
 
-  test "an old pinned post doesn't make the list longer", ctx do
-    insert_list(6, :post, blog: ctx.blog)
-    put(ctx.author, ~p"/posts/#{ctx.old}/pin")
-    assert {"Old", more} = landing(ctx.conn)
-    assert length(more) == 5
-  end
-
-  test "unpinning a post that isn't pinned leaves the pinned one", ctx do
-    put(ctx.author, ~p"/posts/#{ctx.old}/pin")
-    delete(ctx.author, ~p"/posts/#{ctx.middle}/pin")
-    assert {"Old", _} = landing(ctx.conn)
+  test "another blog's pinned posts aren't shown", ctx do
+    :ok = Blogs.pin_post(insert(:post))
+    assert pinned(ctx.conn) == []
   end
 
   test "unpublishing or deleting a post unpins it", ctx do
     put(ctx.author, ~p"/posts/#{ctx.old}/pin")
-    {:ok, draft} = Blogs.unpublish_post(ctx.old)
-    assert landing(ctx.conn) == {"New", ["Middle"]}
+    {:ok, draft} = Blogs.unpublish_post(Blogs.get_post!(ctx.old.id))
+    assert pinned(ctx.conn) == []
 
     {:ok, _} = Blogs.update_post(draft, %{"title" => "Old"})
-    assert {"New", _} = landing(ctx.conn)
+    assert pinned(ctx.conn) == []
 
     put(ctx.author, ~p"/posts/#{ctx.middle}/pin")
     {:ok, _} = Blogs.delete_post(ctx.middle)
-    assert {"New", _} = landing(ctx.conn)
+    assert pinned(ctx.conn) == []
   end
 
   test "the archive keeps its order", ctx do
@@ -117,6 +111,6 @@ defmodule ExJagaimoBlogWeb.PinnedPostTest do
     for post <- [draft, elsewhere],
         do: assert_error_sent(404, fn -> put(ctx.author, ~p"/posts/#{post}/pin") end)
 
-    assert {"New", _} = landing(ctx.conn)
+    assert pinned(ctx.conn) == []
   end
 end

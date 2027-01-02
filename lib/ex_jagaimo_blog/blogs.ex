@@ -116,35 +116,22 @@ defmodule ExJagaimoBlog.Blogs do
     |> Repo.all()
   end
 
-  @doc "The blog's latest posts, but starting with the pinned one if there is one."
-  def list_landing_posts(%Blog{} = blog, count) do
-    latest = list_latest_posts_for_blog(blog, count)
-
-    case pinned_post(blog) do
-      nil -> latest
-      pinned -> Enum.take([pinned | Enum.reject(latest, &(&1.id == pinned.id))], count)
-    end
-  end
-
-  defp pinned_post(%Blog{pinned_post_id: nil}), do: nil
-
-  defp pinned_post(%Blog{pinned_post_id: id} = blog) do
+  @doc "The posts pinned to the blog's landing page, most recently pinned first."
+  def list_pinned_posts(%Blog{} = blog) do
     query_posts()
     |> only_published()
-    |> preload_post_associations()
     |> filter_posts_by_blog(blog)
-    |> where([post], post.id == ^id)
-    |> Repo.one()
+    |> where([post], not is_nil(post.pinned_at))
+    |> order_by([post], desc: post.pinned_at)
+    |> Repo.all()
   end
 
-  @doc "Keeps a post at the top of its blog's landing page, instead of any other."
-  def pin_post(%Post{status: "published"} = post) do
-    Repo.update_all(from(b in Blog, where: b.id == ^post.blog_id), set: [pinned_post_id: post.id])
-    :ok
-  end
+  def pin_post(%Post{status: "published"} = post), do: set_pinned_at(post, DateTime.utc_now())
+  def unpin_post(%Post{} = post), do: set_pinned_at(post, nil)
 
-  def unpin_post(%Post{id: id}) do
-    Repo.update_all(from(b in Blog, where: b.pinned_post_id == ^id), set: [pinned_post_id: nil])
+  # Leaves `updated_at` alone, because the post itself hasn't changed.
+  defp set_pinned_at(%Post{id: id}, time) do
+    Repo.update_all(from(p in Post, where: p.id == ^id), set: [pinned_at: time])
     :ok
   end
 
@@ -500,7 +487,6 @@ defmodule ExJagaimoBlog.Blogs do
   @doc "Returns a published post to draft, and removes it from search."
   def unpublish_post(%Post{} = post) do
     with {:ok, post} <- post |> Post.unpublish_changeset() |> Repo.update() do
-      unpin_post(post)
       ExJagaimoBlog.Search.delete_post_async(post.id)
       refresh_related_posts({:ok, post})
     end

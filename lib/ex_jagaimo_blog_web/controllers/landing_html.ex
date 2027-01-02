@@ -5,5 +5,7 @@ defmodule ExJagaimoBlogWeb.LandingHTML do
   import ExJagaimoBlogWeb.ReadingTimeLabel
   import ExJagaimoBlogWeb.ShareDialog
 
+  alias ExJagaimoBlog.SocialCards
+
   embed_templates "landing_html/*"
 end
