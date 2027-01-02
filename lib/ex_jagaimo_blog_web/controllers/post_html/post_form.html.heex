@@ -28,14 +28,15 @@
     <.input
       type="textarea"
       field={f[:summary]}
-      label="Summary"
+      label={gettext("Summary")}
       rows="3"
       maxlength="160"
-      placeholder="Auto-generated from the story if left blank"
+      placeholder={gettext("Auto-generated from the story if left blank")}
     />
     <p class="text-xs opacity-70">
-      Used as the description on social media cards (OpenGraph/Twitter/Pinterest). Leave blank
-      to auto-generate one from the story instead.
+      {gettext(
+        "Used as the description on social media cards (OpenGraph/Twitter/Pinterest). Leave blank to auto-generate one from the story instead."
+      )}
     </p>
   </div>
 
