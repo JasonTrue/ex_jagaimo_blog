@@ -438,12 +438,24 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert publish_titled(ctx.blog, ctx.user, "Part").slug == "part-3"
     end
 
-    test "drafts can be autosaved with a title that's already in use", ctx do
-      publish_titled(ctx.blog, ctx.user, "花見")
+    test "a draft has no slug until it's published, and then gets one from its final title",
+         ctx do
       {:ok, draft} = Blogs.create_draft_post(ctx.blog.id, ctx.user.id)
+      assert {:ok, %{slug: nil} = draft} = Blogs.autosave_post(draft, %{"title" => "My"})
 
-      assert {:ok, saved} = Blogs.autosave_post(draft, %{"title" => "花見"})
-      assert saved.slug == "post-2"
+      assert {:ok, post} =
+               Blogs.update_post(draft, %{"title" => "My trip to Kyoto", "story" => "<p>x</p>"})
+
+      assert post.slug == "my-trip-to-kyoto"
+    end
+
+    test "a draft that already had a slug gets a new one when first published", ctx do
+      attrs = %{blog: ctx.blog, user: ctx.user, status: "draft", publish_at: nil}
+      partial = insert(:post, Map.merge(attrs, %{slug: "my", title: "My"}))
+      same = insert(:post, Map.merge(attrs, %{slug: "a-title", title: "A title"}))
+
+      assert {:ok, %{slug: "my-trip"}} = Blogs.update_post(partial, %{"title" => "My trip"})
+      assert {:ok, %{slug: "a-title"}} = Blogs.update_post(same, %{"title" => "A title"})
     end
 
     test "an existing slug never changes", ctx do

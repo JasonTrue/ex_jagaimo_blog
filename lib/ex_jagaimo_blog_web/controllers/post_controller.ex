@@ -141,7 +141,7 @@ defmodule ExJagaimoBlogWeb.PostController do
 
         conn
         |> put_flash(:info, "Post updated successfully.")
-        |> redirect(to: ~p"/posts/#{post}")
+        |> redirect(to: CommonViewHelpers.permalink_path(conn, post))
 
       {:error, %Ecto.Changeset{} = changeset} ->
         render(conn, "edit.html",

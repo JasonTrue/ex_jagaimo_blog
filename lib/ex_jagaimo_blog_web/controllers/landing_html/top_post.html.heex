@@ -1,6 +1,6 @@
 <article>
   <h1 class="text-4xl font-bold pb-1">
-    <%= link @post.title, to: ~p"/posts/#{@post}", class: "hover:underline" %>
+    <%= link @post.title, to: permalink_path(@conn, @post), class: "hover:underline" %>
   </h1>
   <div class="text-sm text-base-content/70 pb-4">
     <address class="not-italic inline">

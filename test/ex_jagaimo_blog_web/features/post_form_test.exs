@@ -76,11 +76,37 @@ defmodule ExJagaimoBlogWeb.Features.PostFormTest do
   end
 
   # Autosave is debounced and leaves nothing on the page to wait for.
+  test "a new post's address comes from its final title, not the first autosave", %{
+    conn: conn,
+    post: post
+  } do
+    conn =
+      conn
+      |> evaluate("window.location.href = '/posts/new'")
+      |> assert_has("h1", text: "New post")
+      |> fill_in("Title", with: "My")
+      |> type(".ProseMirror", "We went to Kyoto.")
+
+    draft =
+      ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, blog_id: post.blog_id, status: "draft")
+
+    assert autosaved_title(draft, "Kyoto") == "My"
+
+    conn
+    |> fill_in("Title", with: "My trip to Kyoto")
+    |> click("button.btn-soft", "Save")
+    |> assert_has("h1", text: "My trip to Kyoto")
+
+    saved = ExJagaimoBlog.Blogs.get_post!(draft.id)
+    assert saved.title == "My trip to Kyoto"
+    assert saved.slug == "my-trip-to-kyoto"
+  end
+
   defp autosaved_title(post, text, attempts \\ 100) do
     saved = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
 
     cond do
-      saved.story =~ text ->
+      (saved.story || "") =~ text ->
         saved.title
 
       attempts == 0 ->

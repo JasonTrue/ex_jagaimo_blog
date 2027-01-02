@@ -1,6 +1,8 @@
 defmodule ExJagaimoBlogWeb.PostControllerTest do
   use ExJagaimoBlogWeb.ConnCase
 
+  alias ExJagaimoBlogWeb.CommonViewHelpers
+
   #  alias ExJagaimoBlog.Posts
 
   describe "index" do
@@ -393,7 +395,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
           }
         })
 
-      assert redirected_to(update_conn) =~ "/posts/"
+      assert redirected_to(update_conn) =~ ~r"^/archive/\d+/\d+/\d+/a-post$"
 
       published = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
       assert published.user_id == user.id
@@ -513,7 +515,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       new_story = "<p>hello</p><img src=\"#{ExJagaimoBlog.Images.public_url(kept, blog)}\">"
 
       conn = put(conn, ~p"/posts/#{post}", post: %{"story" => new_story})
-      assert redirected_to(conn) == ~p"/posts/#{post}"
+      assert redirected_to(conn) == CommonViewHelpers.permalink_path(conn, post)
 
       assert_enqueued(
         worker: ExJagaimoBlog.Images.DeleteImageWorker,
@@ -568,7 +570,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
 
     test "updates the post's summary", %{conn: conn, post: post} do
       conn = put(conn, ~p"/posts/#{post}", post: %{"summary" => "A new manual summary"})
-      assert redirected_to(conn) == ~p"/posts/#{post}"
+      assert redirected_to(conn) == CommonViewHelpers.permalink_path(conn, post)
 
       assert ExJagaimoBlog.Blogs.get_post!(post.id).summary == "A new manual summary"
     end
@@ -577,7 +579,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       {:ok, post} = ExJagaimoBlog.Blogs.update_post(post, %{"summary" => "A manual summary"})
 
       conn = put(conn, ~p"/posts/#{post}", post: %{"summary" => ""})
-      assert redirected_to(conn) == ~p"/posts/#{post}"
+      assert redirected_to(conn) == CommonViewHelpers.permalink_path(conn, post)
 
       assert ExJagaimoBlog.Blogs.get_post!(post.id).summary in [nil, ""]
     end
@@ -603,7 +605,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       end)
 
       conn = put(conn, ~p"/posts/#{post}", post: %{"title" => "An updated title"})
-      assert redirected_to(conn) == ~p"/posts/#{post}"
+      assert redirected_to(conn) == CommonViewHelpers.permalink_path(conn, post)
 
       pinged_urls =
         for _ <- 1..4 do
