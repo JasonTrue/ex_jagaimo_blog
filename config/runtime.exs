@@ -115,7 +115,7 @@ end
 # credentials, so it needs just a Claude Platform on AWS workspace ID.
 if config_env() != :test do
   config :ex_jagaimo_blog, ExJagaimoBlog.Summaries,
-    api_key: System.get_env("ANTHROPIC_API_KEY"),
+    api_key: System.get_env("JAGAIMOBLOG_ANTHROPIC_API_KEY"),
     aws_workspace_id: System.get_env("ANTHROPIC_AWS_WORKSPACE_ID"),
     aws_region: System.get_env("ANTHROPIC_AWS_REGION", "us-west-2")
 end
