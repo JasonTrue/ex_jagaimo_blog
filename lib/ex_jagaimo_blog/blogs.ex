@@ -369,6 +369,14 @@ defmodule ExJagaimoBlog.Blogs do
     |> enqueue_summary()
   end
 
+  @doc "Returns a published post to draft, and removes it from search."
+  def unpublish_post(%Post{} = post) do
+    with {:ok, post} <- post |> Post.unpublish_changeset() |> Repo.update() do
+      ExJagaimoBlog.Search.delete_post_async(post.id)
+      {:ok, post}
+    end
+  end
+
   @doc """
   Fills in `social_image_url` (from `ExJagaimoBlog.SocialCards`' auto-generation)
   for any post missing it, without touching status, publish_at, or an existing

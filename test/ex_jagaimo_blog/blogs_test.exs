@@ -517,6 +517,26 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
   end
 
+  describe "unpublish_post/1" do
+    test "returns a post to draft, and publishing again keeps its date and address" do
+      post = insert(:post, publish_at: ~U[2010-04-27 10:00:00Z], slug: "a-post")
+
+      assert {:ok, draft} = Blogs.unpublish_post(post)
+      assert draft.status == "draft"
+
+      assert {:ok, again} = Blogs.update_post(draft, %{"title" => "A new title"})
+      assert again.status == "published"
+      assert again.publish_at == ~U[2010-04-27 10:00:00Z]
+      assert again.slug == "a-post"
+    end
+
+    test "can't be done by saving or autosaving" do
+      post = insert(:post)
+      assert {:ok, %{status: "published"}} = Blogs.autosave_post(post, %{"status" => "draft"})
+      assert {:ok, %{status: "published"}} = Blogs.update_post(post, %{"status" => "draft"})
+    end
+  end
+
   describe "backfill_social_card_fields/0" do
     test "fills in a blank social_image_url, and leaves summary for the author" do
       post =

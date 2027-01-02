@@ -37,7 +37,7 @@ defmodule ExJagaimoBlog.Search do
   end
 
   @doc """
-  Reindexes all blog posts, 1000 items at a time.
+  Reindexes all published blog posts, 1000 items at a time.
 
   Returns `{:ok, [...]}` with one entry per chunk if successfully submitted
   to Meilisearch for indexing (indexing itself happens asynchronously on the
@@ -48,6 +48,7 @@ defmodule ExJagaimoBlog.Search do
   def reindex_posts do
     ExJagaimoBlog.Repo.transaction(fn ->
       ExJagaimoBlog.Blogs.query_posts()
+      |> ExJagaimoBlog.Blogs.only_published()
       |> ExJagaimoBlog.Repo.stream()
       |> Stream.chunk_every(1_000)
       |> Stream.map(fn chunk ->

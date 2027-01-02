@@ -43,7 +43,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
   # Shared, lenient base: only blog_id/user_id are ever truly required --
   # everything else can be blank while a post is still being drafted. Note
   # `:status` is deliberately never cast here (or anywhere): it only ever
-  # moves via maybe_put_status/2 below, never from caller-supplied attrs,
+  # moves via maybe_put_status/2 and unpublish_changeset/1 below, never from
+  # caller-supplied attrs,
   # so a request can't unpublish a post (or skip validation by claiming
   # "published") by slipping a status param through autosave/publish.
   @doc false
@@ -87,6 +88,12 @@ defmodule ExJagaimoBlog.Blogs.Post do
     |> maybe_put_publish_at()
     |> maybe_put_status("published")
   end
+
+  @doc """
+  Returns a post to draft. Keeps `publish_at` and the slug, so publishing it
+  again restores the same date and address.
+  """
+  def unpublish_changeset(post), do: change(post, status: "draft")
 
   defp maybe_put_slug(changeset) do
     case get_field(changeset, :slug) do

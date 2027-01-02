@@ -27,6 +27,11 @@
   <%= if can_manage_posts?(@conn) do %>
     <p class="pt-4 space-x-2">
       <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>
+      <%= link gettext("Unpublish"),
+        to: ~p"/posts/#{@post}/unpublish",
+        method: :put,
+        data: [confirm: gettext("Take this post down? It will move to the author's drafts.")],
+        class: "btn btn-sm" %>
       <%= link "Delete", to: ~p"/posts/#{@post}", method: :delete, data: [confirm: "Are you sure?"], class: "btn btn-sm btn-error" %>
     </p>
   <% end %>
