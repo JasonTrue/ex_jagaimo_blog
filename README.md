@@ -138,7 +138,7 @@ The system-wide `summary_provider` setting at `/admin/settings` chooses how, and
 without a restart:
 
 - `none` (default) -- off; the card shows the start of the post.
-- `anthropic` -- the Claude API directly. Needs `ANTHROPIC_API_KEY`.
+- `anthropic` -- the Claude API directly. Needs `JAGAIMOBLOG_ANTHROPIC_API_KEY`, named so that other tools don't pick it up.
 - `aws` -- [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws)
   (not Amazon Bedrock), signed with the host's own AWS credentials. Needs
   `ANTHROPIC_AWS_WORKSPACE_ID`, plus `ANTHROPIC_AWS_REGION` if the workspace isn't in `us-west-2`.
@@ -146,6 +146,20 @@ without a restart:
 A provider can only be selected once its variables are set. Summaries are generated in the
 background when a post is saved or published, never for autosaves, and only when its title or
 text has changed. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
+
+To queue summaries for existing published posts that don't have one, run this in the live app.
+It sends each post's title and text to the selected provider, so try a few first:
+
+```
+bin/ex_jagaimo_blog rpc 'IO.inspect(ExJagaimoBlog.Summaries.enqueue_missing(limit: 10))'
+bin/ex_jagaimo_blog rpc 'IO.inspect(ExJagaimoBlog.Summaries.enqueue_missing())'
+```
+
+To cancel the ones still waiting:
+
+```
+bin/ex_jagaimo_blog rpc 'import Ecto.Query; IO.inspect(Oban.cancel_all_jobs(from j in Oban.Job, where: j.queue == "summaries"))'
+```
 
 ## Image uploads
 

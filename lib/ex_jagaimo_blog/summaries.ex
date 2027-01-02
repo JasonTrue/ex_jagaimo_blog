@@ -35,6 +35,38 @@ defmodule ExJagaimoBlog.Summaries do
     :ok
   end
 
+  @doc """
+  Queues a summary for every published post that needs one, newest first, or
+  for only the first `:limit` of them. Returns how many were queued, not
+  counting posts already waiting in the queue, so it's safe to run again.
+
+  Run it with `rpc` in the live app: `eval` would start a second copy of the app
+  that picks up jobs and then exits partway through them.
+  """
+  def enqueue_missing(opts \\ []) do
+    if provider() == "none" do
+      {:error, :turned_off}
+    else
+      from(p in Post,
+        where: p.status == "published" and (is_nil(p.summary) or p.summary == ""),
+        order_by: [desc: p.publish_at, desc: p.id]
+      )
+      |> Repo.all()
+      |> Enum.filter(&needs_summary?/1)
+      |> limit_to(opts[:limit])
+      |> Enum.count(&newly_queued?/1)
+      |> then(&{:ok, &1})
+    end
+  end
+
+  defp limit_to(posts, nil), do: posts
+  defp limit_to(posts, limit), do: Enum.take(posts, limit)
+
+  defp newly_queued?(post) do
+    {:ok, job} = %{post_id: post.id} |> GenerateSummaryWorker.new() |> Oban.insert()
+    not job.conflict?
+  end
+
   @doc "Generates and stores a summary now, if the post still needs one."
   def generate(%Post{} = post) do
     if needs_summary?(post), do: generate_with(provider(), post), else: :ok

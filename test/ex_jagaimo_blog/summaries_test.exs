@@ -158,6 +158,47 @@ defmodule ExJagaimoBlog.SummariesTest do
     end
   end
 
+  describe "enqueue_missing/1" do
+    defp queued_post_ids do
+      [worker: GenerateSummaryWorker] |> all_enqueued() |> Enum.map(& &1.args["post_id"])
+    end
+
+    test "queues only published posts that have no summary of their own or from AI" do
+      use_provider("aws")
+      stub_claude("An AI summary.")
+      missing = insert(:post, slug: "missing")
+      insert(:post, slug: "manual", summary: "Mine")
+      insert(:post, slug: "a-draft", status: "draft")
+      insert(:post, slug: "no-text", story: "<p></p>")
+      assert :ok = run(insert(:post, slug: "already-generated"))
+
+      assert Summaries.enqueue_missing() == {:ok, 1}
+      assert queued_post_ids() == [missing.id]
+    end
+
+    test "can be limited, newest first, and carries on without queueing a post twice" do
+      use_provider("aws")
+      now = DateTime.utc_now()
+
+      [oldest, middle, newest] =
+        for days <- [3, 2, 1] do
+          insert(:post, slug: "post-#{days}", publish_at: DateTime.add(now, -days, :day))
+        end
+
+      assert Summaries.enqueue_missing(limit: 2) == {:ok, 2}
+      assert Enum.sort(queued_post_ids()) == Enum.sort([newest.id, middle.id])
+
+      assert Summaries.enqueue_missing() == {:ok, 1}
+      assert Enum.sort(queued_post_ids()) == Enum.sort([newest.id, middle.id, oldest.id])
+    end
+
+    test "queues nothing while summaries are turned off" do
+      insert(:post)
+      assert Summaries.enqueue_missing() == {:error, :turned_off}
+      assert queued_post_ids() == []
+    end
+  end
+
   describe "configured?/2" do
     test "needs the selected provider's own credentials" do
       assert Summaries.configured?("none", [])
