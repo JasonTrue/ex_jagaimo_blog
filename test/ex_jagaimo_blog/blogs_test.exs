@@ -473,7 +473,7 @@ defmodule ExJagaimoBlog.BlogsTest do
   end
 
   describe "backfill_social_card_fields/0" do
-    test "fills in summary and social_image_url from post content when both are blank" do
+    test "fills in a blank social_image_url, and leaves summary for the author" do
       post =
         insert(:post,
           story:
@@ -485,7 +485,7 @@ defmodule ExJagaimoBlog.BlogsTest do
       Blogs.backfill_social_card_fields()
 
       updated = Blogs.get_post!(post.id)
-      assert updated.summary == "Hello there, this is the story."
+      assert updated.summary == nil
       assert updated.social_image_url == "https://cdn.example.com/a.png"
     end
 
@@ -529,7 +529,6 @@ defmodule ExJagaimoBlog.BlogsTest do
       updated = Blogs.get_post!(post.id)
       assert updated.status == "draft"
       assert updated.publish_at == nil
-      assert updated.summary == "Draft content."
     end
 
     test "is idempotent -- running it twice doesn't change anything the first run set" do
@@ -549,6 +548,17 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert first_pass.summary == second_pass.summary
       assert first_pass.social_image_url == second_pass.social_image_url
       assert first_pass.updated_at == second_pass.updated_at
+    end
+  end
+
+  describe "clear_backfilled_summaries/0" do
+    test "clears only summaries that are the post's own truncated text" do
+      copied = insert(:post, slug: "copied", story: "<p>The story.</p>", summary: "The story.")
+      written = insert(:post, slug: "written", story: "<p>The story.</p>", summary: "Mine")
+
+      assert Blogs.clear_backfilled_summaries() == 1
+      assert Blogs.get_post!(copied.id).summary == nil
+      assert Blogs.get_post!(written.id).summary == "Mine"
     end
   end
 

@@ -1,7 +1,7 @@
 defmodule ExJagaimoBlog.Settings do
   @moduledoc """
   The Settings context: a singleton `site_settings` row holding app-wide,
-  admin-editable configuration (currently just `image_upload_provider`).
+  admin-editable configuration.
   """
 
   alias ExJagaimoBlog.Repo

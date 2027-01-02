@@ -22,12 +22,15 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :status, :string, default: "draft"
 
     # Manual overrides for the social card (OpenGraph/Twitter/Pinterest)
-    # rendered for this post -- both nullable, and not yet settable from
-    # the post editor. When blank, `ExJagaimoBlogWeb.Helpers.SocialCardHelper`
-    # falls back to `ExJagaimoBlog.SocialCards`' auto-generated summary/
-    # representative image instead.
+    # rendered for this post, both nullable. When blank,
+    # `ExJagaimoBlogWeb.Helpers.SocialCardHelper` falls back to
+    # `ExJagaimoBlog.SocialCards`' description/representative image instead.
     field :summary, :string
     field :social_image_url, :string
+
+    # Written only by ExJagaimoBlog.Summaries, never cast from a request.
+    field :generated_summary, :string
+    field :generated_summary_digest, :string
 
     many_to_many :tags, ExJagaimoBlog.Tags.Tag,
       join_through: ExJagaimoBlog.Tags.PostTagging,

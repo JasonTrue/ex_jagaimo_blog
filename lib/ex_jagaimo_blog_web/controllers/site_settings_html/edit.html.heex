@@ -13,6 +13,20 @@
       options={Enum.map(ExJagaimoBlog.Settings.SiteSettings.providers(), &{&1, &1})}
     />
 
+    <div>
+      <.input
+        field={f[:summary_provider]}
+        type="select"
+        label={gettext("AI summary provider")}
+        options={summary_provider_options()}
+      />
+      <p class="text-xs opacity-70">
+        {gettext(
+          "Writes social card descriptions for published posts that don't have their own summary. The title and text of each post are sent to the selected provider."
+        )}
+      </p>
+    </div>
+
     <.button>Save</.button>
   </.form>
 </div>

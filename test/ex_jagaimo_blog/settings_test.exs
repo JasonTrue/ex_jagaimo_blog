@@ -32,6 +32,30 @@ defmodule ExJagaimoBlog.SettingsTest do
     end
   end
 
+  describe "summary_provider" do
+    test "is off by default and can be switched between providers" do
+      assert Settings.get_site_settings().summary_provider == "none"
+
+      for provider <- ~w(aws anthropic none) do
+        {:ok, _} =
+          Settings.update_site_settings(Settings.get_site_settings(), %{
+            summary_provider: provider
+          })
+
+        assert Settings.get_site_settings().summary_provider == provider
+      end
+    end
+
+    test "rejects an unrecognized value" do
+      assert {:error, changeset} =
+               Settings.update_site_settings(Settings.get_site_settings(), %{
+                 summary_provider: "bedrock"
+               })
+
+      assert "is invalid" in errors_on(changeset).summary_provider
+    end
+  end
+
   describe "change_site_settings/1" do
     test "returns a changeset for the given site settings" do
       settings = Settings.get_site_settings()

@@ -32,6 +32,29 @@ defmodule ExJagaimoBlog.SocialCardsTest do
     end
   end
 
+  describe "description_for/1" do
+    defp with_generated(attrs) do
+      post = struct!(%Post{title: "Title", story: "<p>Story text.</p>"}, attrs)
+
+      %{
+        post
+        | generated_summary: "An AI summary.",
+          generated_summary_digest: SocialCards.content_digest(post)
+      }
+    end
+
+    test "prefers a manual summary, then a generated one, then the story's text" do
+      assert SocialCards.description_for(with_generated(summary: "Mine")) == "Mine"
+      assert SocialCards.description_for(with_generated(summary: "")) == "An AI summary."
+      assert SocialCards.description_for(%Post{story: "<p>Story text.</p>"}) == "Story text."
+    end
+
+    test "ignores a generated summary once the post has changed" do
+      post = %{with_generated([]) | story: "<p>Rewritten.</p>"}
+      assert SocialCards.description_for(post) == "Rewritten."
+    end
+  end
+
   describe "pick_representative_image_url/1" do
     test "returns the first img's src" do
       story =

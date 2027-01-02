@@ -131,6 +131,22 @@ https, unless the request's own host is a localtest deployment (`domain_opts`' `
 e.g. local dev/test running over plain http), in which case the request's own scheme/port are
 kept since there's no TLS available there. See `ExJagaimoBlogWeb.Helpers.BlogHelper.email_uri/1`.
 
+## AI summaries
+
+Published posts without their own summary can get a social card description written by Claude.
+The system-wide `summary_provider` setting at `/admin/settings` chooses how, and takes effect
+without a restart:
+
+- `none` (default) -- off; the card shows the start of the post.
+- `anthropic` -- the Claude API directly. Needs `ANTHROPIC_API_KEY`.
+- `aws` -- [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws)
+  (not Amazon Bedrock), signed with the host's own AWS credentials. Needs
+  `ANTHROPIC_AWS_WORKSPACE_ID`, plus `ANTHROPIC_AWS_REGION` if the workspace isn't in `us-west-2`.
+
+A provider can only be selected once its variables are set. Summaries are generated in the
+background when a post is saved or published, never for autosaves, and only when its title or
+text has changed. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
+
 ## Image uploads
 
 `SECRETS_ENCRYPTION_KEY` (required in production) — a base64-encoded 32-byte key used to
