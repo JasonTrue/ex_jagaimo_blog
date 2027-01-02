@@ -35,6 +35,7 @@ defmodule ExJagaimoBlogWeb.Router do
     patch "/posts/:id/autosave", PostController, :autosave
     put "/posts/:id/unpublish", PostController, :unpublish
     resources "/blogs", BlogController
+    resources "/pages", PageController, param: "slug"
     get "/admin/settings", SiteSettingsController, :edit
     put "/admin/settings", SiteSettingsController, :update
     post "/cookie-consent", CookieConsentController, :create

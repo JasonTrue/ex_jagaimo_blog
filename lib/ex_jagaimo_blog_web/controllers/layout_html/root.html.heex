@@ -71,6 +71,11 @@
         <span class="hero-cog-6-tooth size-5" aria-hidden="true"></span>
       <% end %>
     <% end %>
+    <%= if can_manage_blog?(@conn) do %>
+      <%= link to: ~p"/pages", class: "hover:text-gray-300", aria_label: gettext("Pages") do %>
+        <span class="hero-rectangle-stack size-5" aria-hidden="true"></span>
+      <% end %>
+    <% end %>
     <%= if can_manage_posts?(@conn) do %>
       <%= link to: ~p"/posts/new", class: "hover:text-gray-300", aria_label: gettext("New Post") do %>
         <span class="hero-pencil-square size-5" aria-hidden="true"></span>
@@ -123,5 +128,13 @@
   />
 <% end %>
 <%= @inner_content %>
+<% pages = footer_pages(@conn) %>
+<footer
+  :if={pages != []}
+  data-site-pages
+  class="max-w-3xl mx-auto p-4 mt-8 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-base-content/70"
+>
+  <.link :for={page <- pages} href={~p"/pages/#{page}"} class="underline">{page.title}</.link>
+</footer>
 </body>
 </html>
