@@ -14,7 +14,7 @@ defmodule ExJagaimoBlog.Factory do
   def blog_factory do
     %ExJagaimoBlog.Blogs.Blog{
       name: Faker.Lorem.sentence(),
-      host: Faker.Internet.domain_name()
+      host: sequence(:blog_host, &"blog#{&1}.example.com")
     }
   end
 
@@ -30,7 +30,7 @@ defmodule ExJagaimoBlog.Factory do
       blog: build(:blog),
       story: html_story(),
       approved: true,
-      slug: Faker.Lorem.words(1..4) |> Enum.join("-"),
+      slug: sequence(:post_slug, &"post-slug-#{&1}"),
       alternate_id: nil,
       publish_at: DateTime.utc_now(),
       status: "published"
