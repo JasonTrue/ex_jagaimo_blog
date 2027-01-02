@@ -96,6 +96,7 @@ defmodule ExJagaimoBlogWeb.Helpers.BlogHelper do
     opts =
       params
       |> Enum.into(%{date: nil, tags: nil})
+      |> Map.update!(:tags, &if(&1 == [], do: nil, else: &1))
 
     build_posts_list_title(blog, opts)
   end
