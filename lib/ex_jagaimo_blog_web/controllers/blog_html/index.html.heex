@@ -17,18 +17,20 @@
           <td class="text-right space-x-2 whitespace-nowrap">
             <%= link "Show", to: ~p"/blogs/#{blog}", class: "btn btn-sm" %>
             <%= link "Edit", to: ~p"/blogs/#{blog}/edit", class: "btn btn-sm" %>
-            <%= link "Delete",
-              to: ~p"/blogs/#{blog}",
-              method: :delete,
-              data: [confirm: "Are you sure?"],
-              class: "btn btn-sm btn-error" %>
+            <%= if @current_scope.user.is_admin do %>
+              <%= link "Delete",
+                to: ~p"/blogs/#{blog}",
+                method: :delete,
+                data: [confirm: "Are you sure?"],
+                class: "btn btn-sm btn-error" %>
+            <% end %>
           </td>
         </tr>
       <% end %>
     </tbody>
   </table>
 
-  <div class="pt-4">
+  <div :if={@current_scope.user.is_admin} class="pt-4">
     <%= link "New Blog", to: ~p"/blogs/new", class: "btn btn-primary" %>
   </div>
 </div>

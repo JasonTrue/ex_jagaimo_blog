@@ -66,8 +66,8 @@
       <span><%= @conn.assigns.current_scope.user.name %></span>
       <span class="hero-user size-5" aria-hidden="true"></span>
     <% end %>
-    <%= if blog = @conn.assigns[:blog] do %>
-      <%= link to: ~p"/blogs/#{blog}/edit", class: "hover:text-gray-300", aria_label: gettext("Blog Settings") do %>
+    <%= if can_manage_blog?(@conn) do %>
+      <%= link to: ~p"/blogs/#{@conn.assigns.blog}/edit", class: "hover:text-gray-300", aria_label: gettext("Blog Settings") do %>
         <span class="hero-cog-6-tooth size-5" aria-hidden="true"></span>
       <% end %>
     <% end %>

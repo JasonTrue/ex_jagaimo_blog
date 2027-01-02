@@ -21,6 +21,16 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
     end
   end
 
+  @doc "Whether the logged-in user may change `conn.assigns[:blog]`'s settings."
+  def can_manage_blog?(conn) do
+    with %{user: %{} = user} <- conn.assigns[:current_scope],
+         %Blogs.Blog{} = blog <- conn.assigns[:blog] do
+      Blogs.can_manage?(user, blog)
+    else
+      _ -> false
+    end
+  end
+
   @doc """
   One of `conn.assigns[:blog]`'s currently active hero images, chosen at
   random on every call (not pinned per blog or per session) -- `nil` when

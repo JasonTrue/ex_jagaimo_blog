@@ -5,8 +5,67 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
   @invalid_attrs %{name: nil}
 
   defp as_admin(conn) do
-    user = ExJagaimoBlog.AccountsFixtures.user_fixture()
-    log_in_user(conn, user)
+    log_in_user(conn, insert(:user, is_admin: true))
+  end
+
+  describe "a logged-in user who isn't an author or admin" do
+    setup %{conn: conn} do
+      someone_elses = insert(:blog)
+      insert(:authorship, user: insert(:user), blog: someone_elses)
+      %{conn: log_in_user(conn, insert(:user)), blog: someone_elses}
+    end
+
+    test "can't see, change, create or delete blogs", %{conn: conn, blog: blog} do
+      assert conn |> get(~p"/blogs/#{blog}") |> response(403)
+      assert conn |> get(~p"/blogs/#{blog}/edit") |> response(403)
+      assert conn |> put(~p"/blogs/#{blog}", blog: %{name: "Changed"}) |> response(403)
+      assert conn |> delete(~p"/blogs/#{blog}") |> response(403)
+      assert conn |> get(~p"/blogs/new") |> response(403)
+      assert conn |> post(~p"/blogs", blog: @valid_attrs) |> response(403)
+
+      assert [%{name: name}] = ExJagaimoBlog.Blogs.list_blogs()
+      assert name == blog.name
+    end
+
+    test "sees none of them listed or linked", %{conn: conn, blog: blog} do
+      html = conn |> get(~p"/blogs") |> html_response(200)
+      refute html =~ blog.host
+      refute html =~ ~s(href="/blogs/new")
+
+      html = %{conn | host: blog.host} |> get("/") |> html_response(200)
+      refute html =~ "/blogs/#{blog.id}/edit"
+    end
+  end
+
+  describe "an author" do
+    setup %{conn: conn} do
+      user = insert(:user)
+      blog = insert(:blog)
+      insert(:authorship, user: user, blog: blog)
+      %{conn: log_in_user(conn, user), blog: blog, other: insert(:blog)}
+    end
+
+    test "can see and change their own blog, but no other", ctx do
+      html = ctx.conn |> get(~p"/blogs") |> html_response(200)
+      assert html =~ ctx.blog.host
+      refute html =~ ctx.other.host
+
+      assert ctx.conn |> get(~p"/blogs/#{ctx.blog}") |> html_response(200)
+      assert ctx.conn |> put(~p"/blogs/#{ctx.blog}", blog: %{name: "Renamed"}) |> redirected_to()
+      assert ExJagaimoBlog.Blogs.get_blog!(ctx.blog.id).name == "Renamed"
+
+      assert ctx.conn |> put(~p"/blogs/#{ctx.other}", blog: %{name: "Renamed"}) |> response(403)
+    end
+
+    test "can't create or delete blogs, which is for admins", ctx do
+      html = ctx.conn |> get(~p"/blogs") |> html_response(200)
+      refute html =~ "Delete"
+      refute html =~ "New Blog"
+
+      assert ctx.conn |> delete(~p"/blogs/#{ctx.blog}") |> response(403)
+      assert ctx.conn |> post(~p"/blogs", blog: @valid_attrs) |> response(403)
+      assert ExJagaimoBlog.Blogs.get_blog!(ctx.blog.id)
+    end
   end
 
   describe "without a logged-in user" do
@@ -167,7 +226,7 @@ defmodule ExJagaimoBlogWeb.BlogControllerTest do
       html = html_response(conn, 200)
       document = Floki.parse_document!(html)
 
-      [form_id] = Floki.attribute(document, "form", "id")
+      [form_id] = Floki.attribute(document, ~s(form[action="/blogs/#{blog.id}"]), "id")
       assert form_id != nil and form_id != ""
 
       save_button = Floki.find(document, "button") |> Enum.find(&(Floki.text(&1) =~ "Save"))

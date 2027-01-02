@@ -4,9 +4,11 @@ defmodule ExJagaimoBlogWeb.BlogController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
   alias Plug.Conn
-  import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
+  import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2, require_admin_user: 2]
 
   plug :require_authenticated_user
+  plug :require_admin_user when action in [:new, :create, :delete]
+  plug :require_blog_manager when action in [:show, :edit, :update]
   plug :reject_when_readonly when action in [:create, :update, :delete]
 
   def action(conn, _params) do
@@ -20,7 +22,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
 
   @spec index(%Conn{}, map()) :: no_return()
   def index(conn, _params) do
-    blogs = Blogs.list_blogs()
+    blogs = Blogs.list_manageable_blogs(conn.assigns.current_scope.user)
     render(conn, "index.html", blogs: blogs, title: gettext("Blogs"))
   end
 
@@ -44,9 +46,7 @@ defmodule ExJagaimoBlogWeb.BlogController do
   end
 
   @spec show(%Conn{}, map()) :: no_return()
-  def show(conn, %{"id" => id}) do
-    blog = Blogs.get_blog!(id)
-
+  def show(%{assigns: %{managed_blog: blog}} = conn, _params) do
     render(conn, "show.html",
       blog: blog,
       title: gettext("Show blog configuration: %{blog_name}", blog_name: blog.name)
@@ -54,16 +54,13 @@ defmodule ExJagaimoBlogWeb.BlogController do
   end
 
   @spec edit(%Conn{}, map()) :: no_return()
-  def edit(conn, %{"id" => id}) do
-    blog = Blogs.get_blog!(id)
+  def edit(%{assigns: %{managed_blog: blog}} = conn, _params) do
     changeset = Blogs.change_blog(blog)
     render(conn, "edit.html", blog: blog, changeset: changeset, title: edit_blog_title(blog))
   end
 
   @spec update(%Conn{}, map()) :: no_return()
-  def update(conn, %{"id" => id, "blog" => blog_params}) do
-    blog = Blogs.get_blog!(id)
-
+  def update(%{assigns: %{managed_blog: blog}} = conn, %{"blog" => blog_params}) do
     case Blogs.update_blog(blog, blog_params) do
       {:ok, blog} ->
         conn
@@ -83,6 +80,21 @@ defmodule ExJagaimoBlogWeb.BlogController do
     conn
     |> put_flash(:info, "Blog deleted successfully.")
     |> redirect(to: ~p"/blogs")
+  end
+
+  # Not assigned as :blog, which is the blog this request's host belongs to.
+  defp require_blog_manager(conn, _opts) do
+    blog = Blogs.get_blog!(conn.params["id"])
+
+    if Blogs.can_manage?(conn.assigns.current_scope.user, blog) do
+      assign(conn, :managed_blog, blog)
+    else
+      conn
+      |> put_status(:forbidden)
+      |> put_view(ExJagaimoBlogWeb.ErrorHTML)
+      |> render("403.html")
+      |> halt()
+    end
   end
 
   defp reject_when_readonly(conn, _opts),
