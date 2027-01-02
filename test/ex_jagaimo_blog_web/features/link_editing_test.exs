@@ -42,6 +42,9 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> click("button[aria-label='Insert link']")
     |> fill_in("Link URL", with: "https://example.com")
     |> click("button[aria-label='Save link']")
+    # The editor takes focus back a frame later. Wait for that, or it can
+    # redirect the text of a later fill_in into the story.
+    |> assert_has(".ProseMirror-focused")
     |> assert_has("a[href='https://example.com']", text: "Check out this amazing site.")
     # Re-opening the same link (cursor still inside it after saving) shows
     # its current href, and saving a new one updates it in place rather
@@ -49,6 +52,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> click("button[aria-label='Insert link']")
     |> fill_in("Link URL", with: "https://example.org")
     |> click("button[aria-label='Save link']")
+    |> assert_has(".ProseMirror-focused")
     |> assert_has("a[href='https://example.org']", text: "Check out this amazing site.")
     |> refute_has("a[href='https://example.com']")
     |> fill_in("Title", with: "A post with an edited link")
@@ -73,9 +77,11 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> click("button[aria-label='Insert link']")
     |> fill_in("Link URL", with: "https://example.com")
     |> click("button[aria-label='Save link']")
+    |> assert_has(".ProseMirror-focused")
     |> assert_has("a[href='https://example.com']")
     |> click("button[aria-label='Insert link']")
     |> click("button[aria-label='Remove link']")
+    |> assert_has(".ProseMirror-focused")
     |> refute_has("a[href='https://example.com']")
     |> assert_has(".ProseMirror", text: "Check out this amazing site.")
     |> fill_in("Title", with: "A post with a removed link")
