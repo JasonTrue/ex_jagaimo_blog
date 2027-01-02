@@ -1,5 +1,6 @@
 <div class="max-w-3xl mx-auto p-4">
   <.post conn={@conn} post={@post} />
+  <.comment_list comments={@comments} can_manage={can_manage_posts?(@conn)} />
   <section
     :if={@related_posts != []}
     data-related-posts

@@ -43,6 +43,8 @@ defmodule ExJagaimoBlogWeb.Router do
     put "/posts/:id/unpublish", PostController, :unpublish
     put "/posts/:id/pin", PostController, :pin
     delete "/posts/:id/pin", PostController, :unpin
+    put "/comments/:id/approve", CommentController, :approve
+    put "/comments/:id/hide", CommentController, :hide
     resources "/blogs", BlogController
     resources "/pages", PageController, param: "slug"
     get "/admin/settings", SiteSettingsController, :edit

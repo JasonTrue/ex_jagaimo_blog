@@ -8,6 +8,7 @@ defmodule ExJagaimoBlogWeb.LegalController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Comments
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
   plug :put_blog_assign
@@ -16,6 +17,7 @@ defmodule ExJagaimoBlogWeb.LegalController do
   def privacy(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
     render(conn, "privacy.html",
       blog: blog,
+      has_comments: Comments.any_approved?(blog),
       has_youtube_videos: Blogs.has_youtube_videos?(blog),
       title: gettext("Privacy Policy")
     )
