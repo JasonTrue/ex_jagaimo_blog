@@ -40,8 +40,8 @@
   <% end %>
 </head>
 <body>
-<nav class="bg-gray-800 text-white px-4 py-2 flex items-center gap-2 text-sm">
-  <.link href={~p"/"} class="btn btn-sm btn-ghost btn-square hover:bg-white/15 hover:text-white active:bg-white/15" aria-label={gettext("Home")}>
+<nav class="bg-gray-800 text-white px-4 pointer-coarse:px-2 py-2 flex items-center gap-2 pointer-coarse:gap-1 text-sm">
+  <.link href={~p"/"} class="btn btn-sm btn-ghost btn-square pointer-coarse:size-11 hover:bg-white/15 hover:text-white active:bg-white/15" aria-label={gettext("Home")}>
     <span class="hero-home size-5" aria-hidden="true"></span>
   </.link>
   <.top_bar_button menu="site-search" icon="hero-magnifying-glass" class="ml-auto">
@@ -82,18 +82,18 @@
   <div
     id="site-search"
     popover
-    class="absolute top-12 inset-x-2 bottom-auto w-auto max-w-2xl mx-auto p-3 rounded-box bg-base-100 text-base-content border border-base-300 shadow-lg"
+    class="absolute top-12 pointer-coarse:top-16 inset-x-2 bottom-auto w-auto max-w-2xl mx-auto p-3 rounded-box bg-base-100 text-base-content border border-base-300 shadow-lg"
   >
-    <form action={~p"/search"} method="get" role="search" class="join w-full">
+    <form action={~p"/search"} method="get" role="search" class="flex gap-2">
       <input
         type="search"
         name="q"
         autofocus
         aria-label={gettext("Search posts")}
         placeholder={gettext("Search posts...")}
-        class="input input-bordered join-item w-full"
+        class="input input-bordered grow min-w-0 pointer-coarse:h-11"
       />
-      <button type="submit" class="btn btn-primary join-item">{gettext("Search")}</button>
+      <button type="submit" class="btn btn-primary pointer-coarse:h-11">{gettext("Search")}</button>
     </form>
   </div>
 

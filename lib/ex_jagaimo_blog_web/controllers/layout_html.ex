@@ -16,7 +16,7 @@ defmodule ExJagaimoBlogWeb.Layouts do
     <button
       type="button"
       popovertarget={@menu}
-      class={["btn btn-sm btn-ghost hover:bg-white/15 hover:text-white active:bg-white/15", @inner_block == [] && "btn-square", @class]}
+      class={["btn btn-sm btn-ghost pointer-coarse:h-11 pointer-coarse:min-w-11 hover:bg-white/15 hover:text-white active:bg-white/15", @inner_block == [] && "btn-square", @class]}
       {@rest}
     >
       <span class={[@icon, "size-5"]} aria-hidden="true"></span>
@@ -35,7 +35,7 @@ defmodule ExJagaimoBlogWeb.Layouts do
       id={@id}
       popover
       class={[
-        "absolute top-12 bottom-auto w-60 p-2 rounded-box bg-base-100 text-base-content",
+        "absolute top-12 pointer-coarse:top-16 bottom-auto w-60 p-2 rounded-box bg-base-100 text-base-content",
         "border border-base-300 shadow-lg",
         @class
       ]}
@@ -55,7 +55,7 @@ defmodule ExJagaimoBlogWeb.Layouts do
     <.link
       href={@href}
       method={@method}
-      class="flex items-center gap-3 px-3 py-2 rounded-field hover:bg-base-200"
+      class="flex items-center gap-3 px-3 py-2 pointer-coarse:min-h-11 rounded-field hover:bg-base-200"
     >
       <span class={[@icon, "size-5 shrink-0"]} aria-hidden="true"></span>
       <span class="min-w-0">{render_slot(@inner_block)}</span>
