@@ -9,18 +9,29 @@ defmodule ExJagaimoBlogWeb.PostController do
   import ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
+  @author_actions [
+    :new,
+    :edit,
+    :preview,
+    :share,
+    :stop_sharing,
+    :update,
+    :delete,
+    :unpublish,
+    :autosave,
+    :drafts
+  ]
+
   plug :put_blog_assign
 
-  plug :require_blog
-       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
+  plug :require_blog when action in @author_actions
 
-  plug :require_authenticated_user
-       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
+  plug :require_authenticated_user when action in @author_actions
 
-  plug :require_blog_author
-       when action in [:new, :edit, :preview, :update, :delete, :unpublish, :autosave, :drafts]
+  plug :require_blog_author when action in @author_actions
 
-  plug :reject_when_readonly when action in [:new, :update, :delete, :unpublish, :autosave]
+  plug :reject_when_readonly
+       when action in [:new, :share, :stop_sharing, :update, :delete, :unpublish, :autosave]
 
   def index(conn, params) do
     atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
@@ -140,6 +151,26 @@ defmodule ExJagaimoBlogWeb.PostController do
     else
       redirect(conn, to: CommonViewHelpers.permalink_path(conn, post))
     end
+  end
+
+  def share(conn, %{"id" => id}) do
+    {:ok, post} = conn |> get_draft!(id) |> Blogs.share_draft()
+    redirect(conn, to: ~p"/posts/#{post}/preview")
+  end
+
+  def stop_sharing(conn, %{"id" => id}) do
+    {:ok, post} = conn |> get_draft!(id) |> Blogs.stop_sharing_draft()
+
+    conn
+    |> put_flash(:info, gettext("The private link no longer works."))
+    |> redirect(to: ~p"/posts/#{post}/preview")
+  end
+
+  defp get_draft!(conn, id) do
+    Blogs.query_posts()
+    |> Blogs.only_drafts()
+    |> Blogs.maybe_filter_posts_by_blog(conn.assigns.blog)
+    |> Blogs.select_post!(id)
   end
 
   def update(conn, %{"id" => id, "post" => post_params}) do
