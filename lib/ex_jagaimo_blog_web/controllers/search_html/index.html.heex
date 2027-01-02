@@ -1,15 +1,15 @@
 <div class="max-w-3xl mx-auto p-4">
   <h1 class="text-3xl pb-4"><%= gettext("Search") %></h1>
 
-  <form action={~p"/search"} method="get" class="join w-full mb-6">
+  <form action={~p"/search"} method="get" class="flex gap-2 mb-6">
     <input
       type="search"
       name="q"
       value={@query}
       placeholder={gettext("Search posts...")}
-      class="input input-bordered join-item w-full"
+      class="input input-bordered grow min-w-0 pointer-coarse:h-11"
     />
-    <button type="submit" class="btn btn-primary join-item">
+    <button type="submit" class="btn btn-primary pointer-coarse:h-11">
       <span class="hero-magnifying-glass size-4" aria-hidden="true"></span>
       <span class="sr-only"><%= gettext("Search") %></span>
     </button>

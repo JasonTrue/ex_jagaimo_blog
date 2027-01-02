@@ -40,59 +40,81 @@
   <% end %>
 </head>
 <body>
-<nav class="bg-gray-800 text-white px-4 py-2 flex items-center justify-between gap-4 text-sm">
-  <div class="flex items-center gap-4">
-  <%= link to: ~p"/", class: "hover:text-gray-300", aria_label: gettext("Home") do %>
+<nav class="bg-gray-800 text-white px-4 pointer-coarse:px-2 py-2 flex items-center gap-2 pointer-coarse:gap-1 text-sm">
+  <.link href={~p"/"} class="btn btn-sm btn-ghost btn-square pointer-coarse:size-11 hover:bg-white/15 hover:text-white active:bg-white/15" aria-label={gettext("Home")}>
     <span class="hero-home size-5" aria-hidden="true"></span>
-  <% end %>
-  <%= link to: ~p"/archive", class: "hover:text-gray-300", aria_label: gettext("Archive") do %>
-    <span class="hero-calendar size-5" aria-hidden="true"></span>
-  <% end %>
-  <form action={~p"/search"} method="get" class="join">
-    <input
-      type="search"
-      name="q"
-      placeholder={gettext("Search posts...")}
-      class="input input-bordered input-sm join-item text-base-content"
-    />
-    <button type="submit" class="btn btn-sm btn-primary join-item" aria-label={gettext("Search")}>
-      <span class="hero-magnifying-glass size-4" aria-hidden="true"></span>
-    </button>
-  </form>
+  </.link>
+  <.top_bar_button menu="site-search" icon="hero-magnifying-glass" class="ml-auto">
+    {gettext("Search")}
+  </.top_bar_button>
+  <% manages_posts = can_manage_posts?(@conn) %>
+  <% manages_blog = can_manage_blog?(@conn) %>
+  <.top_bar_button
+    :if={manages_posts || manages_blog}
+    menu="author-menu"
+    icon="hero-pencil-square"
+  >
+    {gettext("Write")}
+  </.top_bar_button>
+  <.top_bar_button menu="site-menu" icon="hero-bars-3" aria-label={gettext("Menu")} />
+
+  <.top_bar_menu id="site-menu" class="right-2 left-auto">
+    <.top_bar_link href={~p"/archive"} icon="hero-calendar">{gettext("Archive")}</.top_bar_link>
+    <%= if @conn.assigns[:current_scope] do %>
+      <.top_bar_link href={~p"/users/settings"} icon="hero-user">
+        <span class="block truncate">{@conn.assigns.current_scope.user.name}</span>
+        <span class="block text-xs opacity-70">{gettext("Account settings")}</span>
+      </.top_bar_link>
+      <.top_bar_link
+        href={~p"/users/log-out"}
+        method="delete"
+        icon="hero-arrow-right-on-rectangle"
+      >
+        {gettext("Log out")}
+      </.top_bar_link>
+    <% else %>
+      <.top_bar_link href={~p"/users/log-in"} icon="hero-arrow-left-on-rectangle">
+        {gettext("Log in")}
+      </.top_bar_link>
+    <% end %>
+  </.top_bar_menu>
+
+  <div
+    id="site-search"
+    popover
+    class="absolute top-12 pointer-coarse:top-16 inset-x-2 bottom-auto w-auto max-w-2xl mx-auto p-3 rounded-box bg-base-100 text-base-content border border-base-300 shadow-lg"
+  >
+    <form action={~p"/search"} method="get" role="search" class="flex gap-2">
+      <input
+        type="search"
+        name="q"
+        autofocus
+        aria-label={gettext("Search posts")}
+        placeholder={gettext("Search posts...")}
+        class="input input-bordered grow min-w-0 pointer-coarse:h-11"
+      />
+      <button type="submit" class="btn btn-primary pointer-coarse:h-11">{gettext("Search")}</button>
+    </form>
   </div>
-  <div class="flex items-center gap-4">
-  <%= if @conn.assigns[:current_scope] do %>
-    <%= link to: ~p"/users/settings", class: "flex items-center gap-1 hover:text-gray-300" do %>
-      <span><%= @conn.assigns.current_scope.user.name %></span>
-      <span class="hero-user size-5" aria-hidden="true"></span>
-    <% end %>
-    <%= if can_manage_blog?(@conn) do %>
-      <%= link to: ~p"/blogs/#{@conn.assigns.blog}/edit", class: "hover:text-gray-300", aria_label: gettext("Blog Settings") do %>
-        <span class="hero-cog-6-tooth size-5" aria-hidden="true"></span>
-      <% end %>
-    <% end %>
-    <%= if can_manage_blog?(@conn) do %>
-      <%= link to: ~p"/pages", class: "hover:text-gray-300", aria_label: gettext("Pages") do %>
-        <span class="hero-rectangle-stack size-5" aria-hidden="true"></span>
-      <% end %>
-    <% end %>
-    <%= if can_manage_posts?(@conn) do %>
-      <%= link to: ~p"/posts/new", class: "hover:text-gray-300", aria_label: gettext("New Post") do %>
-        <span class="hero-pencil-square size-5" aria-hidden="true"></span>
-      <% end %>
-      <%= link to: ~p"/posts/drafts", class: "hover:text-gray-300", aria_label: gettext("My Drafts") do %>
-        <span class="hero-document-text size-5" aria-hidden="true"></span>
-      <% end %>
-    <% end %>
-    <%= link to: ~p"/users/log-out", method: :delete, class: "hover:text-gray-300", aria_label: gettext("Log out") do %>
-      <span class="hero-arrow-right-on-rectangle size-5" aria-hidden="true"></span>
-    <% end %>
-  <% else %>
-    <%= link to: ~p"/users/log-in", class: "hover:text-gray-300", aria_label: gettext("Log in") do %>
-      <span class="hero-arrow-left-on-rectangle size-5" aria-hidden="true"></span>
-    <% end %>
-  <% end %>
-  </div>
+
+  <.top_bar_menu :if={manages_posts || manages_blog} id="author-menu" class="right-12 left-auto">
+    <.top_bar_link :if={manages_posts} href={~p"/posts/new"} icon="hero-pencil-square">
+      {gettext("New post")}
+    </.top_bar_link>
+    <.top_bar_link :if={manages_posts} href={~p"/posts/drafts"} icon="hero-document-text">
+      {gettext("My drafts")}
+    </.top_bar_link>
+    <.top_bar_link :if={manages_blog} href={~p"/pages"} icon="hero-rectangle-stack">
+      {gettext("Pages")}
+    </.top_bar_link>
+    <.top_bar_link
+      :if={manages_blog}
+      href={~p"/blogs/#{@conn.assigns.blog}/edit"}
+      icon="hero-cog-6-tooth"
+    >
+      {gettext("Blog settings")}
+    </.top_bar_link>
+  </.top_bar_menu>
 </nav>
 <%= if (blog = @conn.assigns[:blog]) && ExJagaimoBlog.Blogs.Blog.cookie_consent_required?(blog) &&
       is_nil(@conn.assigns[:cookie_consent]) do %>
