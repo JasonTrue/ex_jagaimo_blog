@@ -6,7 +6,7 @@
 
   <main>
     <%= if @top_post do %>
-      <.top_post conn={@conn} post={@top_post} />
+      <.top_post conn={@conn} post={@top_post} offer_related={@offer_related} />
     <% end %>
 
     <section :if={@highlights != []} class="card bg-success/10 mt-8">

@@ -9,7 +9,13 @@
   <div class="order-2 xl:order-1 xl:flex-1 xl:min-w-0">
     <%= for {post, index} <- Enum.with_index(@entries) do %>
       <div class="border-b border-base-300 pb-6 mb-6 last:border-b-0">
-        <.post conn={@conn} post={post} in_list lazy_first_image={index > 0} />
+        <.post
+          conn={@conn}
+          post={post}
+          in_list
+          lazy_first_image={index > 0}
+          offer_related={post.id in @ids_with_related}
+        />
       </div>
     <% end %>
 

@@ -36,6 +36,11 @@
   <div :if={!assigns[:draft]} class="pt-6">
     <.share_dialog id={"share-dialog-#{@post.id}"} url={permalink_url(@conn, @post)} title={@post.title} />
   </div>
+  <div :if={assigns[:offer_related]} id={"related-posts-#{@post.id}"} class="pt-4">
+    {live_render(@conn, ExJagaimoBlogWeb.RelatedPostsLive,
+      session: %{"post_id" => @post.id, "path" => permalink_path(@conn, @post)}
+    )}
+  </div>
   <%= if !assigns[:draft] && can_manage_posts?(@conn) do %>
     <p class="pt-4 space-x-2">
       <%= link "Edit", to: ~p"/posts/#{@post}/edit", class: "btn btn-sm" %>

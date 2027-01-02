@@ -2,6 +2,7 @@ defmodule ExJagaimoBlogWeb.PostHTML do
   use ExJagaimoBlogWeb, :html
 
   import ExJagaimoBlogWeb.ReadingTimeLabel
+  import ExJagaimoBlogWeb.RelatedPostsList
   import ExJagaimoBlogWeb.ShareDialog
 
   embed_templates "post_html/*"

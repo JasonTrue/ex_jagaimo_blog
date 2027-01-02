@@ -21,8 +21,10 @@ defmodule ExJagaimoBlog.RelatedPosts do
   # A word in more than this share of posts says nothing about any of them.
   @common 0.4
 
-  @doc "The published posts most like `post`, closest first."
-  def list(%Post{id: id}) do
+  @doc "The published posts most like the given one, closest first."
+  def list(%Post{id: id}), do: list(id)
+
+  def list(id) do
     Repo.all(
       from p in Post,
         join: r in "related_posts",
@@ -30,6 +32,20 @@ defmodule ExJagaimoBlog.RelatedPosts do
         where: r.post_id == ^id and p.status == "published",
         order_by: [desc: r.score, desc: p.publish_at],
         select: struct(p, [:id, :slug, :title, :publish_at])
+    )
+  end
+
+  @doc "The ids of those of `posts` that have related posts."
+  def ids_with_any(posts) do
+    ids = Enum.map(posts, & &1.id)
+
+    Repo.all(
+      from r in "related_posts",
+        join: p in Post,
+        on: p.id == r.related_post_id,
+        where: r.post_id in ^ids and p.status == "published",
+        distinct: true,
+        select: r.post_id
     )
   end
 
