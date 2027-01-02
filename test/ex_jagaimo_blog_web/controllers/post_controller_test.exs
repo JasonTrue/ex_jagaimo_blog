@@ -578,6 +578,31 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert mail =~ "subject=Soup%20%26%20"
     end
 
+    test "a post lists related ones, and has no such section without any", ctx do
+      path = "/archive/2010/4/27/soup"
+      refute ctx.conn |> get(path) |> html_response(200) =~ "Related posts"
+
+      stew =
+        insert(:post,
+          blog: ctx.blog,
+          title: "Stew",
+          slug: "stew",
+          publish_at: ~U[2011-02-03 10:00:00Z]
+        )
+
+      soup = ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, slug: "soup")
+
+      ExJagaimoBlog.Repo.insert_all("related_posts", [
+        %{post_id: soup.id, related_post_id: stew.id, score: 0.5}
+      ])
+
+      document = ctx.conn |> get(path) |> html_response(200) |> Floki.parse_document!()
+      section = Floki.find(document, "[data-related-posts]")
+      assert Floki.attribute(section, "a", "href") == ["/archive/2011/2/3/stew"]
+      assert Floki.text(section) =~ "Related posts"
+      assert Floki.text(section) =~ "February 3, 2011"
+    end
+
     test "every post shown in full has its own share dialog, with its canonical address", ctx do
       travel = insert(:tag, name: "Travel")
       insert(:post, blog: insert(:blog), title: "Elsewhere", tags: [travel])

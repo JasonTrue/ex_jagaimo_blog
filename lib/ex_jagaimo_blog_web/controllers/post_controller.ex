@@ -4,6 +4,7 @@ defmodule ExJagaimoBlogWeb.PostController do
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Images
+  alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlogWeb.CommonViewHelpers
   alias ExJagaimoBlogWeb.Helpers.SocialCardHelper
@@ -115,6 +116,7 @@ defmodule ExJagaimoBlogWeb.PostController do
       post: post,
       older_post: older_post,
       newer_post: newer_post,
+      related_posts: RelatedPosts.list(post),
       title: post.title
     )
   end
