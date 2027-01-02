@@ -8,9 +8,18 @@
       <.author_links user={@post.user} icons_only />
     </address>
     &middot; <%= Timex.format!(@post.publish_at, "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")%>
+    <.reading_time story={@post.story} />
   </div>
 
   <div class="post prose max-w-none dark:prose-invert">
     <%= story_html(@post.story) %>
+  </div>
+
+  <div class="pt-6">
+    <.share_dialog
+      id={"share-dialog-#{@post.id}"}
+      url={permalink_url(@conn, @post)}
+      title={@post.title}
+    />
   </div>
 </article>

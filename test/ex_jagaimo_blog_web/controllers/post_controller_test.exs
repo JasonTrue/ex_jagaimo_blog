@@ -510,7 +510,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
         publish_at: ~U[2010-04-27 10:00:00Z]
       )
 
-      %{conn: %{conn | host: blog.host}}
+      %{conn: %{conn | host: blog.host}, blog: blog}
     end
 
     test "a post shows how long it takes to read", %{conn: conn} do
@@ -525,10 +525,10 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert [_] =
                Floki.find(
                  document,
-                 "button[popovertarget=share-dialog]:not([popovertargetaction])"
+                 "button[popovertarget^=share-dialog-]:not([popovertargetaction])"
                )
 
-      links = Floki.find(document, "#share-dialog[popover] a")
+      links = Floki.find(document, "[id^=share-dialog-][popover] a")
 
       assert Enum.map(links, &(&1 |> Floki.text() |> String.trim())) ==
                ~w(Facebook X Bluesky Threads Mastodon LinkedIn Reddit WhatsApp LINE Email)
@@ -545,7 +545,11 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
         assert Floki.attribute(link, "rel") == ["noopener nofollow"]
       end
 
-      assert Floki.attribute(document, "#share-dialog button[data-copy]", "data-copy") == [url]
+      assert Floki.attribute(
+               document,
+               "[id^=share-dialog-][popover] button[data-copy]",
+               "data-copy"
+             ) == [url]
     end
 
     test "titles with symbols survive in share links", %{conn: conn} do
@@ -561,7 +565,7 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       [href] =
         html
         |> Floki.parse_document!()
-        |> Floki.attribute("#share-dialog a[href*='x.com']", "href")
+        |> Floki.attribute("[id^=share-dialog-][popover] a[href*='x.com']", "href")
 
       assert %{"text" => "Soup & 芋 #1?"} = URI.decode_query(URI.parse(href).query)
 
@@ -569,15 +573,62 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       [mail] =
         html
         |> Floki.parse_document!()
-        |> Floki.attribute("#share-dialog a[href^=mailto]", "href")
+        |> Floki.attribute("[id^=share-dialog-][popover] a[href^=mailto]", "href")
 
       assert mail =~ "subject=Soup%20%26%20"
     end
 
-    test "lists of posts show the reading time, without sharing for each", %{conn: conn} do
-      html = conn |> get("/archive") |> html_response(200)
-      assert html =~ "3 min read"
-      refute html =~ "share-dialog"
+    test "every post shown in full has its own share dialog, with its canonical address", ctx do
+      travel = insert(:tag, name: "Travel")
+      insert(:post, blog: insert(:blog), title: "Elsewhere", tags: [travel])
+
+      insert(:post,
+        blog: ctx.blog,
+        title: "Earliest",
+        slug: "earliest",
+        tags: [travel],
+        publish_at: ~U[2009-01-01 10:00:00Z]
+      )
+
+      newest =
+        insert(:post,
+          blog: ctx.blog,
+          title: "Newest",
+          slug: "newest",
+          tags: [insert(:tag, name: "Food"), travel],
+          publish_at: ~U[2010-05-01 10:00:00Z]
+        )
+
+      soup = "https://blog.example.com/archive/2010/4/27/soup"
+      newest_url = "https://blog.example.com/archive/2010/5/1/newest"
+      earliest = "https://blog.example.com/archive/2009/1/1/earliest"
+
+      for {path, urls} <- [
+            {"/archive", [newest_url, soup, earliest]},
+            {"/archive/tags/Food", [newest_url]},
+            {"/", [newest_url]}
+          ] do
+        html = ctx.conn |> get(path) |> html_response(200)
+        document = Floki.parse_document!(html)
+        assert html =~ "min read"
+        assert Floki.attribute(document, "button[data-copy]", "data-copy") == urls
+
+        for id <- Floki.attribute(document, "button[popovertarget^=share-]", "popovertarget") do
+          assert [dialog] = Floki.find(document, "##{id}")
+
+          assert [_] =
+                   Floki.find(
+                     document,
+                     Floki.attribute(dialog, "aria-labelledby") |> then(&"##{&1}")
+                   )
+        end
+      end
+
+      html = ctx.conn |> get("/archive/2010/5/1/newest") |> html_response(200)
+      document = Floki.parse_document!(html)
+      assert Floki.attribute(document, "link[rel=canonical]", "href") == [newest_url]
+      assert Floki.attribute(document, "button[data-copy]", "data-copy") == [newest_url]
+      assert document |> Floki.find("#share-dialog-#{newest.id}") |> Floki.text() =~ "Newest"
     end
   end
 
