@@ -86,7 +86,25 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
     assert body["system"] =~ "first person"
     assert [%{"content" => content}] = body["messages"]
     assert content =~ "<author_name>Potato Fan</author_name>"
-    assert content =~ "<author_biography>\nI grow potatoes.\n</author_biography>"
+    assert content =~ "<author_biography>I grow potatoes.</author_biography>"
+  end
+
+  test "says when the post was created and published" do
+    dates = %{created_on: ~D[2007-01-26], published_on: ~D[2007-01-27]}
+    assert [%{"content" => content}] = sent_body(Map.merge(@post, dates))["messages"]
+
+    assert content =~ "<created>2007-01-26</created>"
+    assert content =~ "<published>2007-01-27</published>"
+
+    assert [%{"content" => content}] = sent_body(@post)["messages"]
+    refute content =~ "<created>"
+    refute content =~ "<published>"
+  end
+
+  test "asks for complete sentences and no guesses" do
+    system = sent_body(@post)["system"]
+    assert system =~ "complete sentence"
+    assert system =~ "Don't guess"
   end
 
   test "leaves out author details that are missing" do
@@ -100,6 +118,13 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
 
     assert [%{"content" => content}] = sent_body(@post)["messages"]
     refute content =~ "author_"
+  end
+
+  test "a reply with notes after the description is tried again, not used" do
+    reply = "I grow potatoes.\n\nLet me count characters: 16."
+
+    assert {:error, {:retry, _reason}} =
+             Claude.summarize("anthropic", @post, 130, success(reply))
   end
 
   test "temporary failures can be retried" do

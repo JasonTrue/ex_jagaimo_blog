@@ -98,7 +98,7 @@ defmodule ExJagaimoBlog.SummariesTest do
       end
     end
 
-    test "sends the author's name and biography as plain text, but not their email" do
+    test "sends the post's dates and its author's name and biography, but not their email" do
       use_provider("anthropic")
       test_pid = self()
       user = insert(:user, name: "Potato Fan", bio: "<p>I grow <em>potatoes</em>.</p>")
@@ -108,9 +108,17 @@ defmodule ExJagaimoBlog.SummariesTest do
         {:error, :stop_here}
       end)
 
-      run(insert(:post, user: user))
+      run(
+        insert(:post,
+          user: user,
+          inserted_at: ~U[2007-01-26 10:00:00Z],
+          publish_at: ~U[2007-01-27 10:00:00Z]
+        )
+      )
 
       assert_received {:body, body}
+      assert body =~ "<created>2007-01-26</created>"
+      assert body =~ "<published>2007-01-27</published>"
       assert body =~ "Potato Fan"
       assert body =~ "I grow potatoes."
       refute body =~ user.email
