@@ -36,6 +36,27 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelperTest do
       assert card.tag_names == Enum.map(post.tags, & &1.name)
     end
 
+    test "falls back to auto-generated summary/image when they're blank strings, not just nil" do
+      # A blank string, not nil, is what clearing the manual "Summary"
+      # field in the post editor actually submits -- must fall back the
+      # same as nil, not render an empty description/no image.
+      blog = insert(:blog)
+
+      post =
+        insert(:post,
+          blog: blog,
+          story: ~s(<p>Some story text.</p><img src="https://cdn.example.com/embedded.jpg">),
+          summary: "",
+          social_image_url: ""
+        )
+        |> preloaded()
+
+      card = SocialCardHelper.for_post(conn_for(blog), post)
+
+      assert card.description == "Some story text."
+      assert card.image_url == "https://cdn.example.com/embedded.jpg"
+    end
+
     test "prefers the post's own summary/social_image_url when set" do
       blog = insert(:blog)
 

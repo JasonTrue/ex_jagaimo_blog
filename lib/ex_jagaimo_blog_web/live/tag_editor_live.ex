@@ -113,7 +113,7 @@ defmodule ExJagaimoBlogWeb.TagEditorLive do
 
   def render(%{authorized?: false} = assigns) do
     ~H"""
-    <p class="text-error">You are not authorized to edit tags here.</p>
+    <p class="text-error">{gettext("You are not authorized to edit tags here.")}</p>
     """
   end
 
@@ -122,7 +122,7 @@ defmodule ExJagaimoBlogWeb.TagEditorLive do
     <div id="tag-editor" class="space-y-2">
       <input type="hidden" id="post_tags" name="post[tags]" form={@form_id} value={Enum.join(@tags, ",")} />
 
-      <label for="tag-editor-input" class="label mb-1">Add a tag</label>
+      <label for="tag-editor-input" class="label mb-1">{gettext("Add a tag")}</label>
 
       <div class="flex flex-wrap gap-1">
         <span :for={tag <- @tags} class="badge badge-warning gap-1">
@@ -131,7 +131,7 @@ defmodule ExJagaimoBlogWeb.TagEditorLive do
             type="button"
             phx-click="remove_tag"
             phx-value-name={tag}
-            aria-label={"Remove #{tag}"}
+            aria-label={gettext("Remove %{tag}", tag: tag)}
             class="leading-none"
           >
             &times;
@@ -145,7 +145,7 @@ defmodule ExJagaimoBlogWeb.TagEditorLive do
           id="tag-editor-input"
           name="name"
           value={@query}
-          placeholder="Add a tag"
+          placeholder={gettext("Add a tag")}
           phx-debounce="200"
           class="input input-bordered input-sm w-full max-w-xs"
         />
