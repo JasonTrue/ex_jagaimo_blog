@@ -15,6 +15,8 @@ defmodule ExJagaimoBlogWeb.Features.AuthorLinksTest do
       ExJagaimoBlogWeb.Endpoint.session_options()
     )
     |> visit("http://#{host}:4002/users/settings")
+    # Clicks made before the links editor has connected are lost.
+    |> assert_has(".phx-connected #author-links-form")
     |> click("button", "Add a link")
     |> fill_in("Web address", with: "github.com/potato")
     |> click("button", "Add a link")
