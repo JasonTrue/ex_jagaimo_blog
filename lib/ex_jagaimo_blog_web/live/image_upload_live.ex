@@ -358,7 +358,7 @@ defmodule ExJagaimoBlogWeb.ImageUploadLive do
 
       case Images.create_image(attrs) do
         {:ok, image} ->
-          Images.enqueue_favicon_variants(image)
+          Images.enqueue_variants(image)
 
           socket =
             socket

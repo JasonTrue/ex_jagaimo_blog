@@ -3,7 +3,7 @@ defmodule ExJagaimoBlog.Images.FaviconVariantsWorker do
   Generates every resized favicon variant (see
   `ExJagaimoBlog.Images.favicon_variant_sizes/0`) for a just-uploaded
   favicon image, in the background -- enqueued by
-  `ExJagaimoBlog.Images.enqueue_favicon_variants/1` right after the
+  `ExJagaimoBlog.Images.enqueue_variants/1` right after the
   original upload completes.
 
   Uploads go browser-to-S3 directly (a presigned url), so the original

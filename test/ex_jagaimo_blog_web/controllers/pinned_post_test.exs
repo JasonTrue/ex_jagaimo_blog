@@ -2,6 +2,7 @@ defmodule ExJagaimoBlogWeb.PinnedPostTest do
   use ExJagaimoBlogWeb.ConnCase, async: true
 
   alias ExJagaimoBlog.Blogs
+  alias ExJagaimoBlog.Images
 
   setup %{conn: conn} do
     blog = insert(:blog)
@@ -79,6 +80,22 @@ defmodule ExJagaimoBlogWeb.PinnedPostTest do
 
     # The title says what the card is about.
     assert Floki.attribute(images, "alt") == ["", ""]
+  end
+
+  test "a pinned post's card loads a small copy of an uploaded photo", ctx do
+    attrs = %{user_id: ctx.old.user_id, blog_id: ctx.blog.id, post_id: ctx.old.id}
+    {:ok, image} = Images.create_image(Map.put(attrs, :type, "post_embed"))
+    {:ok, image} = Images.put_variants(image, %{"640" => "small.webp"})
+    story = ~s(<img src="#{Images.public_url(image, ctx.blog)}">)
+    {:ok, post} = Blogs.update_post(ctx.old, %{"story" => story})
+    :ok = Blogs.pin_post(post)
+
+    [srcset] =
+      ctx.conn
+      |> landing()
+      |> Floki.attribute("aside[data-pinned-posts] li img", "srcset")
+
+    assert srcset =~ ~r"/small.webp 640w$"
   end
 
   test "another blog's pinned posts aren't shown", ctx do

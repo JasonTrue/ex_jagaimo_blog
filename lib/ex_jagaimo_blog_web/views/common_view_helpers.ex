@@ -83,32 +83,51 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   them. The first image is left alone unless `:lazy_first` is true, because
   it's often on screen straight away and waiting would make it appear later.
 
+  An image whose url is in `:srcsets` (see `image_srcsets/1`) also offers its
+  smaller copies.
+
   Works on the text rather than parsing it, so old hand-written HTML comes out
   exactly as it was written.
   """
   def story_html(story, opts \\ []) do
     lazy? = Keyword.get(opts, :lazy_first, false)
+    srcsets = Keyword.get(opts, :srcsets, %{})
 
     {html, _lazy?} =
       ~r/<img(?=[\s\/])[^>]*>/i
       |> Regex.split(story || "", include_captures: true)
-      |> Enum.map_reduce(lazy?, &maybe_lazy_image/2)
+      |> Enum.map_reduce(lazy?, &story_part(&1, &2, srcsets))
 
     Phoenix.HTML.raw(html)
   end
 
-  defp maybe_lazy_image(part, lazy?) do
+  defp story_part(part, lazy?, srcsets) do
     case Regex.run(~r/\A<img(?=[\s\/])/i, part) do
-      nil -> {part, lazy?}
-      [tag] -> {if(lazy?, do: lazy_image(part, tag), else: part), true}
+      nil ->
+        {part, lazy?}
+
+      [tag] ->
+        rest = binary_part(part, 4, byte_size(part) - 4)
+        {[tag, lazy_attribute(rest, lazy?), srcset_attributes(rest, srcsets), rest], true}
     end
   end
 
-  defp lazy_image(image, tag) do
-    if image =~ ~r/\sloading\s*=/i,
-      do: image,
-      else: tag <> ~s( loading="lazy") <> binary_part(image, 4, byte_size(image) - 4)
+  defp lazy_attribute(image, lazy?),
+    do: if(lazy? and not (image =~ ~r/\sloading\s*=/i), do: ~s( loading="lazy"), else: "")
+
+  # A story is at most 736px wide: max-w-3xl less its padding.
+  defp srcset_attributes(image, srcsets) do
+    with [_, src] <- Regex.run(~r/\ssrc=["']([^"']+)["']/i, image),
+         %{^src => srcset} <- srcsets,
+         false <- image =~ ~r/\ssrcset\s*=/i do
+      ~s( srcset="#{srcset}" sizes="(min-width: 768px\) 736px, 100vw")
+    else
+      _ -> ""
+    end
   end
+
+  @doc "The smaller copies of `post`'s images, for `story_html/2`."
+  def image_srcsets(%Blogs.Post{images: images, blog: blog}), do: Images.srcsets(images, blog)
 
   def permalink_path(_conn, %Blogs.Post{slug: slug, publish_at: publish_at}) do
     "/archive/#{publish_at.year}/#{publish_at.month}/#{publish_at.day}/#{slug}"

@@ -4,6 +4,8 @@
     <li :for={post <- @posts} class="relative flow-root rounded-box border border-base-300 p-4 hover:bg-base-200">
       <img
         :if={image_url = SocialCards.image_url_for(post)}
+        srcset={image_srcsets(post)[image_url]}
+        sizes="80px"
         src={image_url}
         alt=""
         loading="lazy"
