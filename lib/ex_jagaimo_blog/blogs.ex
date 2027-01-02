@@ -288,7 +288,7 @@ defmodule ExJagaimoBlog.Blogs do
   """
   def get_post!(id), do: Repo.get!(Post, id)
 
-  # Matched by slug for a normal post. A still-blank-titled draft has no
+  # Matched by slug for a normal post. A never-published draft has no
   # slug yet (see Post.maybe_put_slug/1), so it's reached via its raw
   # numeric id instead -- the same fallback Phoenix.Param.to_param/1
   # already produces for a post with neither slug nor alternate_id.

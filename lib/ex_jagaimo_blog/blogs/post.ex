@@ -62,7 +62,6 @@ defmodule ExJagaimoBlog.Blogs.Post do
       :social_image_url
     ])
     |> validate_required([:blog_id, :user_id])
-    |> maybe_put_slug()
     |> unique_constraint(:slug, name: :posts_slug_blog_id_index)
   end
 
@@ -76,7 +75,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
   def draft_changeset(post, attrs), do: changeset(post, attrs)
 
   @doc """
-  For the explicit Save/Publish action: requires title/story, stamps
+  For the explicit Save/Publish action: requires title/story, sets the slug
+  from the title (the first time only, so the address never changes), stamps
   `publish_at` (once, like today), and promotes `status` from "draft" to
   "published" -- editing an already-published post leaves its status (and
   `publish_at`) alone, same "only set once" shape as `maybe_put_publish_at/1`.
@@ -85,6 +85,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
     post
     |> changeset(attrs)
     |> validate_required([:title, :story])
+    |> maybe_put_slug()
     |> maybe_put_publish_at()
     |> maybe_put_status("published")
   end
@@ -95,20 +96,23 @@ defmodule ExJagaimoBlog.Blogs.Post do
   """
   def unpublish_changeset(post), do: change(post, status: "draft")
 
+  # A draft is autosaved while its title is still being typed, so it has no
+  # slug of its own until it's first published.
   defp maybe_put_slug(changeset) do
-    case get_field(changeset, :slug) do
-      slug when slug in [nil, ""] ->
-        case get_field(changeset, :title) do
-          nil ->
-            changeset
+    title = get_field(changeset, :title)
 
-          title ->
-            changeset |> put_change(:slug, slugify(title)) |> prepare_changes(&number_slug/1)
-        end
-
-      _slug ->
-        changeset
+    if title && needs_slug?(changeset) do
+      changeset |> put_change(:slug, slugify(title)) |> prepare_changes(&number_slug/1)
+    else
+      changeset
     end
+  end
+
+  defp needs_slug?(%{data: post} = changeset) do
+    first_publish? = post.status == "draft" and is_nil(post.publish_at)
+
+    get_field(changeset, :slug) in [nil, ""] or
+      (first_publish? and not changed?(changeset, :slug))
   end
 
   # A title with no Latin letters or digits, such as an all-Japanese one,
@@ -130,7 +134,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
 
     taken =
       from(p in __MODULE__,
-        where: p.blog_id == ^blog_id and (p.slug == ^slug or like(p.slug, ^"#{slug}-%")),
+        where: p.blog_id == ^blog_id and p.id != ^(changeset.data.id || 0),
+        where: p.slug == ^slug or like(p.slug, ^"#{slug}-%"),
         select: p.slug
       )
       |> changeset.repo.all()

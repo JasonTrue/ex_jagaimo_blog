@@ -59,6 +59,23 @@ defmodule ExJagaimoBlogWeb.LandingControllerTest do
     assert html =~ Phoenix.HTML.safe_to_string(Phoenix.HTML.html_escape(post.user.name))
   end
 
+  test "links to each post by its permalink", %{conn: conn} do
+    blog = insert(:blog, host: "foo.com")
+
+    for day <- 1..3 do
+      insert(:post,
+        blog: blog,
+        slug: "post-#{day}",
+        publish_at: DateTime.new!(Date.new!(2010, 4, day), ~T[10:00:00])
+      )
+    end
+
+    html = %{conn | host: "foo.com"} |> get("/") |> html_response(200)
+
+    for day <- 1..3, do: assert(html =~ ~s(href="/archive/2010/4/#{day}/post-#{day}"))
+    refute html =~ ~s(href="/posts/)
+  end
+
   test "renders an og:type=website social card", %{conn: conn} do
     blog = insert(:blog, host: "foo.com", name: "My Blog")
 
