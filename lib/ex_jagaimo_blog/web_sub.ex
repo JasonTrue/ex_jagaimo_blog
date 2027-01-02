@@ -32,6 +32,19 @@ defmodule ExJagaimoBlog.WebSub do
     :ok
   end
 
+  @doc "Tells the hub that `blog`'s feeds have changed, as `ping_async/2`."
+  def ping_feeds_async(%{host: host}) when host not in [nil, ""] do
+    # Readers that subscribed before the feeds linked to themselves over https
+    # are still listening on the http address.
+    ping_async(
+      for scheme <- ~w(https http),
+          feed <- ~w(feed archive),
+          do: "#{scheme}://#{host}/#{feed}.atom"
+    )
+  end
+
+  def ping_feeds_async(_blog), do: :ok
+
   @doc """
   Synchronously publishes a single topic url to the hub. `request_fn`
   defaults to `config :ex_jagaimo_blog, :websub_request_fn` (itself

@@ -4,6 +4,7 @@ defmodule ExJagaimoBlog.Blogs do
   """
 
   import Ecto.Query, warn: false
+  alias ExJagaimoBlog.Blogs.PublishWorker
   alias ExJagaimoBlog.Repo
 
   alias ExJagaimoBlog.Accounts.User
@@ -12,6 +13,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.WebSub
   alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.SocialCards
@@ -446,12 +448,13 @@ defmodule ExJagaimoBlog.Blogs do
   Keeps in-progress edits, as the editor sends them while someone is typing
   (see `assets/js/tiptap_editor.js`). A title and story aren't required.
 
-  A draft is updated. A published post stays as it is, and the changes wait in
-  its history until they're saved: see `PostHistory.unsaved_changes/2`.
+  A draft is updated. A published or scheduled post stays as it is, and the
+  changes wait in its history until they're saved: see
+  `PostHistory.unsaved_changes/2`.
   """
   def autosave_post(post, attrs, editor \\ nil)
 
-  def autosave_post(%Post{status: "draft"} = post, attrs, editor) do
+  def autosave_post(%Post{status: "draft", scheduled_at: nil} = post, attrs, editor) do
     {tag_names, attrs} = pop_tag_names(attrs)
 
     post
@@ -486,10 +489,84 @@ defmodule ExJagaimoBlog.Blogs do
     |> Post.publish_changeset(attrs)
     |> maybe_put_tags_assoc(tag_names)
     |> PostHistory.update(user: editor, saved: true)
+    |> after_publishing()
+  end
+
+  defp after_publishing(result) do
+    result
     |> index_post_for_search()
     |> enqueue_summary()
     |> refresh_related_posts()
   end
+
+  @doc """
+  Saves a draft and plans for it to be published at `at`. Nothing is announced
+  until then.
+  """
+  def schedule_post(%Post{status: "draft"} = post, attrs, at, editor \\ nil) do
+    {tag_names, attrs} = pop_tag_names(attrs)
+
+    changeset =
+      post
+      |> Repo.preload(:tags)
+      |> Post.schedule_changeset(attrs, at)
+      |> maybe_put_tags_assoc(tag_names)
+
+    Repo.transaction(fn ->
+      case PostHistory.update(changeset, user: editor, saved: true) do
+        {:ok, post} ->
+          %{post_id: post.id}
+          |> PublishWorker.new(scheduled_at: post.scheduled_at)
+          |> Oban.insert!()
+
+          post
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
+  end
+
+  @doc "Makes a scheduled post an ordinary draft again."
+  def cancel_schedule(%Post{} = post),
+    do: post |> Post.cancel_schedule_changeset() |> Repo.update()
+
+  @doc """
+  Publishes a scheduled post whose time has come, then does everything that
+  publishing it by hand does, including telling subscribers.
+  """
+  def publish_scheduled_post(id) do
+    result =
+      Repo.transaction(fn ->
+        post = Repo.one(from p in Post, where: p.id == ^id, lock: "FOR UPDATE")
+
+        with :due <- due(post),
+             {:error, changeset} <- post |> Post.publish_scheduled_changeset() |> Repo.update(),
+             do: Repo.rollback(changeset)
+      end)
+
+    case result do
+      {:ok, {:ok, post}} ->
+        post = Repo.preload(post, [:blog, :tags])
+        WebSub.ping_feeds_async(post.blog)
+        after_publishing({:ok, post})
+
+      {:ok, not_due} ->
+        not_due
+
+      {:error, changeset} ->
+        {:error, changeset}
+    end
+  end
+
+  defp due(%Post{status: "draft", scheduled_at: %DateTime{} = at}) do
+    case DateTime.diff(at, DateTime.utc_now(), :millisecond) do
+      left when left > 0 -> {:early, ceil(left / 1000)}
+      _ -> :due
+    end
+  end
+
+  defp due(_post), do: :not_scheduled
 
   @doc """
   Puts a post's title, story and summary back to an earlier version, which
@@ -498,10 +575,15 @@ defmodule ExJagaimoBlog.Blogs do
   def restore_post(%Post{id: id} = post, %PostRevision{post_id: id} = revision, editor) do
     attrs = Map.take(revision, [:title, :story, :summary])
 
-    if post.status == "draft" do
-      post |> Post.draft_changeset(attrs) |> PostHistory.update(user: editor, saved: true)
-    else
-      update_post(post, attrs, editor)
+    case post do
+      %{status: "draft", scheduled_at: nil} ->
+        post |> Post.draft_changeset(attrs) |> PostHistory.update(user: editor, saved: true)
+
+      %{status: "draft", scheduled_at: at} ->
+        schedule_post(post, attrs, at, editor)
+
+      _published ->
+        update_post(post, attrs, editor)
     end
   end
 
@@ -591,8 +673,8 @@ defmodule ExJagaimoBlog.Blogs do
   end
 
   @doc """
-  Lists a user's own draft (unpublished) posts for a blog, most recently
-  updated first -- for the "My Drafts" page.
+  Lists a user's own draft (unpublished) posts for a blog, for the "My Drafts"
+  page: scheduled ones first, then the most recently updated.
   """
   def list_draft_posts_for_user(blog_id, user_id) do
     query_posts()
@@ -600,7 +682,7 @@ defmodule ExJagaimoBlog.Blogs do
       [post],
       post.blog_id == ^blog_id and post.user_id == ^user_id and post.status == "draft"
     )
-    |> order_by([post], desc: post.updated_at)
+    |> order_by([post], asc_nulls_last: post.scheduled_at, desc: post.updated_at)
     |> Repo.all()
   end
 

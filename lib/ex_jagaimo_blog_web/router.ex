@@ -40,6 +40,7 @@ defmodule ExJagaimoBlogWeb.Router do
     post "/posts/:id/history/:revision_id/restore", PostController, :restore
     patch "/posts/:id/autosave", PostController, :autosave
     delete "/posts/:id/autosave", PostController, :discard_autosave
+    delete "/posts/:id/schedule", PostController, :cancel_schedule
     put "/posts/:id/unpublish", PostController, :unpublish
     put "/posts/:id/pin", PostController, :pin
     delete "/posts/:id/pin", PostController, :unpin

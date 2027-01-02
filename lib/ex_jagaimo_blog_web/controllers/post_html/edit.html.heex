@@ -18,6 +18,22 @@
       class: "btn btn-sm shrink-0" %>
   </div>
 
+  <div
+    :if={@post.scheduled_at}
+    id="scheduled-notice"
+    class="alert alert-info mb-4 flex flex-col items-stretch sm:flex-row sm:items-center"
+  >
+    <p class="grow">
+      {gettext("This post will be published on %{time}. Only changes you save will be included.",
+        time: scheduled_time(@post, @conn.assigns.blog)
+      )}
+    </p>
+    <%= link gettext("Cancel schedule"),
+      to: ~p"/posts/#{@post}/schedule",
+      method: :delete,
+      class: "btn btn-sm shrink-0" %>
+  </div>
+
   <.post_form
     changeset={@changeset}
     action={~p"/posts/#{@post}"}

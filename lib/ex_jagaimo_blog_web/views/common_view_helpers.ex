@@ -134,6 +134,16 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   def published_time(post, format \\ "{Mfull} {D}, {YYYY}, {h12}:{m} {AM}"),
     do: post |> Blogs.Post.local_publish_at() |> Timex.format!(format)
 
+  @doc "When a scheduled post will be published, in the blog's time zone."
+  def scheduled_time(post, blog) do
+    time =
+      post.scheduled_at
+      |> TimeZones.shift(blog.time_zone)
+      |> Timex.format!("{Mfull} {D}, {YYYY}, {h12}:{m} {AM}")
+
+    "#{time} (#{blog.time_zone})"
+  end
+
   @doc "When something was saved, in the blog's time zone."
   def saved_time(datetime, blog) do
     datetime |> TimeZones.shift(blog && blog.time_zone) |> Calendar.strftime("%Y-%m-%d %H:%M")

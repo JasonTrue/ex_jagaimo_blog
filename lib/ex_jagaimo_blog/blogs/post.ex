@@ -26,6 +26,9 @@ defmodule ExJagaimoBlog.Blogs.Post do
     field :alternate_id, :integer
     field :status, :string, default: "draft"
 
+    # When a draft will be published by itself. Never cast from a request.
+    field :scheduled_at, :utc_datetime
+
     # Manual overrides for the social card (OpenGraph/Twitter/Pinterest)
     # rendered for this post, both nullable. When blank,
     # `ExJagaimoBlogWeb.Helpers.SocialCardHelper` falls back to
@@ -101,6 +104,29 @@ defmodule ExJagaimoBlog.Blogs.Post do
     |> maybe_put_slug()
     |> maybe_put_publish_at()
     |> maybe_put_status("published")
+    |> put_change(:scheduled_at, nil)
+  end
+
+  @doc "Saves a draft to be published at `at`, a moment in the future."
+  def schedule_changeset(post, attrs, at) do
+    changeset = post |> changeset(attrs) |> validate_required([:title, :story])
+
+    if at && DateTime.after?(at, DateTime.utc_now()),
+      do: put_change(changeset, :scheduled_at, DateTime.truncate(at, :second)),
+      else: add_error(changeset, :scheduled_at, "must be in the future")
+  end
+
+  def cancel_schedule_changeset(post), do: change(post, scheduled_at: nil)
+
+  @doc "Publishes a scheduled post as of its planned time, even if it's a little late."
+  def publish_scheduled_changeset(%__MODULE__{scheduled_at: at} = post) do
+    post
+    |> change()
+    |> validate_required([:title, :story])
+    |> maybe_put_slug()
+    |> put_change(:publish_at, at)
+    |> prepare_changes(&put_time_zone/1)
+    |> change(status: "published", scheduled_at: nil)
   end
 
   @doc """

@@ -17,7 +17,7 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 config :ex_jagaimo_blog, Oban,
   engine: Oban.Engines.Basic,
   repo: ExJagaimoBlog.Repo,
-  queues: [images: 5, image_sizes: 1, summaries: 2, related_posts: 1],
+  queues: [publishing: 1, images: 5, image_sizes: 1, summaries: 2, related_posts: 1],
   plugins: [
     {Oban.Plugins.Cron,
      crontab: [

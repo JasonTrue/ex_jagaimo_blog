@@ -14,7 +14,14 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput, saveNow) {
   const modal = document.getElementById("unsaved-changes-modal")
   if (!titleInput || !summaryInput || !tagsInput || !modal) return
 
+  // Only drafts have these.
+  const whenInputs = Array.from(form.querySelectorAll("[name='post[when]']"))
+  const scheduledAtInput = form.elements["post[scheduled_at]"]
+  const chosenTime = () =>
+    whenInputs.some(input => input.checked && input.value === "later") ? scheduledAtInput.value : null
+
   const initial = {
+    time: chosenTime(),
     title: titleInput.value,
     summary: summaryInput.value,
     tags: tagsInput.value,
@@ -22,12 +29,13 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput, saveNow) {
   }
 
   let saving = false
-  let pendingHref = null
+  let pendingLink = null
 
   function isDirty() {
     return titleInput.value !== initial.title ||
       summaryInput.value !== initial.summary ||
       tagsInput.value !== initial.tags ||
+      chosenTime() !== initial.time ||
       hiddenStoryInput.value !== initial.story
   }
 
@@ -55,12 +63,12 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput, saveNow) {
 
     event.preventDefault()
     event.stopPropagation()
-    pendingHref = link.href
+    pendingLink = link
     modal.showModal()
   }, true)
 
   document.getElementById("unsaved-changes-continue").addEventListener("click", () => {
-    pendingHref = null
+    pendingLink = null
     modal.close()
   })
 
@@ -68,11 +76,13 @@ function setupUnsavedChangesGuard(form, editor, hiddenStoryInput, saveNow) {
     titleInput.value = initial.title
     summaryInput.value = initial.summary
     tagsInput.value = initial.tags
+    whenInputs.forEach(input => { input.checked = input.defaultChecked })
+    if (initial.time !== null) scheduledAtInput.value = initial.time
     editor.commands.setContent(initial.story)
     hiddenStoryInput.value = initial.story
     modal.close()
     // The edits may have been autosaved already, so autosave the original too.
-    saveNow().then(() => { if (pendingHref) window.location.href = pendingHref })
+    saveNow().then(() => pendingLink?.click())
   })
 
   document.getElementById("unsaved-changes-save").addEventListener("click", () => {
