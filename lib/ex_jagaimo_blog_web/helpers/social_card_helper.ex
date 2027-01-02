@@ -14,6 +14,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.{Blog, Post}
   alias ExJagaimoBlog.{Galleries, Images, SocialCards}
+  alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlogWeb.Helpers.BlogHelper
   import ExJagaimoBlogWeb.CommonViewHelpers, only: [absolute_url: 2, permalink_url: 2]
 
@@ -71,6 +72,18 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
       description: website_description(conn.assigns[:blog]),
       image_url: fallback_image_url(conn),
       url: absolute_url(conn, list_path(conn)),
+      site_name: blog_name(conn)
+    }
+  end
+
+  @doc "Builds an `og:type=website` card for a standalone page such as \"About\"."
+  def for_page(conn, %Page{} = page) do
+    %Card{
+      type: "website",
+      title: page.title,
+      description: SocialCards.summarize_text(page.body),
+      image_url: fallback_image_url(conn),
+      url: absolute_url(conn, ~p"/pages/#{page}"),
       site_name: blog_name(conn)
     }
   end

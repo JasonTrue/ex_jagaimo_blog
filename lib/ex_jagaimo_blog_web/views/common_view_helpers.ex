@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
   alias ExJagaimoBlog.Galleries
   alias ExJagaimoBlog.Images
   alias ExJagaimoBlog.Images.Image
+  alias ExJagaimoBlog.Pages
   alias ExJagaimoBlogWeb.Helpers.BlogHelper
 
   @doc """
@@ -18,6 +19,14 @@ defmodule ExJagaimoBlogWeb.CommonViewHelpers do
       Blogs.author?(user, blog)
     else
       _ -> false
+    end
+  end
+
+  @doc "The published pages of `conn.assigns[:blog]`, for the site footer."
+  def footer_pages(conn) do
+    case conn.assigns[:blog] do
+      %Blogs.Blog{} = blog -> Pages.list_published_pages(blog)
+      _ -> []
     end
   end
 

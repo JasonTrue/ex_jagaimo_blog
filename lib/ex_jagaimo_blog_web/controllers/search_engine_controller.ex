@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.SearchEngineController do
 
   alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Pages
 
   import ExJagaimoBlogWeb.CacheHeaders
   import ExJagaimoBlogWeb.CommonViewHelpers
@@ -21,13 +22,17 @@ defmodule ExJagaimoBlogWeb.SearchEngineController do
       for id <- Blogs.list_sitemap_author_ids(blog),
           do: {absolute_url(conn, ~p"/authors/#{id}"), nil}
 
+    pages =
+      for page <- Pages.list_published_pages(blog),
+          do: {absolute_url(conn, ~p"/pages/#{page}"), page.updated_at}
+
     conn
     |> cache_publicly()
     |> put_resp_content_type("application/xml")
     |> send_resp(200, [
       ~s(<?xml version="1.0" encoding="UTF-8"?>\n),
       ~s(<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n),
-      Enum.map([{absolute_url(conn, ~p"/"), nil}] ++ posts ++ authors, &sitemap_entry/1),
+      Enum.map([{absolute_url(conn, ~p"/"), nil}] ++ pages ++ posts ++ authors, &sitemap_entry/1),
       "</urlset>\n"
     ])
   end

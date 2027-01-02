@@ -1,0 +1,28 @@
+<.form :let={f} for={@changeset} action={@action} id="page-form" class="space-y-4">
+  <.input field={f[:title]} label={gettext("Title")} />
+
+  <div>
+    <.input field={f[:slug]} label={gettext("Address")} placeholder="about" />
+    <p class="text-xs opacity-70">
+      {gettext(
+        "The last part of the page's address, after /pages/. Made from the title if left blank. Changing it later breaks existing links to the page."
+      )}
+    </p>
+  </div>
+
+  <div>
+    <label for="page_body" class="label mb-1">{gettext("Text")}</label>
+    <%= hidden_input f, :body, id: "page_body" %>
+    <div data-tiptap-editor data-tiptap-target="#page_body"></div>
+    <%= error_tag f, :body %>
+  </div>
+
+  <.input field={f[:published]} type="checkbox" label={gettext("Published")} />
+
+  <div class="flex items-center gap-2">
+    <.button>{gettext("Save")}</.button>
+    <.link href={~p"/pages"} class="btn btn-ghost">{gettext("Cancel")}</.link>
+  </div>
+</.form>
+
+<script type="module" defer src={~p"/js/blog_editor.js"}></script>

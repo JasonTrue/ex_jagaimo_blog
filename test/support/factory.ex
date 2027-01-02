@@ -51,6 +51,16 @@ defmodule ExJagaimoBlog.Factory do
     }
   end
 
+  def page_factory do
+    %ExJagaimoBlog.Pages.Page{
+      blog: build(:blog),
+      title: "A page",
+      slug: sequence(:page_slug, &"page-#{&1}"),
+      body: "<p>Some text.</p>",
+      published: true
+    }
+  end
+
   def html_story do
     Faker.Lorem.paragraphs()
     |> Enum.map_join("\n\n", fn p -> "<p>#{p}</p>" end)
