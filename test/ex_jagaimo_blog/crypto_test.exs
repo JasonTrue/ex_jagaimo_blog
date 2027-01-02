@@ -24,7 +24,8 @@ defmodule ExJagaimoBlog.CryptoTest do
 
     test "decrypt/1 raises if the ciphertext has been tampered with (authenticated encryption)" do
       encrypted = Crypto.encrypt("super-secret-access-key")
-      tampered = :binary.part(encrypted, 0, byte_size(encrypted) - 1) <> <<0>>
+      start = :binary.part(encrypted, 0, byte_size(encrypted) - 1)
+      tampered = start <> <<Bitwise.bxor(:binary.last(encrypted), 1)>>
 
       assert_raise RuntimeError, ~r/authentication failed/, fn ->
         Crypto.decrypt(tampered)

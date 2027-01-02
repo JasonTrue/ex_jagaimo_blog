@@ -57,6 +57,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> refute_has("a[href='https://example.com']")
     |> fill_in("Title", with: "A post with an edited link")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post =
       ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with an edited link")
@@ -86,6 +87,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> assert_has(".ProseMirror", text: "Check out this amazing site.")
     |> fill_in("Title", with: "A post with a removed link")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post =
       ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post, title: "A post with a removed link")
@@ -114,6 +116,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     conn
     |> visit_blog_path(blog, user, "/posts/#{post.id}/edit")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     reloaded = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
     assert reloaded.story =~ ~s(href="https://full-size.example.com/photo.jpg")
@@ -138,6 +141,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> fill_in("Image link URL", with: "https://full-size.example.com/photo.jpg")
     |> press("[aria-label='Image link URL']", "Enter")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     reloaded = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
     assert reloaded.story =~ ~s(href="https://full-size.example.com/photo.jpg")
@@ -164,6 +168,7 @@ defmodule ExJagaimoBlogWeb.Features.LinkEditingTest do
     |> assert_has("input[aria-label='Image link URL']")
     |> click("button[aria-label='Remove image link']")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     reloaded = ExJagaimoBlog.Repo.get!(ExJagaimoBlog.Blogs.Post, post.id)
     refute reloaded.story =~ "<a "

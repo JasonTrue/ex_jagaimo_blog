@@ -199,6 +199,7 @@ defmodule ExJagaimoBlogWeb.Features.ImageUploadTest do
     conn
     |> fill_in("Title", with: "A post with an embedded image")
     |> click("button.btn-soft", "Save")
+    |> refute_has("#post-form")
 
     post =
       ExJagaimoBlog.Repo.get_by!(ExJagaimoBlog.Blogs.Post,
