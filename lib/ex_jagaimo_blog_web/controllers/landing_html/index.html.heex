@@ -2,6 +2,7 @@
   <header class="bg-info/10 rounded-box p-6 mb-8 text-center">
     <h1 class="text-3xl font-bold text-info"><%= @blog.name %></h1>
     <p class="text-base-content/70"><%= @blog.subheading %></p>
+    <.page_links blog={@blog} class="justify-center" />
   </header>
 
   <main>

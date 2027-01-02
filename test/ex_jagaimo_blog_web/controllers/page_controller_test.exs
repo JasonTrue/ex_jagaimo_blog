@@ -34,19 +34,18 @@ defmodule ExJagaimoBlogWeb.PageControllerTest do
       end
     end
 
-    test "find published pages in the footer everywhere, and in the sitemap", ctx do
+    test "find published pages in the blog's header, and in the sitemap", ctx do
       insert(:page, blog: ctx.blog, slug: "about", title: "About")
       insert(:page, blog: ctx.blog, slug: "unfinished", title: "Unfinished", published: false)
 
-      for path <- ["/", "/archive", "/pages/about"] do
-        links =
-          ctx.conn
-          |> get(path)
-          |> html_response(200)
-          |> Floki.parse_document!()
-          |> Floki.attribute("footer[data-site-pages] a", "href")
+      for path <- ["/", "/archive"] do
+        document = ctx.conn |> get(path) |> html_response(200) |> Floki.parse_document!()
 
-        assert links == ["/pages/about"]
+        assert Floki.attribute(document, "header nav[aria-label=Pages] a", "href") == [
+                 "/pages/about"
+               ]
+
+        assert [_] = Floki.find(document, "a[href='/pages/about']")
       end
 
       sitemap = ctx.conn |> get("/sitemap.xml") |> response(200)
@@ -54,8 +53,9 @@ defmodule ExJagaimoBlogWeb.PageControllerTest do
       refute sitemap =~ "unfinished"
     end
 
-    test "see no footer when there are no pages", ctx do
-      refute ctx.conn |> get("/") |> html_response(200) =~ "data-site-pages"
+    test "see no links in the header when there are no pages", ctx do
+      for path <- ["/", "/archive"],
+          do: refute(ctx.conn |> get(path) |> html_response(200) =~ ~s(aria-label="Pages"))
     end
   end
 
