@@ -41,7 +41,7 @@ config :ex_jagaimo_blog, :scopes,
   ]
 
 config :ex_jagaimo_blog, ExJagaimoBlog.Summaries,
-  model: "claude-haiku-5-5",
+  model: "claude-sonnet-5-6",
   aws_region: "us-west-2"
 
 # Configures the endpoint

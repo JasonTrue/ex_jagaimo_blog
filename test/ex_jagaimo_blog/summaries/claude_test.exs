@@ -66,7 +66,7 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
       end
 
     assert [body, body] = bodies
-    assert body["model"] == "claude-haiku-5-5"
+    assert body["model"] == "claude-sonnet-5-6"
     assert [%{"role" => "user", "content" => content}] = body["messages"]
     assert content =~ "じゃがいも"
     assert content =~ "本文"
@@ -99,6 +99,13 @@ defmodule ExJagaimoBlog.Summaries.ClaudeTest do
     assert [%{"content" => content}] = sent_body(@post)["messages"]
     refute content =~ "<created>"
     refute content =~ "<published>"
+  end
+
+  test "asks Sonnet for the author's own words" do
+    body = sent_body(@post)
+    assert body["model"] == "claude-sonnet-5-6"
+    assert body["output_config"] == %{"effort" => "medium"}
+    assert body["system"] =~ "author's own words"
   end
 
   test "asks for complete sentences and no guesses" do

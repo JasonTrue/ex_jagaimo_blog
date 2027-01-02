@@ -19,6 +19,12 @@ defmodule ExJagaimoBlog.Summaries.Claude do
   Never refer to the author by name, or as "the author" or "the blogger".
   Use the same language and tone as the post.
 
+  Stay close to the author's own words. Find the lines in the post that sound most
+  like them, such as an opinion, a joke or a vivid detail, and build the
+  description from those phrases, trimmed or lightly joined to fit. Use plain,
+  natural wording for the rest. It should sound like something the author would
+  say, not like a summary of the post.
+
   Write one or two short sentences. Each must be a complete sentence with a
   subject and a verb, never a list of topics: "I made soup", not "Made soup" or
   "Soup, rain and a crossword". If the post covers many things,
@@ -29,6 +35,8 @@ defmodule ExJagaimoBlog.Summaries.Claude do
     post says so. Use the names or words the post uses for them.
   - Don't present plans, hopes or rumours as things that happened.
   - Keep qualifiers that change the meaning, and don't make opinions stronger.
+  - Keep separate events and people separate. Don't merge them or imply that one
+    caused another unless the post says so.
   - Leave out anything that's unclear in the post.
 
   The dates, and the author's name and biography, are background. Use them to
@@ -63,7 +71,7 @@ defmodule ExJagaimoBlog.Summaries.Claude do
       model: Summaries.config()[:model],
       # Thinking counts towards this too, so it's well above the reply's length.
       max_tokens: 2048,
-      output_config: %{effort: "low"},
+      output_config: %{effort: "medium"},
       system: @system_prompt,
       messages: [
         %{
