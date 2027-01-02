@@ -1,6 +1,23 @@
 <div class="max-w-2xl mx-auto p-4">
   <h1 class="text-3xl pb-4"><%= @title %></h1>
 
+  <div
+    :if={assigns[:unsaved]}
+    id="unsaved-changes-notice"
+    class="alert alert-warning mb-4 flex flex-col items-stretch sm:flex-row sm:items-center"
+  >
+    <p class="grow">
+      {gettext(
+        "These are your unsaved changes from %{time}. Readers won't see them until you save.",
+        time: Calendar.strftime(@unsaved.updated_at, "%Y-%m-%d %H:%M")
+      )}
+    </p>
+    <%= link gettext("Discard them"),
+      to: ~p"/posts/#{@post}/autosave",
+      method: :delete,
+      class: "btn btn-sm shrink-0" %>
+  </div>
+
   <.post_form
     changeset={@changeset}
     action={~p"/posts/#{@post}"}

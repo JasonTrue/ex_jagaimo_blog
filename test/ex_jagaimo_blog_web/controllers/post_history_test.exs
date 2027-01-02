@@ -115,4 +115,31 @@ defmodule ExJagaimoBlogWeb.PostHistoryTest do
       get(%{ctx.author | host: elsewhere.host}, ~p"/posts/#{ctx.post}/history")
     end
   end
+
+  test "unsaved changes come back in the editor, and can be discarded", ctx do
+    patch(ctx.author, ~p"/posts/#{ctx.post}/autosave", %{
+      "post" => %{"title" => "Half a ti", "story" => "<p>Third tr</p>"}
+    })
+
+    live = ctx.visitor |> get("/archive") |> html_response(200)
+    assert live =~ "Second try"
+    refute live =~ "Third tr"
+
+    html = ctx.author |> get(~p"/posts/#{ctx.post}/edit") |> html_response(200)
+    for text <- ["Half a ti", "Third tr", "unsaved changes"], do: assert(html =~ text)
+    html = ctx.author |> get(~p"/posts/#{ctx.post}/history") |> html_response(200)
+    for text <- ["Half a ti", "Unsaved changes", "Current version"], do: assert(html =~ text)
+
+    conn = delete(ctx.author, ~p"/posts/#{ctx.post}/autosave")
+    assert redirected_to(conn) == ~p"/posts/#{ctx.post}/edit"
+    html = ctx.author |> get(~p"/posts/#{ctx.post}/edit") |> html_response(200)
+    assert html =~ "Second try"
+    for text <- ["Half a ti", "unsaved changes"], do: refute(html =~ text)
+  end
+
+  test "only the blog's authors can discard unsaved changes", ctx do
+    path = ~p"/posts/#{ctx.post}/autosave"
+    assert ctx.visitor |> delete(path) |> redirected_to() == ~p"/users/log-in"
+    assert ctx.visitor |> log_in_user(insert(:user)) |> delete(path) |> response(403)
+  end
 end

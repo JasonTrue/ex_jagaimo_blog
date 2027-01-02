@@ -39,6 +39,7 @@ defmodule ExJagaimoBlogWeb.Router do
     get "/posts/:id/history/:revision_id", PostController, :revision
     post "/posts/:id/history/:revision_id/restore", PostController, :restore
     patch "/posts/:id/autosave", PostController, :autosave
+    delete "/posts/:id/autosave", PostController, :discard_autosave
     put "/posts/:id/unpublish", PostController, :unpublish
     resources "/blogs", BlogController
     resources "/pages", PageController, param: "slug"

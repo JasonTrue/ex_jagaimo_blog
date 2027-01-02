@@ -380,13 +380,15 @@ defmodule ExJagaimoBlog.Blogs do
   end
 
   @doc """
-  Persists in-progress edits to a post's title/story/tags without
-  requiring title/story and without publishing it or reindexing it for
-  search -- called periodically by the editor's autosave, whether the
-  post is still a draft or already published (see
-  `assets/js/tiptap_editor.js`).
+  Keeps in-progress edits, as the editor sends them while someone is typing
+  (see `assets/js/tiptap_editor.js`). A title and story aren't required.
+
+  A draft is updated. A published post stays as it is, and the changes wait in
+  its history until they're saved: see `PostHistory.unsaved_changes/2`.
   """
-  def autosave_post(%Post{} = post, attrs, editor \\ nil) do
+  def autosave_post(post, attrs, editor \\ nil)
+
+  def autosave_post(%Post{status: "draft"} = post, attrs, editor) do
     {tag_names, attrs} = pop_tag_names(attrs)
 
     post
@@ -395,6 +397,9 @@ defmodule ExJagaimoBlog.Blogs do
     |> maybe_put_tags_assoc(tag_names)
     |> PostHistory.update(user: editor, saved: false)
   end
+
+  def autosave_post(%Post{} = post, attrs, editor),
+    do: PostHistory.keep_unsaved_changes(post, attrs, editor)
 
   @doc """
   Updates a post via the explicit Save/Publish action: requires title/

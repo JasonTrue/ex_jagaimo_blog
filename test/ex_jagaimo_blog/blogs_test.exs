@@ -376,19 +376,21 @@ defmodule ExJagaimoBlog.BlogsTest do
       assert updated.story == "<p></p>"
     end
 
-    test "persists partial title/story on an already-published post without touching status" do
+    test "leaves a published post as it is" do
       post = insert(:post, status: "published")
 
       assert {:ok, updated} =
-               Blogs.autosave_post(post, %{"title" => "Updated title", "story" => post.story})
+               Blogs.autosave_post(post, %{"title" => "Half a ti", "tags" => "Food"})
 
-      assert updated.status == "published"
-      assert updated.title == "Updated title"
+      saved = Repo.reload!(post)
+      assert {updated.title, saved.title} == {post.title, post.title}
+      assert saved.updated_at == Repo.get!(Blogs.Post, post.id).updated_at
+      assert Repo.preload(saved, :tags).tags == []
     end
 
     test "leaves existing tags alone when attrs has no tags key -- the autosave request from tiptap_editor.js never includes one" do
-      post = insert(:post, status: "published")
-      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food, Travel"})
+      post = insert(:post, status: "draft")
+      {:ok, post} = Blogs.autosave_post(post, %{"tags" => "Food, Travel"})
 
       assert {:ok, updated} =
                Blogs.autosave_post(post, %{"title" => "Updated title", "story" => post.story})
@@ -398,8 +400,8 @@ defmodule ExJagaimoBlog.BlogsTest do
     end
 
     test "still replaces tags when attrs explicitly includes a tags key" do
-      post = insert(:post, status: "published")
-      {:ok, post} = Blogs.update_post(post, %{"tags" => "Food"})
+      post = insert(:post, status: "draft")
+      {:ok, post} = Blogs.autosave_post(post, %{"tags" => "Food"})
 
       assert {:ok, updated} = Blogs.autosave_post(post, %{"tags" => "Travel"})
 

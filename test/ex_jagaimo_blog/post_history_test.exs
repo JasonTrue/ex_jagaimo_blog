@@ -240,4 +240,50 @@ defmodule ExJagaimoBlog.PostHistoryTest do
       for image <- [ctx.removed, on_page, on_card], do: refute(deleting?(image))
     end
   end
+
+  describe "unsaved changes to a published post" do
+    defp unsaved(post, user), do: post |> Repo.reload!() |> PostHistory.unsaved_changes(user)
+
+    test "are kept aside until they're saved", %{post: post, user: user} do
+      assert unsaved(post, user) == nil
+      {:ok, _} = Blogs.autosave_post(post, %{"title" => "Sou", "story" => "<p>o</p>"}, user)
+      {:ok, _} = Blogs.autosave_post(post, %{"title" => "", "story" => "<p>on</p>"}, user)
+
+      assert %{title: "Soup", story: "<p>one</p>"} = Repo.reload!(post)
+      assert %{title: nil, story: "<p>on</p>"} = unsaved(post, user)
+      assert stories(post) == ["<p>on</p>", "<p>one</p>"]
+
+      {:ok, _} = Blogs.update_post(post, %{"title" => "New", "story" => "<p>new</p>"}, user)
+      assert unsaved(post, user) == nil
+      assert stories(post) == ["<p>new</p>", "<p>on</p>", "<p>one</p>"]
+    end
+
+    test "can be discarded, and stay in the history", %{post: post, user: user} do
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => "<p>oops</p>"}, user)
+      PostHistory.discard_unsaved_changes(post, user)
+
+      assert unsaved(post, user) == nil
+      assert stories(post) == ["<p>one</p>", "<p>oops</p>", "<p>one</p>"]
+    end
+
+    test "are gone once the text is back to what was saved", %{post: post, user: user} do
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => "<p>oops</p>"}, user)
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => post.story}, user)
+      assert unsaved(post, user) == nil
+    end
+
+    test "are only for the person who made them", %{post: post, user: user} do
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => "<p>mine</p>"}, user)
+      assert unsaved(post, insert(:user)) == nil
+    end
+
+    test "survive the clean-up, with their images", %{post: post, user: user} do
+      image = image(post)
+      {:ok, _} = Blogs.autosave_post(post, %{"story" => tag(image, post)}, user)
+      age(post, @weeks_4 + 60)
+      assert :ok = clean_up()
+      assert unsaved(post, user).story == tag(image, post)
+      refute deleting?(image)
+    end
+  end
 end

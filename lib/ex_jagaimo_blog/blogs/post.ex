@@ -69,11 +69,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
   end
 
   @doc """
-  For autosaving a draft: same lenient validation as `changeset/2`, title/
-  story optional. Used both for a still-drafting post and for a
-  background autosave of an already-published post's in-progress edits
-  (status/search-indexing are untouched either way -- only
-  `publish_changeset/2`'s explicit Save/Publish action changes those).
+  For autosaving: the same lenient validation as `changeset/2`, with the title and
+  story optional.
   """
   def draft_changeset(post, attrs), do: changeset(post, attrs)
 
