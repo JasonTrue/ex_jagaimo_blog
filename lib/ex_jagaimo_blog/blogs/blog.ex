@@ -18,7 +18,6 @@ defmodule ExJagaimoBlog.Blogs.Blog do
   schema "blogs" do
     field :name, :string
     field :subheading, :string
-    field :description, :string
     field :host, :string
     field :image_cdn_url_pattern, :string
     field :google_analytics, :string
@@ -55,7 +54,6 @@ defmodule ExJagaimoBlog.Blogs.Blog do
     |> cast(attrs, [
       :name,
       :subheading,
-      :description,
       :host,
       :image_cdn_url_pattern,
       :google_analytics,

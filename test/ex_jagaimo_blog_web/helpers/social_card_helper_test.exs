@@ -86,22 +86,26 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelperTest do
   end
 
   describe "for_website/2" do
-    test "uses the blog's description (stripped of its rich-text HTML) as the card description" do
-      blog = insert(:blog, description: "<p>A blog about <strong>things</strong>.</p>")
+    test "uses the text of the blog's About page as the card description" do
+      blog = insert(:blog, subheading: "A subheading")
+      insert(:page, blog: blog, slug: "about", body: "<p>About <strong>things</strong>.</p>")
 
       card = SocialCardHelper.for_website(conn_for(blog), blog.name)
 
       assert card.type == "website"
       assert card.title == blog.name
-      assert card.description == "A blog about things."
+      assert card.description == "About things."
     end
 
-    test "falls back to the blog's subheading when it has no description" do
-      blog = insert(:blog, description: nil, subheading: "A subheading")
+    test "falls back to the subheading without a published About page that has text" do
+      blog = insert(:blog, subheading: "A subheading")
+      assert SocialCardHelper.for_website(conn_for(blog), "x").description == "A subheading"
 
-      card = SocialCardHelper.for_website(conn_for(blog), blog.name)
+      page = insert(:page, blog: blog, slug: "about", body: "<p>Secret.</p>", published: false)
+      assert SocialCardHelper.for_website(conn_for(blog), "x").description == "A subheading"
 
-      assert card.description == "A subheading"
+      {:ok, _} = ExJagaimoBlog.Pages.update_page(page, %{body: "<p></p>", published: true})
+      assert SocialCardHelper.for_website(conn_for(blog), "x").description == "A subheading"
     end
   end
 

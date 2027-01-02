@@ -24,6 +24,10 @@ defmodule ExJagaimoBlog.Pages do
   def get_published_page!(%Blog{id: blog_id}, slug),
     do: Repo.get_by!(Page, blog_id: blog_id, slug: slug, published: true)
 
+  @doc "The blog's published page at /pages/about, or `nil`. It also describes the blog on social cards."
+  def get_about_page(%Blog{id: blog_id}),
+    do: Repo.get_by(Page, blog_id: blog_id, slug: "about", published: true)
+
   def create_page(%Blog{id: blog_id}, attrs),
     do: %Page{blog_id: blog_id} |> Page.changeset(attrs) |> Repo.insert()
 
