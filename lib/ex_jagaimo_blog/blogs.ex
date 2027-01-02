@@ -11,6 +11,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.Post
   alias ExJagaimoBlog.Blogs.Blog
   alias ExJagaimoBlog.SocialCards
+  alias ExJagaimoBlog.Summaries
   alias ExJagaimoBlog.Tags
 
   @domain_opts %{
@@ -342,16 +343,17 @@ defmodule ExJagaimoBlog.Blogs do
     |> maybe_put_tags_assoc(tag_names)
     |> Repo.update()
     |> index_post_for_search()
+    |> enqueue_summary()
   end
 
   @doc """
-  Fills in `summary`/`social_image_url` (from `ExJagaimoBlog.SocialCards`'
-  auto-generation) for any post missing either, without touching status,
-  publish_at, or an existing manual value in either field -- safe to run
-  repeatedly (e.g. on every deploy, like `reindex_all_posts/0`).
+  Fills in `social_image_url` (from `ExJagaimoBlog.SocialCards`' auto-generation)
+  for any post missing it, without touching status, publish_at, or an existing
+  value -- safe to run repeatedly. Leaves `summary` alone: that field is only for
+  what an author wrote, and a value there stops a summary being generated.
   """
   def backfill_social_card_fields do
-    from(post in Post, where: is_nil(post.summary) or is_nil(post.social_image_url))
+    from(post in Post, where: is_nil(post.social_image_url))
     |> Repo.all()
     |> Enum.each(&backfill_post_social_card_fields/1)
   end
@@ -359,7 +361,6 @@ defmodule ExJagaimoBlog.Blogs do
   defp backfill_post_social_card_fields(post) do
     attrs =
       %{}
-      |> maybe_put_generated(:summary, post.summary, fn -> SocialCards.generate_summary(post) end)
       |> maybe_put_generated(:social_image_url, post.social_image_url, fn ->
         SocialCards.pick_representative_image_url(post)
       end)
@@ -379,6 +380,25 @@ defmodule ExJagaimoBlog.Blogs do
       "" -> attrs
       value -> Map.put(attrs, key, value)
     end
+  end
+
+  @doc """
+  Blanks each `summary` that is just the post's own truncated text, as an earlier
+  version of `backfill_social_card_fields/0` stored it. Cards look the same
+  afterwards, and the posts become eligible for a generated summary. Returns how
+  many were cleared.
+  """
+  def clear_backfilled_summaries do
+    ids =
+      from(post in Post, where: not is_nil(post.summary))
+      |> Repo.all()
+      |> Enum.filter(&(&1.summary == SocialCards.generate_summary(&1)))
+      |> Enum.map(& &1.id)
+
+    {count, _} =
+      Repo.update_all(from(post in Post, where: post.id in ^ids), set: [summary: nil])
+
+    count
   end
 
   @doc """
@@ -429,6 +449,13 @@ defmodule ExJagaimoBlog.Blogs do
   end
 
   defp index_post_for_search(other), do: other
+
+  defp enqueue_summary({:ok, %Post{} = post}) do
+    Summaries.enqueue(post)
+    {:ok, post}
+  end
+
+  defp enqueue_summary(other), do: other
 
   @doc """
   Deletes a post.

@@ -2,13 +2,36 @@ defmodule ExJagaimoBlog.SocialCards do
   @moduledoc """
   Auto-generates the description/representative-image fallbacks used to
   build a post's OpenGraph/Twitter/Pinterest card metadata, for when the
-  post's own `summary`/`social_image_url` fields (a manual override, not
-  yet wired up to the post editor) are blank.
+  post's own `summary`/`social_image_url` fields (manual overrides) are blank.
   """
 
   alias ExJagaimoBlog.Blogs.Post
 
   @summary_max_length 160
+
+  @doc """
+  The card description for `post`: the author's own summary, else the
+  AI-generated one if it still matches the post's content, else the start of
+  the story.
+  """
+  def description_for(%Post{} = post) do
+    cond do
+      post.summary not in [nil, ""] -> post.summary
+      current_generated_summary?(post) -> post.generated_summary
+      true -> generate_summary(post)
+    end
+  end
+
+  defp current_generated_summary?(%Post{generated_summary: summary}) when summary in [nil, ""],
+    do: false
+
+  defp current_generated_summary?(post),
+    do: post.generated_summary_digest == content_digest(post)
+
+  @doc "Identifies the title and story a generated summary was made from."
+  def content_digest(%Post{title: title, story: story}) do
+    :sha256 |> :crypto.hash([title || "", 0, story || ""]) |> Base.encode16(case: :lower)
+  end
 
   @doc """
   A short plain-text summary of `post.story`, suitable for a card's
@@ -23,20 +46,23 @@ defmodule ExJagaimoBlog.SocialCards do
   "…" if it was cut short. `nil` if `html` is blank, unparseable, or has
   no text content at all.
   """
-  def summarize_text(html) when html in [nil, ""], do: nil
-
   def summarize_text(html) do
-    case Floki.parse_fragment(html) do
-      {:ok, parsed} ->
-        parsed
-        |> Floki.text()
-        |> collapse_whitespace()
-        |> truncate_at_word_boundary(@summary_max_length)
-        |> presence()
+    if text = plain_text(html), do: truncate_text(text)
+  end
 
-      {:error, _reason} ->
-        nil
+  @doc "The text of an HTML string with whitespace collapsed, or `nil` if it has none."
+  def plain_text(html) when html in [nil, ""], do: nil
+
+  def plain_text(html) do
+    case Floki.parse_fragment(html) do
+      {:ok, parsed} -> parsed |> Floki.text() |> collapse_whitespace() |> presence()
+      {:error, _reason} -> nil
     end
+  end
+
+  @doc "Collapses whitespace in plain text and limits it to a card description's length."
+  def truncate_text(text) do
+    text |> collapse_whitespace() |> truncate_at_word_boundary(@summary_max_length)
   end
 
   @doc """

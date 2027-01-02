@@ -17,7 +17,7 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Repo,
 config :ex_jagaimo_blog, Oban,
   engine: Oban.Engines.Basic,
   repo: ExJagaimoBlog.Repo,
-  queues: [images: 5]
+  queues: [images: 5, summaries: 2]
 
 # We only use Swoosh's Local/Test/SMTP adapters, none of which call out to
 # an email-provider HTTP API, so the api_client (which would need Hackney
@@ -36,6 +36,10 @@ config :ex_jagaimo_blog, :scopes,
     test_data_fixture: ExJagaimoBlog.AccountsFixtures,
     test_setup_helper: :register_and_log_in_user
   ]
+
+config :ex_jagaimo_blog, ExJagaimoBlog.Summaries,
+  model: "claude-haiku-5-5",
+  aws_region: "us-west-2"
 
 # Configures the endpoint
 config :ex_jagaimo_blog, ExJagaimoBlogWeb.Endpoint,

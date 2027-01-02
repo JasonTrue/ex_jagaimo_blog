@@ -43,7 +43,7 @@ defmodule ExJagaimoBlogWeb.Helpers.SocialCardHelper do
     %Card{
       type: "article",
       title: post.title,
-      description: non_blank(post.summary) || SocialCards.generate_summary(post),
+      description: SocialCards.description_for(post),
       image_url:
         non_blank(post.social_image_url) || SocialCards.pick_representative_image_url(post) ||
           fallback_image_url(conn),

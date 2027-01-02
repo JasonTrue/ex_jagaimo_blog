@@ -68,6 +68,15 @@ config :ex_jagaimo_blog, ExJagaimoBlog.Search, enabled: false
 # Tests shouldn't ping the real public WebSub hub.
 config :ex_jagaimo_blog, ExJagaimoBlog.WebSub, enabled: false
 
+# Fake credentials: tests inject a fake responder and never call either provider.
+config :ex_jagaimo_blog, ExJagaimoBlog.Summaries,
+  api_key: "test-anthropic-key",
+  aws_workspace_id: "wrkspc_test"
+
+config :ex_aws,
+  access_key_id: "AKIATEST",
+  secret_access_key: "test-secret"
+
 # testing: :manual -- jobs are enqueued as normal DB rows but never picked
 # up by a running queue, so a test asserts on what got enqueued (via
 # Oban.Testing) and/or drains it explicitly, instead of racing a real

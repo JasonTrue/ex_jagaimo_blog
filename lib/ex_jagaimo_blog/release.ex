@@ -35,7 +35,7 @@ defmodule ExJagaimoBlog.Release do
   end
 
   @doc """
-  Backfills `summary`/`social_image_url` for any post missing either --
+  Backfills `social_image_url` for any post missing it --
   see `ExJagaimoBlog.Blogs.backfill_social_card_fields/0`. Idempotent,
   safe to run repeatedly.
   """
@@ -44,6 +44,14 @@ defmodule ExJagaimoBlog.Release do
     {:ok, _} = Application.ensure_all_started(@app)
 
     ExJagaimoBlog.Blogs.backfill_social_card_fields()
+  end
+
+  @doc "See `ExJagaimoBlog.Blogs.clear_backfilled_summaries/0`. Needed only once."
+  def clear_backfilled_summaries do
+    print_context()
+    {:ok, _} = Application.ensure_all_started(@app)
+
+    ExJagaimoBlog.Blogs.clear_backfilled_summaries()
   end
 
   defp repos do

@@ -108,3 +108,14 @@ config :ex_jagaimo_blog, readonly_mode: System.get_env("READONLY_MODE", "false")
 if role_arn = System.get_env("IMAGES_UPLOAD_ROLE_ARN") do
   config :ex_jagaimo_blog, images_upload_role_arn: role_arn
 end
+
+# Credentials for the providers ExJagaimoBlog.Summaries can use. Which one is
+# active is chosen on the admin site settings page, which only accepts a
+# provider whose credentials are set here. "aws" signs with the host's own AWS
+# credentials, so it needs just a Claude Platform on AWS workspace ID.
+if config_env() != :test do
+  config :ex_jagaimo_blog, ExJagaimoBlog.Summaries,
+    api_key: System.get_env("ANTHROPIC_API_KEY"),
+    aws_workspace_id: System.get_env("ANTHROPIC_AWS_WORKSPACE_ID"),
+    aws_region: System.get_env("ANTHROPIC_AWS_REGION", "us-west-2")
+end
