@@ -11,26 +11,27 @@ defmodule ExJagaimoBlogWeb.ShareDialog do
   import ExJagaimoBlogWeb.BrandIcon
   import ExJagaimoBlogWeb.CoreComponents, only: [icon: 1]
 
+  attr :id, :string, required: true
   attr :url, :string, required: true
   attr :title, :string, required: true
 
   def share_dialog(assigns) do
     ~H"""
-    <button type="button" popovertarget="share-dialog" class="btn btn-sm">
+    <button type="button" popovertarget={@id} class="btn btn-sm">
       <.icon name="hero-arrow-up-on-square" class="size-4" /> {gettext("Share")}
     </button>
     <div
-      id="share-dialog"
+      id={@id}
       popover
       role="dialog"
-      aria-labelledby="share-dialog-title"
+      aria-labelledby={"#{@id}-title"}
       class="fixed inset-0 m-auto h-fit max-h-[90vh] overflow-y-auto w-[calc(100%-2rem)] max-w-sm p-4 rounded-box bg-base-100 text-base-content border border-base-300 shadow-xl backdrop:bg-black/40"
     >
       <div class="flex items-center justify-between pb-3">
-        <h2 id="share-dialog-title" class="text-lg font-bold">{gettext("Share this post")}</h2>
+        <h2 id={"#{@id}-title"} class="text-lg font-bold">{gettext("Share this post")}</h2>
         <button
           type="button"
-          popovertarget="share-dialog"
+          popovertarget={@id}
           popovertargetaction="hide"
           aria-label={gettext("Close")}
           class="btn btn-sm btn-ghost btn-square"
@@ -38,6 +39,7 @@ defmodule ExJagaimoBlogWeb.ShareDialog do
           <.icon name="hero-x-mark" class="size-5" />
         </button>
       </div>
+      <p class="px-3 pb-2 text-sm text-base-content/70 line-clamp-2">{@title}</p>
       <ul class="grid grid-cols-2 gap-1">
         <li :for={{service, name, href} <- services(@url, @title)}>
           <a href={href} target="_blank" rel="noopener nofollow" class={item_class()}>
