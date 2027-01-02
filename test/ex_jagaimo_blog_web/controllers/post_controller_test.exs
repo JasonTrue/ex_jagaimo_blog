@@ -622,6 +622,56 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
     end
   end
 
+  describe "unpublish" do
+    setup %{conn: conn} do
+      blog = insert(:blog)
+      user = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: user, blog: blog)
+      post = insert(:post, blog: blog, user: user, title: "Taken down")
+      %{conn: Map.put(conn, :host, blog.host), blog: blog, user: user, post: post}
+    end
+
+    test "an author can take a post down from its page", %{conn: conn, user: user, post: post} do
+      author_conn = log_in_user(conn, user)
+      assert author_conn |> get(~p"/posts/#{post}") |> html_response(200) =~ "Unpublish"
+
+      assert author_conn |> put(~p"/posts/#{post}/unpublish") |> redirected_to() ==
+               ~p"/posts/drafts"
+
+      assert author_conn |> get(~p"/posts/drafts") |> html_response(200) =~ "Taken down"
+      refute conn |> get(~p"/archive") |> html_response(200) =~ "Taken down"
+      refute conn |> get(~p"/feed.atom") |> response(200) =~ "Taken down"
+      assert_error_sent 404, fn -> get(conn, ~p"/posts/#{post}") end
+    end
+
+    test "nobody else can", %{conn: conn, post: post} do
+      refute conn |> get(~p"/posts/#{post}") |> html_response(200) =~ "Unpublish"
+      assert conn |> put(~p"/posts/#{post}/unpublish") |> redirected_to() == ~p"/users/log-in"
+
+      outsider = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      assert conn |> log_in_user(outsider) |> put(~p"/posts/#{post}/unpublish") |> response(403)
+
+      other_author = ExJagaimoBlog.AccountsFixtures.user_fixture()
+      insert(:authorship, user: other_author, blog: insert(:blog))
+
+      assert conn
+             |> log_in_user(other_author)
+             |> put(~p"/posts/#{post}/unpublish")
+             |> response(403)
+
+      assert ExJagaimoBlog.Blogs.get_post!(post.id).status == "published"
+    end
+
+    test "is blocked in readonly mode", %{conn: conn, user: user, post: post} do
+      on_exit(fn -> ExJagaimoBlog.Readonly.reset!() end)
+      conn = log_in_user(conn, user)
+      ExJagaimoBlog.Readonly.enable()
+
+      assert conn |> put(~p"/posts/#{post}/unpublish") |> redirected_to() == ~p"/posts"
+      assert ExJagaimoBlog.Blogs.get_post!(post.id).status == "published"
+    end
+  end
+
   describe "readonly mode" do
     setup %{conn: conn} do
       blog = insert(:blog)

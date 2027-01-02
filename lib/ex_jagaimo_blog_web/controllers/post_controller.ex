@@ -10,13 +10,17 @@ defmodule ExJagaimoBlogWeb.PostController do
   import ExJagaimoBlogWeb.UserAuth, only: [require_authenticated_user: 2]
 
   plug :put_blog_assign
-  plug :require_blog when action in [:new, :edit, :update, :delete, :autosave, :drafts]
+
+  plug :require_blog
+       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
 
   plug :require_authenticated_user
-       when action in [:new, :edit, :update, :delete, :autosave, :drafts]
+       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
 
-  plug :require_blog_author when action in [:new, :edit, :update, :delete, :autosave, :drafts]
-  plug :reject_when_readonly when action in [:new, :update, :delete, :autosave]
+  plug :require_blog_author
+       when action in [:new, :edit, :update, :delete, :unpublish, :autosave, :drafts]
+
+  plug :reject_when_readonly when action in [:new, :update, :delete, :unpublish, :autosave]
 
   def index(conn, params) do
     atom_extension? = conn.path_info |> List.last() |> to_string() |> String.ends_with?(".atom")
@@ -160,6 +164,24 @@ defmodule ExJagaimoBlogWeb.PostController do
     conn
     |> put_flash(:info, "Post deleted successfully.")
     |> redirect(to: ~p"/posts")
+  end
+
+  def unpublish(conn, %{"id" => id}) do
+    post =
+      Blogs.query_posts()
+      |> Blogs.only_published()
+      |> Blogs.maybe_filter_posts_by_blog(conn.assigns[:blog])
+      |> Blogs.select_post!(id)
+
+    {:ok, _post} = Blogs.unpublish_post(post)
+    ping_websub_hub(conn)
+
+    conn
+    |> put_flash(
+      :info,
+      gettext("Post unpublished. It's now a draft; saving it from the editor publishes it again.")
+    )
+    |> redirect(to: ~p"/posts/drafts")
   end
 
   # Background autosave while drafting (or editing an already-published

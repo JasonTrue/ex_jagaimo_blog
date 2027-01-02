@@ -32,6 +32,7 @@ defmodule ExJagaimoBlogWeb.Router do
     get "/posts/drafts", PostController, :drafts
     resources "/posts", PostController, except: [:create]
     patch "/posts/:id/autosave", PostController, :autosave
+    put "/posts/:id/unpublish", PostController, :unpublish
     resources "/blogs", BlogController
     get "/admin/settings", SiteSettingsController, :edit
     put "/admin/settings", SiteSettingsController, :update
