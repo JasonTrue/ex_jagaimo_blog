@@ -41,167 +41,99 @@ defmodule ExJagaimoBlogWeb.LayoutHTMLTest do
              ~s(<link rel="alternate" type="application/atom+xml" title="JagaimoBlog" href="/feed.atom">)
   end
 
-  describe "navigation links" do
-    test "the Home link has an accessible label" do
-      html = render_root(%{})
-      assert html =~ ~s(aria-label="Home")
+  describe "the top bar" do
+    defp conn_for(assigns) do
+      Enum.reduce(assigns, conn_with_endpoint_context(), fn
+        {:user, user}, conn ->
+          Plug.Conn.assign(conn, :current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+
+        {key, value}, conn ->
+          Plug.Conn.assign(conn, key, value)
+      end)
     end
 
-    test "the Archive link has an accessible label" do
-      html = render_root(%{})
-      assert html =~ ~s(aria-label="Archive")
+    defp top_bar(assigns),
+      do: %{conn: conn_for(assigns)} |> render_root() |> Floki.parse_document!()
+
+    defp menu(document, id) do
+      for link <- Floki.find(document, "nav [popover]##{id} a"),
+          do: {link |> Floki.text(sep: " ") |> String.split() |> Enum.join(" "), href(link)}
     end
 
-    test "shows a Log in icon link with an accessible label when logged out" do
-      html = render_root(%{})
+    defp href(link), do: link |> Floki.attribute("href") |> List.first()
 
-      assert html =~ "hero-arrow-left-on-rectangle"
-      assert html =~ ~s(aria-label="Log in")
-      refute html =~ ~s(aria-label="Settings")
-      refute html =~ ~s(aria-label="Log out")
+    defp buttons(document),
+      do: Floki.attribute(document, "nav button[popovertarget]", "popovertarget")
+
+    test "keeps only home, the menu and search in view for readers" do
+      document = top_bar([])
+      assert buttons(document) == ["site-menu", "site-search"]
+      assert Floki.attribute(document, "nav a[aria-label=Home]", "href") == ["/"]
+      assert menu(document, "site-menu") == [{"Archive", "/archive"}, {"Log in", "/users/log-in"}]
     end
 
-    test "shows a Log out icon link with an accessible label when logged in" do
-      user = insert(:user)
+    test "has a search box behind the search button" do
+      document = top_bar([])
 
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+      assert [_] =
+               Floki.find(document, "#site-search[popover] form[action='/search'] input[name=q]")
 
-      html = render_root(%{conn: conn})
-
-      assert html =~ "hero-arrow-right-on-rectangle"
-      assert html =~ ~s(aria-label="Log out")
-      refute html =~ ~s(aria-label="Log in")
-      refute html =~ ~s(aria-label="Settings")
+      assert document |> Floki.find("button[popovertarget=site-search]") |> Floki.text() =~
+               "Search"
     end
 
-    test "shows the logged-in user's name, not their email address" do
+    test "names its menu button for screen readers" do
+      assert Floki.attribute(top_bar([]), "button[popovertarget=site-menu]", "aria-label") ==
+               ["Menu"]
+    end
+
+    test "has account links in the menu once logged in, without showing the email address" do
       user = insert(:user, name: "Hiromi Example", email: "hiromi@example.com")
+      document = top_bar(user: user)
 
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
+      assert menu(document, "site-menu") == [
+               {"Archive", "/archive"},
+               {"Hiromi Example Account settings", "/users/settings"},
+               {"Log out", "/users/log-out"}
+             ]
 
-      html = render_root(%{conn: conn})
-
-      assert html =~ "Hiromi Example"
-      refute html =~ "hiromi@example.com"
+      refute Floki.raw_html(document) =~ "hiromi@example.com"
     end
 
-    test "links the signed-in user's name to the user settings page, with a User icon in the same link" do
-      user = insert(:user, name: "Hiromi Example")
-
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-
-      html = render_root(%{conn: conn})
-
-      [_, link_inner] = Regex.run(~r{<a [^>]*href="/users/settings"[^>]*>(.*?)</a>}s, html)
-
-      assert link_inner =~ "Hiromi Example"
-      assert link_inner =~ "hero-user"
-    end
-
-    test "shows no Blog Settings link when there's no active blog" do
-      user = insert(:user)
-
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-
-      html = render_root(%{conn: conn})
-
-      refute html =~ "hero-cog-6-tooth"
-      refute html =~ ~s(aria-label="Blog Settings")
-    end
-
-    test "shows a Blog Settings icon link to the active blog's edit page when one is active" do
+    test "gives authors a separate menu for their blog" do
       user = insert(:user)
       blog = insert(:blog)
       insert(:authorship, user: user, blog: blog)
+      document = top_bar(user: user, blog: blog)
 
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-        |> Plug.Conn.assign(:blog, blog)
+      assert buttons(document) == ["site-menu", "site-search", "author-menu"]
 
-      html = render_root(%{conn: conn})
-
-      assert html =~ "hero-cog-6-tooth"
-      assert html =~ ~s(aria-label="Blog Settings")
-      assert html =~ ~s(href="/blogs/#{blog.id}/edit")
+      assert menu(document, "author-menu") == [
+               {"New post", "/posts/new"},
+               {"My drafts", "/posts/drafts"},
+               {"Pages", "/pages"},
+               {"Blog settings", "/blogs/#{blog.id}/edit"}
+             ]
     end
 
-    test "shows no Blog Settings link when logged out, even with an active blog" do
+    test "gives admins who aren't authors only what they can use" do
       blog = insert(:blog)
+      document = top_bar(user: insert(:user, is_admin: true), blog: blog)
 
-      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
-
-      html = render_root(%{conn: conn})
-
-      refute html =~ "hero-cog-6-tooth"
-      refute html =~ ~s(aria-label="Blog Settings")
-    end
-  end
-
-  describe "post management links" do
-    test "shows no New Post/My Drafts links when there's no active blog" do
-      user = insert(:user)
-
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-
-      html = render_root(%{conn: conn})
-
-      refute html =~ ~s(aria-label="New Post")
-      refute html =~ ~s(aria-label="My Drafts")
+      assert menu(document, "author-menu") == [
+               {"Pages", "/pages"},
+               {"Blog settings", "/blogs/#{blog.id}/edit"}
+             ]
     end
 
-    test "shows no New Post/My Drafts links when logged out, even with an active blog" do
+    test "has no author menu for anyone else" do
       blog = insert(:blog)
+      author = insert(:user)
+      insert(:authorship, user: author, blog: blog)
 
-      conn = conn_with_endpoint_context() |> Plug.Conn.assign(:blog, blog)
-
-      html = render_root(%{conn: conn})
-
-      refute html =~ ~s(aria-label="New Post")
-      refute html =~ ~s(aria-label="My Drafts")
-    end
-
-    test "shows no New Post/My Drafts links when logged in but not an author of the active blog" do
-      user = insert(:user)
-      blog = insert(:blog)
-
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-        |> Plug.Conn.assign(:blog, blog)
-
-      html = render_root(%{conn: conn})
-
-      refute html =~ ~s(aria-label="New Post")
-      refute html =~ ~s(aria-label="My Drafts")
-    end
-
-    test "shows New Post and My Drafts icon links when the user is an author of the active blog" do
-      user = insert(:user)
-      blog = insert(:blog)
-      insert(:authorship, user: user, blog: blog)
-
-      conn =
-        conn_with_endpoint_context()
-        |> Plug.Conn.assign(:current_scope, ExJagaimoBlog.Accounts.Scope.for_user(user))
-        |> Plug.Conn.assign(:blog, blog)
-
-      html = render_root(%{conn: conn})
-
-      assert html =~ ~s(aria-label="New Post")
-      assert html =~ ~s(href="/posts/new")
-      assert html =~ ~s(aria-label="My Drafts")
-      assert html =~ ~s(href="/posts/drafts")
+      for assigns <- [[blog: blog], [blog: blog, user: insert(:user)], [user: author]] do
+        refute "author-menu" in buttons(top_bar(assigns))
+      end
     end
   end
 
