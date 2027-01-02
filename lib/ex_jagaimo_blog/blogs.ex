@@ -12,6 +12,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.SocialCards
   alias ExJagaimoBlog.Summaries
@@ -114,6 +115,19 @@ defmodule ExJagaimoBlog.Blogs do
     |> filter_posts_by_blog(blog)
     |> limit(^count)
     |> Repo.all()
+  end
+
+  @doc "Whether readers of the blog can come across an embedded YouTube video."
+  def has_videos?(%Blog{id: id}) do
+    video = "%youtube-nocookie.com/embed/%"
+
+    Repo.exists?(
+      from p in Post,
+        where: p.blog_id == ^id and p.status == "published" and like(p.story, ^video)
+    ) ||
+      Repo.exists?(
+        from p in Page, where: p.blog_id == ^id and p.published and like(p.body, ^video)
+      )
   end
 
   @doc "The posts pinned to the blog's landing page, most recently pinned first."

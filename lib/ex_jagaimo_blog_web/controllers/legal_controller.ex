@@ -6,6 +6,7 @@ defmodule ExJagaimoBlogWeb.LegalController do
   """
   use ExJagaimoBlogWeb, :controller
 
+  alias ExJagaimoBlog.Blogs
   alias ExJagaimoBlog.Blogs.Blog
   import ExJagaimoBlogWeb.Helpers.BlogHelper
 
@@ -13,11 +14,19 @@ defmodule ExJagaimoBlogWeb.LegalController do
   plug :require_blog
 
   def privacy(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
-    render(conn, "privacy.html", blog: blog, title: gettext("Privacy Policy"))
+    render(conn, "privacy.html",
+      blog: blog,
+      has_videos: Blogs.has_videos?(blog),
+      title: gettext("Privacy Policy")
+    )
   end
 
   def cookies(%Plug.Conn{assigns: %{blog: %Blog{} = blog}} = conn, _params) do
-    render(conn, "cookies.html", blog: blog, title: gettext("Cookie Policy"))
+    render(conn, "cookies.html",
+      blog: blog,
+      has_videos: Blogs.has_videos?(blog),
+      title: gettext("Cookie Policy")
+    )
   end
 
   defp put_blog_assign(conn, _opts), do: maybe_set_blog(conn)
