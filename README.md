@@ -155,7 +155,7 @@ without a restart:
 A provider can only be selected once its variables are set. Summaries are generated in the
 background when a post is saved or published, never for autosaves, and only when its title or
 text has changed. They're written in the author's voice, so the author's name and biography are
-sent along with the post. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
+sent along with the post and its dates. The author's own summary always wins. See `ExJagaimoBlog.Summaries`.
 
 To queue summaries for existing published posts that don't have one, run this in the live app.
 It sends each post's title and text to the selected provider, so try a few first:
