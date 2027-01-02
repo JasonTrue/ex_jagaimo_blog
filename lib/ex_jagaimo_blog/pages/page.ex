@@ -6,6 +6,8 @@ defmodule ExJagaimoBlog.Pages.Page do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias ExJagaimoBlog.YoutubeVideos
+
   alias ExJagaimoBlog.Blogs.Blog
 
   @timestamps_opts [type: :utc_datetime]
@@ -16,6 +18,7 @@ defmodule ExJagaimoBlog.Pages.Page do
     field :slug, :string
     field :body, :string
     field :published, :boolean, default: false
+    field :has_youtube_video, :boolean, default: false
     belongs_to :blog, Blog
 
     timestamps()
@@ -24,6 +27,7 @@ defmodule ExJagaimoBlog.Pages.Page do
   def changeset(page, attrs) do
     page
     |> cast(attrs, [:title, :slug, :body, :published])
+    |> YoutubeVideos.put_has_youtube_video(:body)
     |> update_change(:slug, &normalize_slug/1)
     |> validate_required([:title])
     |> validate_length(:title, max: 200)

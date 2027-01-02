@@ -68,6 +68,17 @@
     </table>
   <% end %>
 
+  <%= if @has_youtube_videos do %>
+    <h2>{dgettext("legal", "YouTube videos")}</h2>
+    <p>
+      {dgettext(
+        "legal",
+        "This site contains YouTube videos. We use YouTube's privacy-enhanced mode, but YouTube may still store information in your browser, especially if you play a video. See"
+      )}
+      <a href="https://policies.google.com/privacy">{dgettext("legal", "Google's Privacy Policy")}</a>.
+    </p>
+  <% end %>
+
   <div :if={Blog.cookie_consent_required?(@blog)} data-cookie-consent-section>
     <h2>{dgettext("legal", "Your choice")}</h2>
     <p>

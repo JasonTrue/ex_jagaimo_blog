@@ -58,6 +58,13 @@
       )}
       <.link navigate={~p"/cookie-policy"}>{dgettext("legal", "Cookie Policy")}</.link>.
     </li>
+    <li :if={@has_youtube_videos}>
+      {dgettext(
+        "legal",
+        "Google LLC, via YouTube. This site contains YouTube videos. When one loads, your browser contacts YouTube, which receives your IP address, details of your browser, and this site's address. See"
+      )}
+      <a href="https://policies.google.com/privacy">{dgettext("legal", "Google's Privacy Policy")}</a>.
+    </li>
   </ul>
 
   <h2>{dgettext("legal", "How long we keep your data")}</h2>

@@ -2,6 +2,8 @@ defmodule ExJagaimoBlog.Accounts.User do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias ExJagaimoBlog.YoutubeVideos
+
   @timestamps_opts [type: :utc_datetime]
 
   schema "users" do
@@ -13,6 +15,7 @@ defmodule ExJagaimoBlog.Accounts.User do
     field :authenticated_at, :naive_datetime, virtual: true
     field :is_admin, :boolean, default: false
     field :bio, :string
+    field :has_youtube_video, :boolean, default: false
     embeds_many :links, ExJagaimoBlog.Accounts.Link, on_replace: :delete
 
     timestamps()
@@ -110,7 +113,7 @@ defmodule ExJagaimoBlog.Accounts.User do
   public author page.
   """
   def bio_changeset(user, attrs) do
-    cast(user, attrs, [:bio])
+    user |> cast(attrs, [:bio]) |> YoutubeVideos.put_has_youtube_video(:bio)
   end
 
   @doc "A user changeset for replacing the links shown on their author page and posts."

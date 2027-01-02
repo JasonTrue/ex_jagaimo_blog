@@ -7,6 +7,8 @@ defmodule ExJagaimoBlog.Blogs.Post do
   @timestamps_opts [type: :utc_datetime]
 
   import Ecto.Changeset
+
+  alias ExJagaimoBlog.YoutubeVideos
   import Ecto.Query, only: [from: 2]
   alias ExJagaimoBlog.Accounts.User
   alias ExJagaimoBlog.Blogs.Blog
@@ -35,6 +37,9 @@ defmodule ExJagaimoBlog.Blogs.Post do
 
     # In the address of a draft's private link. Never cast from a request.
     field :share_token, :string, redact: true
+
+    # Set from the story by every save. Never cast from a request.
+    field :has_youtube_video, :boolean, default: false
 
     # Set while the post is pinned to the landing page. Never cast from a request.
     field :pinned_at, :utc_datetime_usec
@@ -67,6 +72,7 @@ defmodule ExJagaimoBlog.Blogs.Post do
       :summary,
       :social_image_url
     ])
+    |> YoutubeVideos.put_has_youtube_video(:story)
     |> validate_required([:blog_id, :user_id])
     |> unique_constraint(:slug, name: :posts_slug_blog_id_index)
   end

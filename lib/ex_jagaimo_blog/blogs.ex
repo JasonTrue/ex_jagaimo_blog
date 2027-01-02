@@ -12,6 +12,7 @@ defmodule ExJagaimoBlog.Blogs do
   alias ExJagaimoBlog.Blogs.PostHistory
   alias ExJagaimoBlog.Blogs.PostRevision
   alias ExJagaimoBlog.Blogs.Blog
+  alias ExJagaimoBlog.Pages.Page
   alias ExJagaimoBlog.RelatedPosts
   alias ExJagaimoBlog.SocialCards
   alias ExJagaimoBlog.Summaries
@@ -114,6 +115,17 @@ defmodule ExJagaimoBlog.Blogs do
     |> filter_posts_by_blog(blog)
     |> limit(^count)
     |> Repo.all()
+  end
+
+  @doc "Whether readers of the blog can come across an embedded YouTube video."
+  def has_youtube_videos?(%Blog{id: id}) do
+    posts = from p in Post, where: p.blog_id == ^id and p.status == "published"
+    pages = from p in Page, where: p.blog_id == ^id and p.published
+
+    authors =
+      from u in User, join: a in Authorship, on: a.user_id == u.id, where: a.blog_id == ^id
+
+    Enum.any?([posts, pages, authors], &Repo.exists?(where(&1, [item], item.has_youtube_video)))
   end
 
   @doc "The posts pinned to the blog's landing page, most recently pinned first."
