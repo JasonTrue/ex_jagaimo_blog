@@ -74,6 +74,17 @@ defmodule ExJagaimoBlogWeb.PostControllerTest do
       assert html =~ ~s(href="/archive?page=2&amp;year=2024")
     end
 
+    test "without a tag, the tags page shows every post", %{conn: conn} do
+      blog = insert(:blog, host: "www.example.com")
+      insert(:post, blog: blog, title: "Untagged potato")
+
+      for path <- ["/archive/tags", "/archive/tags/", "/archive/tags?year=2024"] do
+        assert conn |> get(path) |> html_response(200) =~ "Archive"
+      end
+
+      assert conn |> get("/archive/tags") |> html_response(200) =~ "Untagged potato"
+    end
+
     test "pagination links still work for a tag-only filtered view", %{conn: conn} do
       for _ <- 1..11 do
         post = insert(:post, alternate_id: nil)
